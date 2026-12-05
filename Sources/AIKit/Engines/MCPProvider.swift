@@ -51,7 +51,7 @@ struct MCPProvider: AIProvider, Sendable {
         }
 
         let elapsed = startTime.duration(to: .now)
-        let latencyMs = Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+        let latencyMs = elapsed.wholeMilliseconds
 
         let content = result.text ?? result.content.compactMap(\.text).joined(separator: "\n")
 

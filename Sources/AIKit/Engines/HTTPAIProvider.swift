@@ -150,7 +150,6 @@ struct HTTPAIProvider: AIProvider, Sendable {
     }
 
     private static func milliseconds(since start: ContinuousClock.Instant) -> Int {
-        let elapsed = start.duration(to: .now)
-        return Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+        start.duration(to: .now).wholeMilliseconds
     }
 }

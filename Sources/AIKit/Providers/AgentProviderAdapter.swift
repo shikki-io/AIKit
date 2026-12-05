@@ -46,7 +46,7 @@ struct AgentProviderAdapter: AIProvider, Sendable {
         let startTime = ContinuousClock.now
         let text = try await agent.run(prompt: Self.renderPrompt(request), timeout: timeout)
         let elapsed = startTime.duration(to: .now)
-        let latencyMs = Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+        let latencyMs = elapsed.wholeMilliseconds
 
         return AIResponse(
             content: text,

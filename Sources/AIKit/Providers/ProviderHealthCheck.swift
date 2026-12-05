@@ -74,8 +74,6 @@ struct ProviderHealthCheck: Sendable {
 
     /// Milliseconds elapsed since `start` on the continuous clock.
     private static func milliseconds(since start: ContinuousClock.Instant) -> Double {
-        let components = (ContinuousClock.now - start).components
-        return Double(components.seconds) * 1000.0
-            + Double(components.attoseconds) / 1_000_000_000_000_000.0
+        (ContinuousClock.now - start).timeIntervalValue * 1000
     }
 }

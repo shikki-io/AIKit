@@ -57,9 +57,9 @@ struct FallbackProviderChain: AgentProviding, Sendable {
                     "Trying provider \(index + 1)/\(providers.count)",
                     metadata: [
                         "provider": "\(provider.id)",
-                        "remaining": "\(Self.seconds(of: remaining))s",
+                        "remaining": "\(remaining.timeIntervalValue)s",
                     ])
-                return try await provider.run(prompt: prompt, timeout: Self.seconds(of: remaining))
+                return try await provider.run(prompt: prompt, timeout: remaining.timeIntervalValue)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -96,11 +96,5 @@ struct FallbackProviderChain: AgentProviding, Sendable {
     /// `SpecPipelineError`, for one — supplies `extraFallbackEligible`.
     func isFallbackEligible(_ error: any Error) -> Bool {
         Self.isFallbackEligible(error) || extraFallbackEligible(error)
-    }
-
-    /// A `Duration` as the seconds a `TimeInterval` API takes.
-    static func seconds(of duration: Duration) -> TimeInterval {
-        let components = duration.components
-        return TimeInterval(components.seconds) + TimeInterval(components.attoseconds) / 1e18
     }
 }

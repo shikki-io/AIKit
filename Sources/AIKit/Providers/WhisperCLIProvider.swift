@@ -203,10 +203,7 @@ extension AIRequest {
             }
 
             let elapsed = start.duration(to: .now)
-            let latencyMs = Int(
-                elapsed.components.seconds * 1000
-                    + elapsed.components.attoseconds / 1_000_000_000_000_000
-            )
+            let latencyMs = elapsed.wholeMilliseconds
 
             return AIResponse(
                 content: transcript,
