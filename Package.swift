@@ -130,7 +130,8 @@ let package = Package(
                     package: "swift-crypto",
                     condition: .when(platforms: [.linux, .android, .windows, .wasi])
                 ),
-            ]
+            ],
+            resources: [.copy("Fixtures")]
         ),
         .testTarget(
             name: "AIKitPublicSurfaceTests",

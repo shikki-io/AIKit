@@ -51,7 +51,7 @@ struct HTTPAIProviderStatusTests {
     func streamThrowsOnNonSuccess(statusCase: StatusCase) async throws {
         let network = MockHTTPTransport()
         network.answer(json: try statusCase.body, status: statusCase.status)
-        network.lines = capturedChatSSELines
+        network.lines = try CapturedExchange.chatCompletions.sseLines()
         let provider = try makeProvider(network: network)
 
         let error = await #expect(throws: AIKitError.self) {
@@ -122,7 +122,7 @@ struct HTTPAIProviderStatusTests {
     @Test("a 2xx outside 200 is still a success")
     func anAcceptedStatusIsASuccess() async throws {
         let network = MockHTTPTransport()
-        network.answer(json: capturedChatCompletionsReply, status: 201)
+        network.answer(json: try CapturedExchange.chatCompletions.reply(), status: 201)
         let provider = try makeProvider(network: network)
         #expect(try await provider.complete(request: makeFixtureRequest()).content == "pong")
     }
@@ -179,7 +179,7 @@ struct HTTPAIProviderStatusTests {
     func aMidStreamFailureIsReported() async throws {
         let network = MockHTTPTransport()
         network.status = 200
-        network.lines = Array(capturedChatSSELines.prefix(2))
+        network.lines = Array(try CapturedExchange.chatCompletions.sseLines().prefix(2))
         network.lineStreamError = URLError(.networkConnectionLost)
         let provider = try makeProvider(network: network)
 
@@ -214,7 +214,7 @@ struct HTTPAIProviderFamilyTests {
     @Test("an entry alone builds a working provider, for every HTTP family", arguments: wireFamilyFixtures)
     func anEntryAloneBuildsAWorkingProvider(fixture: WireFamilyFixture) async throws {
         let network = MockHTTPTransport()
-        network.answer(json: fixture.reply)
+        network.answer(json: try fixture.exchange.reply())
         let provider = try HTTPAIProvider(
             entry: try makeFixtureEntry(family: fixture.family),
             network: network
@@ -231,7 +231,7 @@ struct HTTPAIProviderFamilyTests {
     func anEntryAloneStreams(fixture: WireFamilyFixture) async throws {
         let network = MockHTTPTransport()
         network.status = 200
-        network.lines = fixture.sseLines
+        network.lines = try fixture.exchange.sseLines()
         let provider = try HTTPAIProvider(
             entry: try makeFixtureEntry(family: fixture.family),
             network: network
@@ -277,14 +277,14 @@ struct HTTPAIProviderFamilyTests {
     @Test("one server backs two families, and the entry decides which route each takes")
     func oneServerBacksTwoFamilies() async throws {
         let chatNetwork = MockHTTPTransport()
-        chatNetwork.answer(json: capturedChatCompletionsReply)
+        chatNetwork.answer(json: try CapturedExchange.chatCompletions.reply())
         let chat = try HTTPAIProvider(
             entry: try makeFixtureEntry(family: .openAIChat, id: "lms-chat"),
             network: chatNetwork
         )
 
         let nativeNetwork = MockHTTPTransport()
-        nativeNetwork.answer(json: capturedLMStudioNativeReply)
+        nativeNetwork.answer(json: try CapturedExchange.lmStudioNative.reply())
         let native = try HTTPAIProvider(
             entry: try makeFixtureEntry(family: .lmStudioNative, id: "lms-native"),
             network: nativeNetwork
@@ -300,7 +300,7 @@ struct HTTPAIProviderFamilyTests {
     @Test("a provider names itself from its entry, and its answers carry that id")
     func aProviderNamesItselfFromItsEntry() async throws {
         let network = MockHTTPTransport()
-        network.answer(json: capturedChatCompletionsReply)
+        network.answer(json: try CapturedExchange.chatCompletions.reply())
         let provider = try HTTPAIProvider(
             entry: try makeFixtureEntry(family: .openAIChat, id: "devstral-local"),
             network: network
@@ -314,7 +314,7 @@ struct HTTPAIProviderFamilyTests {
     @Test("the model asked for is the entry's, and the model reported is the reply's")
     func theEntrysModelIsWhatIsAsked() async throws {
         let network = MockHTTPTransport()
-        network.answer(json: capturedChatCompletionsReply)
+        network.answer(json: try CapturedExchange.chatCompletions.reply())
         let provider = try HTTPAIProvider(
             entry: try makeFixtureEntry(family: .openAIChat, model: "asked-for-this"),
             network: network
@@ -328,7 +328,7 @@ struct HTTPAIProviderFamilyTests {
     @Test("an unencodable request body throws and sends nothing", arguments: wireFamilyFixtures)
     func anUnencodableBodyThrowsAndSendsNothing(fixture: WireFamilyFixture) async throws {
         let network = MockHTTPTransport()
-        network.answer(json: fixture.reply)
+        network.answer(json: try fixture.exchange.reply())
         let provider = HTTPAIProvider(
             entry: try makeFixtureEntry(family: fixture.family),
             codec: fixture.codec,
@@ -346,7 +346,7 @@ struct HTTPAIProviderFamilyTests {
     @Test("the entry's timeout rides on the request the transport builds")
     func theEntrysTimeoutRidesOnTheRequest() async throws {
         let network = MockHTTPTransport()
-        network.answer(json: capturedChatCompletionsReply)
+        network.answer(json: try CapturedExchange.chatCompletions.reply())
         network.timeout = 123
         let provider = try HTTPAIProvider(entry: try makeFixtureEntry(family: .openAIChat), network: network)
         _ = try await provider.complete(request: makeFixtureRequest())

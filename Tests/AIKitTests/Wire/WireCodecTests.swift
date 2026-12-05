@@ -243,7 +243,7 @@ struct WireCodecRefusalTests {
     /// and returns the JSON body that went out.
     private func sentBody(_ fixture: WireFamilyFixture, request: AIRequest) async throws -> JSONValue {
         let network = MockHTTPTransport()
-        network.answer(json: fixture.reply)
+        network.answer(json: try fixture.exchange.reply())
         let provider = HTTPAIProvider(
             entry: try makeFixtureEntry(family: fixture.family),
             codec: fixture.codec,
@@ -261,7 +261,7 @@ struct WireCodecRefusalTests {
         field: String
     ) async throws {
         let network = MockHTTPTransport()
-        network.answer(json: fixture.reply)
+        network.answer(json: try fixture.exchange.reply())
         let provider = HTTPAIProvider(
             entry: try makeFixtureEntry(family: fixture.family),
             codec: fixture.codec,
@@ -302,7 +302,7 @@ struct WireCodecRoundTripTests {
     @Test("a captured reply becomes an AIResponse", arguments: wireFamilyFixtures)
     func aCapturedReplyBecomesAResponse(fixture: WireFamilyFixture) throws {
         let context = try makeFixtureContext(family: fixture.family, route: fixture.route)
-        let response = try fixture.codec.response(from: Data(fixture.reply.utf8), context: context)
+        let response = try fixture.codec.response(from: Data(fixture.exchange.reply().utf8), context: context)
 
         #expect(response.content == "pong")
         #expect(response.model == capturedModel)
@@ -393,7 +393,7 @@ struct WireCodecRoundTripTests {
     func aNullErrorIsNotAnError() throws {
         let fixture = try #require(wireFamilyFixtures.first { $0.family == .openAIResponses })
         let context = try makeFixtureContext(family: fixture.family, route: fixture.route)
-        #expect(try fixture.codec.response(from: Data(fixture.reply.utf8), context: context).content == "pong")
+        #expect(try fixture.codec.response(from: Data(fixture.exchange.reply().utf8), context: context).content == "pong")
     }
 
     @Test("an error value that is present but malformed throws, rather than reading as a success")
@@ -458,7 +458,7 @@ struct WireCodecCapabilityTests {
     @Test("a credential goes in the header its family reads it from", arguments: wireFamilyFixtures)
     func aCredentialGoesInTheRightHeader(fixture: WireFamilyFixture) async throws {
         let network = MockHTTPTransport()
-        network.answer(json: fixture.reply)
+        network.answer(json: try fixture.exchange.reply())
         let provider = HTTPAIProvider(
             entry: try makeFixtureEntry(family: fixture.family),
             codec: fixture.codec,
@@ -479,7 +479,7 @@ struct WireCodecCapabilityTests {
     @Test("no credential means no auth header", arguments: wireFamilyFixtures)
     func noCredentialMeansNoHeader(fixture: WireFamilyFixture) async throws {
         let network = MockHTTPTransport()
-        network.answer(json: fixture.reply)
+        network.answer(json: try fixture.exchange.reply())
         let provider = HTTPAIProvider(
             entry: try makeFixtureEntry(family: fixture.family),
             codec: fixture.codec,

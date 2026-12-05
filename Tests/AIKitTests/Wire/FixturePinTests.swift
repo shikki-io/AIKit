@@ -11,7 +11,7 @@ struct FixturePinTests {
     func everyCapturedReplyRoundTrips(fixture: WireFamilyFixture) throws {
         switch fixture.family {
         case .openAIChat:
-            let model = try pinned(ChatCompletionResponseDTO.self, fixture.reply)
+            let model = try pinned(ChatCompletionResponseDTO.self, try fixture.exchange.reply())
             #expect(model.choices.first?.message.content == "pong")
             #expect(model.model == capturedModel)
             #expect(model.usage?.promptTokens == fixture.promptTokens)
@@ -19,7 +19,7 @@ struct FixturePinTests {
             #expect(model.choices.first?.finishReason == "stop")
 
         case .openAIResponses:
-            let model = try pinned(ResponsesResponseDTO.self, fixture.reply)
+            let model = try pinned(ResponsesResponseDTO.self, try fixture.exchange.reply())
             #expect(model.text == "pong")
             #expect(model.model == capturedModel)
             #expect(model.status == "completed")
@@ -27,7 +27,7 @@ struct FixturePinTests {
             #expect(model.usage?.outputTokens == fixture.completionTokens)
 
         case .anthropicMessages:
-            let model = try pinned(AnthropicMessagesResponseDTO.self, fixture.reply)
+            let model = try pinned(AnthropicMessagesResponseDTO.self, try fixture.exchange.reply())
             #expect(model.text == "pong")
             #expect(model.model == capturedModel)
             #expect(model.stopReason == "end_turn")
@@ -35,7 +35,7 @@ struct FixturePinTests {
             #expect(model.usage?.outputTokens == fixture.completionTokens)
 
         case .lmStudioNative:
-            let model = try pinned(LMStudioNativeResponseDTO.self, fixture.reply)
+            let model = try pinned(LMStudioNativeResponseDTO.self, try fixture.exchange.reply())
             #expect(model.text == "pong")
             #expect(model.modelInstanceId == capturedModel)
             #expect(model.stats?.inputTokens == fixture.promptTokens)
@@ -49,7 +49,7 @@ struct FixturePinTests {
     @Test("a captured stream's events pin to their models too", arguments: wireFamilyFixtures)
     func everyCapturedStreamEventRoundTrips(fixture: WireFamilyFixture) throws {
         var pinnedEvents = 0
-        for line in fixture.sseLines {
+        for line in try fixture.exchange.sseLines() {
             guard let payload = Self.ssePayload(of: line), payload != "[DONE]" else { continue }
             switch fixture.family {
             case .openAIChat: _ = try pinned(ChatCompletionChunkDTO.self, payload)
@@ -104,7 +104,7 @@ struct FixturePinTests {
         #expect(fakeReplyText != "pong")
         #expect(fakeReplyModel != capturedModel)
         for fixture in wireFamilyFixtures {
-            #expect(!fixture.reply.contains(fakeReplyText))
+            #expect(try fixture.exchange.reply().contains(fakeReplyText) == false)
             #expect(try mintReply(family: fixture.family).contains(fakeReplyText))
         }
     }
@@ -291,8 +291,6 @@ enum DeclaredEvidence {
 
     enum Kind: String, CaseIterable {
         /// Bytes a real server sent, kept verbatim and pinned by
-        /// `FixturePinTests.everyCapturedReplyRoundTrips`.
-        case capturedReply
         /// Bytes an older shape of the type wrote, kept so a stored payload still decodes. Minting it with today's
         /// encoder would write today's shape and test nothing.
         case legacyPayload
@@ -318,14 +316,12 @@ enum DeclaredEvidence {
     static let files: [File] = [
         File(
             path: "Tests/AIKitTests/Support/WireFixtures.swift",
-            kind: .capturedReply,
-            count: 9,
+            kind: .opaqueValue,
+            count: 5,
             reason: """
-                Four complete replies captured from the operator's LM Studio, one per HTTP \
-                family, kept with the fields AIKit does not read and pinned both ways by \
-                FixturePinTests. The other five are the suite's opaque JSON VALUES, spelled once \
-                here so they stop being spelled in six suites: two tool schemas, two forms of \
-                tool-call arguments, and the empty object an accepted call answers with.
+                The suite's opaque JSON VALUES, spelled once here so they stop being spelled in six \
+                suites: two tool schemas, two forms of tool-call arguments, and the empty object an \
+                accepted call answers with. Captured server bytes live in Fixtures/Captured.
                 """
         ),
         File(

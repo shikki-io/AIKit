@@ -1,0 +1,9 @@
+data: {"id":"chatcmpl-1pbtb60kxuhjxt37h7fx4c","object":"chat.completion.chunk","created":1794465776,"model":"mistralai_devstral-small-2-24b-instruct-2512-mlx","choices":[{"index":0,"delta":{"role":"assistant","content":"p"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-1pbtb60kxuhjxt37h7fx4c","object":"chat.completion.chunk","created":1794465776,"model":"mistralai_devstral-small-2-24b-instruct-2512-mlx","choices":[{"index":0,"delta":{"content":"ong"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-1pbtb60kxuhjxt37h7fx4c","object":"chat.completion.chunk","created":1794465776,"model":"mistralai_devstral-small-2-24b-instruct-2512-mlx","choices":[{"index":0,"delta":{"content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-1pbtb60kxuhjxt37h7fx4c","object":"chat.completion.chunk","created":1794465776,"model":"mistralai_devstral-small-2-24b-instruct-2512-mlx","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
+
+data: [DONE]
