@@ -180,7 +180,7 @@ public struct ExternalModelLibrary: Sendable, Equatable {
                 ExternalModelLibrary(application: "LM Studio", path: VirtualPath(".lmstudio", "models")),
                 ExternalModelLibrary(
                     application: "HuggingFace hub cache",
-                    path: VirtualPath(".cache", "huggingface", "hub")),
+                    path: ModelHub.huggingFace.cachePath),
                 ExternalModelLibrary(
                     application: "AIKit (legacy cache)",
                     path: VirtualPath("Library", "Caches", "models")),
@@ -190,7 +190,7 @@ public struct ExternalModelLibrary: Sendable, Equatable {
                 ExternalModelLibrary(application: "LM Studio", path: VirtualPath(".lmstudio", "models")),
                 ExternalModelLibrary(
                     application: "HuggingFace hub cache",
-                    path: VirtualPath(".cache", "huggingface", "hub")),
+                    path: ModelHub.huggingFace.cachePath),
             ]
         #else
             return []

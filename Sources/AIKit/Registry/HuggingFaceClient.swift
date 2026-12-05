@@ -72,7 +72,7 @@ struct HFModelInfo: Sendable, Codable, Equatable {
         let capabilities = Self.capabilitiesFromPipelineTag(pipelineTag)
 
         return ModelDescriptor(
-            id: ModelIdentifier(provider: "huggingface", modelId: modelId),
+            id: ModelIdentifier(provider: ModelHub.huggingFace.rawValue, modelId: modelId),
             name: modelId.components(separatedBy: RoutePath.separator).last ?? modelId,
             author: author ?? "unknown",
             description: "HuggingFace model: \(modelId)",

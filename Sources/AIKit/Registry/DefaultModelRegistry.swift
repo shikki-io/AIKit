@@ -59,7 +59,7 @@ public final class DefaultModelRegistry: ModelRegistry, Sendable {
         }
 
         // Try HuggingFace
-        if id.provider == "huggingface" {
+        if id.provider == ModelHub.huggingFace.rawValue {
             let info = try await hfClient.getModel(id: id.modelId)
             return info.toDescriptor(format: .gguf)
         }
@@ -72,7 +72,7 @@ public final class DefaultModelRegistry: ModelRegistry, Sendable {
         id: ModelIdentifier,
         onProgress: @Sendable @escaping (Double) -> Void
     ) async throws {
-        guard id.provider == "huggingface" else {
+        guard id.provider == ModelHub.huggingFace.rawValue else {
             throw AIKitError.downloadFailed("Download only supported for HuggingFace models")
         }
 

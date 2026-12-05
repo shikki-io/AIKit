@@ -144,12 +144,12 @@ public enum ClaudeSessionIndex {
 
         var results: [AgentSessionEntry] = []
         for slug in projectDirs {
-            let dir = "\(rootPath)/\(slug)"
+            let dir = joinPath(rootPath, slug)
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue else { continue }
             let files = try fm.contentsOfDirectory(atPath: dir)
             for file in files where file.hasSuffix(".jsonl") {
-                let path = "\(dir)/\(file)"
+                let path = joinPath(dir, file)
                 guard let entry = try makeEntry(jsonlPath: path, projectSlug: slug) else { continue }
                 if let maxAge, entry.ageSeconds(now: now) > maxAge { continue }
                 results.append(entry)
@@ -259,8 +259,8 @@ public enum ClaudeSessionIndex {
         return nil
     }
 
-    private static func joinPath(_ a: String, _ b: String) -> String {
-        URL(filePath: a).appending(path: b).path
+    private static func joinPath(_ directory: String, _ name: String) -> String {
+        URL(fileURLWithPath: directory, isDirectory: true).appending(path: name, directoryHint: .notDirectory).path
     }
 
     // MARK: - Header probe

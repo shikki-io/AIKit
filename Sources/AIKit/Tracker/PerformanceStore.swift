@@ -85,7 +85,7 @@ public final class PerformanceStore: Sendable {
 
     /// Get all stats for a model across all contexts.
     public func allStats(for model: ModelIdentifier) -> [UsageContext: PerformanceStat] {
-        let modelPrefix = "\(model.provider)/\(model.modelId)|"
+        let modelPrefix = "\(model)|"
         var result: [UsageContext: PerformanceStat] = [:]
         for (key, stat) in entries.withLock({ $0 }) where key.hasPrefix(modelPrefix) {
             if let context = Self.usageContext(from: key) {
@@ -134,7 +134,7 @@ public final class PerformanceStore: Sendable {
     // MARK: - Key Helpers
 
     static func key(model: ModelIdentifier, context: UsageContext) -> String {
-        "\(model.provider)/\(model.modelId)|\(contextKey(context))"
+        "\(model)|\(contextKey(context))"
     }
 
     static func contextKey(_ context: UsageContext) -> String {
