@@ -110,6 +110,7 @@ let package = Package(
             name: "AIKitLiveTests",
             dependencies: [
                 "AIKit",
+                .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "CoreKitTestSupport", package: "CoreKit"),
             ]
         ),

@@ -1,3 +1,4 @@
+import CoreKit
 import CoreKitTestSupport
 import Foundation
 import Testing
@@ -7,14 +8,14 @@ import Testing
 #if canImport(ShellKit)
     @Suite("Voice loopback — live")
     struct VoiceLoopbackLiveTests {
-        private static let environment = ProcessInfo.processInfo.environment
+        private static let environment = TypedEnvironment.current()
 
         @Test("A spoken phrase comes back through WhisperCLIProvider")
         func spokenPhraseIsTranscribed() async throws {
-            let wav = try #require(Self.environment["AIKIT_VOICE_WAV"])
-            let binary = try #require(Self.environment["AIKIT_WHISPER_CLI"])
-            let weights = try #require(Self.environment["AIKIT_WHISPER_MODEL"])
-            let expected = try #require(Self.environment["AIKIT_VOICE_EXPECTED"])
+            let wav = try Self.environment.require(LiveTestEnvKey.voiceWAV)
+            let binary = try Self.environment.require(LiveTestEnvKey.whisperCLI)
+            let weights = try Self.environment.require(LiveTestEnvKey.whisperModel)
+            let expected = try Self.environment.require(LiveTestEnvKey.voiceExpected)
                 .lowercased().split(separator: " ").map(String.init)
 
             let provider = WhisperCLIProvider(binaryPath: binary, weightsPath: weights, scratchDirectory: TestScratch.forPackage().scratchRoot(scope: "aikit-live"))

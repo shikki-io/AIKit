@@ -39,7 +39,7 @@ struct AIKitAssemblyTests {
     /// A factory whose transport is a stub, so nothing it builds can reach a server, and whose credential resolver is a
     /// dictionary rather than a broker.
     private static func stubFactory(
-        credentials: [String: String] = ["broker://anthropic/api-key": TestCredential.anthropic]
+        credentials: [String: String] = ["broker://anthropic/api-key": TestCredential.anthropic.rawValue]
     ) -> AIProviderFactory {
         AIProviderFactory(
             credentials: { credentials[$0] },
@@ -137,7 +137,7 @@ struct AIKitAssemblyTests {
         let cloud = try #require(
             try container.resolve((any AIProvider).self, name: "claude-api") as? HTTPAIProvider
         )
-        #expect(cloud.credential == TestCredential.anthropic)
+        #expect(cloud.credential == TestCredential.anthropic.rawValue)
         #expect(cloud.entry.apiKeyRef == "broker://anthropic/api-key")
 
         let local = try #require(

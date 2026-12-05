@@ -463,16 +463,16 @@ struct WireCodecCapabilityTests {
             entry: try makeFixtureEntry(family: fixture.family),
             codec: fixture.codec,
             network: network,
-            credential: TestCredential.other
+            credential: TestCredential.other.rawValue
         )
         _ = try await provider.complete(request: makeFixtureRequest())
         let headers = try #require(network.sentRequest?.allHTTPHeaderFields)
 
         if fixture.family == .anthropicMessages {
-            #expect(headers["x-api-key"] == TestCredential.other)
+            #expect(headers["x-api-key"] == TestCredential.other.rawValue)
             #expect(headers["anthropic-version"] == "2023-06-01")
         } else {
-            #expect(headers["Authorization"] == "Bearer \(TestCredential.other)")
+            #expect(headers["Authorization"] == "Bearer \(TestCredential.other.rawValue)")
         }
     }
 

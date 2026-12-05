@@ -31,14 +31,14 @@ struct OpenAICompatibleEngineTests {
 
     @Test("OpenAI preset includes API key")
     func openAIPresetIncludesKey() throws {
-        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.openAI, transport: MockHTTPTransport())
+        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.openAI.rawValue, transport: MockHTTPTransport())
         #expect(engine.id == "openai")
         #expect(engine.displayName == "OpenAI")
     }
 
     @Test("Anthropic preset configures correctly")
     func anthropicPresetDefaults() throws {
-        let engine = try OpenAICompatibleEngine.anthropic(apiKey: TestCredential.anthropic, transport: MockHTTPTransport())
+        let engine = try OpenAICompatibleEngine.anthropic(apiKey: TestCredential.anthropic.rawValue, transport: MockHTTPTransport())
         #expect(engine.id == "anthropic")
         #expect(engine.displayName == "Anthropic")
     }
@@ -54,7 +54,7 @@ struct OpenAICompatibleEngineTests {
                 (id: "text-embedding-ada-002", ownedBy: "openai"),
             ]).utf8)
 
-        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.openAI, transport: mock)
+        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.openAI.rawValue, transport: mock)
         let models = try await engine.discoverModels()
 
         #expect(models.count == 2)
@@ -103,7 +103,7 @@ struct OpenAICompatibleEngineTests {
         let mock = MockHTTPTransport()
         mock.body = Data(try mintModelsList([(id: "gpt-4", ownedBy: "openai")]).utf8)
 
-        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.openAI, transport: mock)
+        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.openAI.rawValue, transport: mock)
         let models = try await engine.discoverModels()
 
         #expect(!(try #require(models.first).isLocal))
@@ -201,7 +201,7 @@ struct OpenAICompatibleEngineTests {
                 family: .openAIChat, text: "ok", model: nil, promptTokens: 1, completionTokens: 1
             ).utf8)
 
-        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.other, transport: mock)
+        let engine = try OpenAICompatibleEngine.openAI(apiKey: TestCredential.other.rawValue, transport: mock)
         let descriptor = ModelDescriptor(
             id: ModelIdentifier(provider: "openai", modelId: "gpt-4"),
             name: "gpt-4",
@@ -219,7 +219,7 @@ struct OpenAICompatibleEngineTests {
         _ = try await provider.complete(request: AIRequest(messages: [AIMessage(role: .user, content: "test")]))
 
         let urlRequest = try #require(mock.sentRequests.first)
-        #expect(urlRequest.allHTTPHeaderFields?["Authorization"] == "Bearer \(TestCredential.other)")
+        #expect(urlRequest.allHTTPHeaderFields?["Authorization"] == "Bearer \(TestCredential.other.rawValue)")
     }
 
     @Test("Provider complete() handles tool calls in response")
