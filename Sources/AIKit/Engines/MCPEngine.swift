@@ -42,7 +42,7 @@ final class MCPEngine: RuntimeEngine, Sendable {
     /// Discover tools from the MCP server.
     func discoverTools() async throws -> [MCPTool] {
         let response: MCPToolsListResponse = try await networkService.sendRequest(
-            endpoint: MCPEndPoint.toolsList(server: try server()).sealed()
+            endpoint: MCPEndPoint.toolsList(server: try server())
         )
         return response.tools
     }
@@ -50,7 +50,8 @@ final class MCPEngine: RuntimeEngine, Sendable {
     /// Call an MCP tool by name with arguments.
     func callTool(name: String, arguments: [String: String]) async throws -> MCPToolResult {
         try await networkService.sendRequest(
-            endpoint: MCPEndPoint.callTool(server: try server(), name: name, arguments: arguments).sealed()
+            endpoint: MCPEndPoint.callTool(
+                server: try server(), body: try EncodedBody(MCPCallToolRequest(name: name, arguments: arguments)))
         )
     }
 
@@ -193,16 +194,16 @@ struct MCPServerLocation: Sendable, Equatable {
 
 /// Every call this engine makes to an MCP server, one case each — the same shape as NetKit's `UmamiEndPoint`: the
 /// server travels with the case, so the endpoint holds no state.
-enum MCPEndPoint: WireEndPoint {
+enum MCPEndPoint: EndPoint {
     /// `GET /tools/list` — discover the tools a server exposes.
     case toolsList(server: MCPServerLocation)
     /// `POST /tools/call` — run one tool with string arguments.
-    case callTool(server: MCPServerLocation, name: String, arguments: [String: String])
+    case callTool(server: MCPServerLocation, body: EncodedBody)
 
     private var server: MCPServerLocation {
         switch self {
         case .toolsList(let server): server
-        case .callTool(let server, _, _): server
+        case .callTool(let server, _): server
         }
     }
 
@@ -230,13 +231,12 @@ enum MCPEndPoint: WireEndPoint {
 
     var header: [String: String]? { ["Content-Type": "application/json"] }
 
-    /// The request body; nil for a call that has none.
-    func wireBody() throws -> [String: JSONValue]? {
+    var queryParams: [String: Any]? { nil }
+
+    var body: [String: Any]? {
         switch self {
-        case .toolsList:
-            return nil
-        case .callTool(_, let name, let arguments):
-            return try encodeWireBody(MCPCallToolRequest(name: name, arguments: arguments))
+        case .callTool(_, let body): body.netKitBody
+        case .toolsList: nil
         }
     }
 }

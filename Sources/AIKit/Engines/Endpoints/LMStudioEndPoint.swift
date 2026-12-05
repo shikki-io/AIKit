@@ -3,18 +3,18 @@ import Foundation
 import NetKit
 
 /// LM Studio's own REST API: one case per documented route.
-enum LMStudioEndPoint: WireEndPoint {
+enum LMStudioEndPoint: EndPoint {
 
     /// `POST /api/v1/chat`.
-    case chat(address: AIServerAddress, credential: String?, body: LMStudioNativeRequest)
+    case chat(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `GET /api/v1/models` — every model on the host, loaded or not.
     case models(address: AIServerAddress, credential: String?)
     /// `POST /api/v1/models/load`.
-    case loadModel(address: AIServerAddress, credential: String?, body: LMStudioModelLoadRequest)
+    case loadModel(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `POST /api/v1/models/unload`.
-    case unloadModel(address: AIServerAddress, credential: String?, body: LMStudioModelUnloadRequest)
+    case unloadModel(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `POST /api/v1/models/download`.
-    case downloadModel(address: AIServerAddress, credential: String?, body: LMStudioModelDownloadRequest)
+    case downloadModel(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `GET /api/v1/models/download/status`.
     case downloadStatus(address: AIServerAddress, credential: String?)
 
@@ -84,19 +84,15 @@ enum LMStudioEndPoint: WireEndPoint {
         return headers
     }
 
-    /// - Throws: An encoding error when the body cannot be serialised.
-    func wireBody() throws -> [String: JSONValue]? {
+    var queryParams: [String: Any]? { nil }
+
+    var body: [String: Any]? {
         switch self {
-        case .chat(_, _, let body):
-            return try encodeWireBody(body)
-        case .loadModel(_, _, let body):
-            return try encodeWireBody(body)
-        case .unloadModel(_, _, let body):
-            return try encodeWireBody(body)
-        case .downloadModel(_, _, let body):
-            return try encodeWireBody(body)
-        case .models, .downloadStatus:
-            return nil
+        case .chat(_, _, let body): body.netKitBody
+        case .loadModel(_, _, let body): body.netKitBody
+        case .unloadModel(_, _, let body): body.netKitBody
+        case .downloadModel(_, _, let body): body.netKitBody
+        case .models, .downloadStatus: nil
         }
     }
 }

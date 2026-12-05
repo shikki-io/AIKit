@@ -36,7 +36,7 @@ final class OpenAICompatibleEngine: RuntimeEngine, Sendable {
 
     /// Discover models from `GET /v1/models`.
     func discoverModels() async throws -> [ModelDescriptor] {
-        let endpoint = try OpenAIEndPoint.models(address: address, credential: apiKey).sealed()
+        let endpoint = try OpenAIEndPoint.models(address: address, credential: apiKey)
         let response: ModelsListResponseDTO = try await transport.sendRequest(endpoint: endpoint)
 
         return response.data.map { model in

@@ -35,12 +35,10 @@ struct AnthropicMessagesCodec: WireCodec {
         stream: Bool
     ) throws(AIKitError) -> any EndPoint {
         try refuseWhatItCannotCarry(request, streaming: stream)
-        return try proved(
-            AnthropicEndPoint.messages(
-                address: try entry.serverAddress(),
-                credential: credential,
-                body: messagesRequest(for: request, model: entry.model, stream: stream)
-            )
+        return AnthropicEndPoint.messages(
+            address: try entry.serverAddress(),
+            credential: credential,
+            body: try encoded(messagesRequest(for: request, model: entry.model, stream: stream))
         )
     }
 

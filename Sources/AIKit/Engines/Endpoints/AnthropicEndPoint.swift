@@ -3,13 +3,13 @@ import Foundation
 import NetKit
 
 /// The Anthropic Messages API: one case per documented route.
-enum AnthropicEndPoint: WireEndPoint {
+enum AnthropicEndPoint: EndPoint {
 
     /// `POST /v1/messages`.
-    case messages(address: AIServerAddress, credential: String?, body: AnthropicMessagesRequest)
+    case messages(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `POST /v1/messages/count_tokens`. No caller in AIKit today; declared
     /// because the API documents it (BR-AIL-16).
-    case countTokens(address: AIServerAddress, credential: String?, body: AnthropicCountTokensRequest)
+    case countTokens(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `GET /v1/models`.
     case models(address: AIServerAddress, credential: String?)
     /// `GET /v1/models/{model_id}`.
@@ -74,15 +74,13 @@ enum AnthropicEndPoint: WireEndPoint {
         return headers
     }
 
-    /// - Throws: An encoding error when the body cannot be serialised.
-    func wireBody() throws -> [String: JSONValue]? {
+    var queryParams: [String: Any]? { nil }
+
+    var body: [String: Any]? {
         switch self {
-        case .messages(_, _, let body):
-            return try encodeWireBody(body)
-        case .countTokens(_, _, let body):
-            return try encodeWireBody(body)
-        case .models, .model:
-            return nil
+        case .messages(_, _, let body): body.netKitBody
+        case .countTokens(_, _, let body): body.netKitBody
+        case .models, .model: nil
         }
     }
 

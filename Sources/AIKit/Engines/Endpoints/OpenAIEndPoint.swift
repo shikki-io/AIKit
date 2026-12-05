@@ -3,21 +3,21 @@ import Foundation
 import NetKit
 
 /// The OpenAI-shaped HTTP API: one case per documented route.
-enum OpenAIEndPoint: WireEndPoint {
+enum OpenAIEndPoint: EndPoint {
 
     /// `GET /v1/models` — what this server serves.
     case models(address: AIServerAddress, credential: String?)
     /// `POST /v1/chat/completions`.
-    case chatCompletions(address: AIServerAddress, credential: String?, body: ChatCompletionRequest)
+    case chatCompletions(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `POST /v1/responses` — the prompt is `input`, the system prompt
     /// `instructions`.
-    case responses(address: AIServerAddress, credential: String?, body: ResponsesRequest)
+    case responses(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `POST /v1/completions` — the legacy text surface. No caller in AIKit
     /// today; declared because the API documents it (BR-AIL-16).
-    case completions(address: AIServerAddress, credential: String?, body: CompletionsRequest)
+    case completions(address: AIServerAddress, credential: String?, body: EncodedBody)
     /// `POST /v1/embeddings`. No caller in AIKit today; declared for the same
     /// reason.
-    case embeddings(address: AIServerAddress, credential: String?, body: EmbeddingsRequest)
+    case embeddings(address: AIServerAddress, credential: String?, body: EncodedBody)
 
     /// Every route this enum declares, with its method — the table above as data, so a test can compare the enum
     /// against the captured document (T-AIL-39).
@@ -82,19 +82,15 @@ enum OpenAIEndPoint: WireEndPoint {
         return headers
     }
 
-    /// The request body; nil for a call that has none.
-    func wireBody() throws -> [String: JSONValue]? {
+    var queryParams: [String: Any]? { nil }
+
+    var body: [String: Any]? {
         switch self {
-        case .models:
-            return nil
-        case .chatCompletions(_, _, let body):
-            return try encodeWireBody(body)
-        case .responses(_, _, let body):
-            return try encodeWireBody(body)
-        case .completions(_, _, let body):
-            return try encodeWireBody(body)
-        case .embeddings(_, _, let body):
-            return try encodeWireBody(body)
+        case .chatCompletions(_, _, let body): body.netKitBody
+        case .responses(_, _, let body): body.netKitBody
+        case .completions(_, _, let body): body.netKitBody
+        case .embeddings(_, _, let body): body.netKitBody
+        case .models: nil
         }
     }
 }

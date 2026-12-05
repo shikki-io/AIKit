@@ -36,9 +36,7 @@ struct OpenAIChatCodec: WireCodec {
     ) throws(AIKitError) -> any EndPoint {
         try refuseWhatItCannotCarry(request, streaming: stream)
         let body = try chatRequest(for: request, model: entry.model, stream: stream)
-        return try proved(
-            OpenAIEndPoint.chatCompletions(address: try entry.serverAddress(), credential: credential, body: body)
-        )
+        return OpenAIEndPoint.chatCompletions(address: try entry.serverAddress(), credential: credential, body: try encoded(body))
     }
 
     /// Renders a typed request onto the chat-completions shape.

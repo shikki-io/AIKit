@@ -35,12 +35,10 @@ struct LMStudioNativeCodec: WireCodec {
         stream: Bool
     ) throws(AIKitError) -> any EndPoint {
         try refuseWhatItCannotCarry(request, streaming: stream)
-        return try proved(
-            LMStudioEndPoint.chat(
-                address: try entry.serverAddress(),
-                credential: credential,
-                body: try nativeRequest(for: request, model: entry.model, stream: stream)
-            )
+        return LMStudioEndPoint.chat(
+            address: try entry.serverAddress(),
+            credential: credential,
+            body: try encoded(try nativeRequest(for: request, model: entry.model, stream: stream))
         )
     }
 

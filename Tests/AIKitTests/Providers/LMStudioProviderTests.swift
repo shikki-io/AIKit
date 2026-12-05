@@ -99,7 +99,7 @@ struct LMStudioProviderTests {
         let endpoint = OpenAIEndPoint.chatCompletions(
             address: try AIServerAddress(validating: fixtureServerRoot),
             credential: nil,
-            body: ChatCompletionRequest(
+            body: try EncodedBody(ChatCompletionRequest(
                 model: "m",
                 messages: [],
                 temperature: 0.7,
@@ -107,10 +107,10 @@ struct LMStudioProviderTests {
                 stream: false,
                 tools: nil,
                 responseFormat: nil
-            )
+            ))
         )
-        #expect(try production.createRequest(endPoint: endpoint.sealed()).timeoutInterval == 300)
-        #expect(try NetworkService().createRequest(endPoint: endpoint.sealed()).timeoutInterval == 60)
+        #expect(try production.createRequest(endPoint: endpoint).timeoutInterval == 300)
+        #expect(try NetworkService().createRequest(endPoint: endpoint).timeoutInterval == 60)
     }
 
     @Test("an injected transport is used as it was given")

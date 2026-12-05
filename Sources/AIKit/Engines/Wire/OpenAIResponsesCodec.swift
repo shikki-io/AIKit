@@ -35,12 +35,10 @@ struct OpenAIResponsesCodec: WireCodec {
         stream: Bool
     ) throws(AIKitError) -> any EndPoint {
         try refuseWhatItCannotCarry(request, streaming: stream)
-        return try proved(
-            OpenAIEndPoint.responses(
-                address: try entry.serverAddress(),
-                credential: credential,
-                body: responsesRequest(for: request, model: entry.model, stream: stream)
-            )
+        return OpenAIEndPoint.responses(
+            address: try entry.serverAddress(),
+            credential: credential,
+            body: try encoded(responsesRequest(for: request, model: entry.model, stream: stream))
         )
     }
 

@@ -104,10 +104,10 @@ extension WireCodec {
         }
     }
 
-    /// Seals `route`, so its body is encoded here, once, or the request is refused.
-    func proved(_ route: some WireEndPoint) throws(AIKitError) -> any EndPoint {
+    /// `body` encoded for its endpoint, or the request is refused.
+    func encoded(_ body: some Encodable) throws(AIKitError) -> EncodedBody {
         do {
-            return try route.sealed()
+            return try EncodedBody(body)
         } catch {
             throw .requestFailed(
                 "The \(family.displayName) request body could not be encoded, so nothing was sent: \(error)"

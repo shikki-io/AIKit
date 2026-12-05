@@ -96,7 +96,7 @@ struct EndPointRouteTests {
             OpenAIEndPoint.chatCompletions(
                 address: address,
                 credential: nil,
-                body: ChatCompletionRequest(
+                body: try EncodedBody(ChatCompletionRequest(
                     model: "m",
                     messages: [.init(role: "user", content: "hi")],
                     temperature: 0,
@@ -104,29 +104,29 @@ struct EndPointRouteTests {
                     stream: false,
                     tools: nil,
                     responseFormat: nil
-                )
+                ))
             ),
             OpenAIEndPoint.responses(
                 address: address,
                 credential: nil,
-                body: ResponsesRequest(
+                body: try EncodedBody(ResponsesRequest(
                     model: "m",
                     input: [.init(role: "user", content: "hi")],
                     instructions: nil,
                     maxOutputTokens: 1,
                     temperature: 0,
                     stream: false
-                )
+                ))
             ),
             OpenAIEndPoint.completions(
                 address: address,
                 credential: nil,
-                body: CompletionsRequest(model: "m", prompt: "p", maxTokens: 1, temperature: 0, stream: false)
+                body: try EncodedBody(CompletionsRequest(model: "m", prompt: "p", maxTokens: 1, temperature: 0, stream: false))
             ),
             OpenAIEndPoint.embeddings(
                 address: address,
                 credential: nil,
-                body: EmbeddingsRequest(model: "m", input: ["p"])
+                body: try EncodedBody(EmbeddingsRequest(model: "m", input: ["p"]))
             ),
         ].map { (path: $0.path, method: $0.method) }
 
@@ -145,14 +145,14 @@ struct EndPointRouteTests {
             AnthropicEndPoint.messages(
                 address: address,
                 credential: nil,
-                body: AnthropicMessagesRequest(
+                body: try EncodedBody(AnthropicMessagesRequest(
                     model: "m", messages: messages, system: nil, maxTokens: 1, temperature: 0, stream: false
-                )
+                ))
             ),
             AnthropicEndPoint.countTokens(
                 address: address,
                 credential: nil,
-                body: AnthropicCountTokensRequest(model: "m", messages: messages, system: nil)
+                body: try EncodedBody(AnthropicCountTokensRequest(model: "m", messages: messages, system: nil))
             ),
             AnthropicEndPoint.models(address: address, credential: nil),
             AnthropicEndPoint.model(address: address, credential: nil, id: "claude-x"),
@@ -169,26 +169,26 @@ struct EndPointRouteTests {
             LMStudioEndPoint.chat(
                 address: address,
                 credential: nil,
-                body: LMStudioNativeRequest(
+                body: try EncodedBody(LMStudioNativeRequest(
                     model: "m",
                     input: [.text("hi")],
                     systemPrompt: nil,
                     temperature: 0,
                     maxOutputTokens: 1,
                     stream: false
-                )
+                ))
             ),
             LMStudioEndPoint.models(address: address, credential: nil),
             LMStudioEndPoint.loadModel(
                 address: address,
                 credential: nil,
-                body: LMStudioModelLoadRequest(model: "m", contextLength: nil, ttl: nil)
+                body: try EncodedBody(LMStudioModelLoadRequest(model: "m", contextLength: nil, ttl: nil))
             ),
             LMStudioEndPoint.unloadModel(
-                address: address, credential: nil, body: LMStudioModelUnloadRequest(model: "m")
+                address: address, credential: nil, body: try EncodedBody(LMStudioModelUnloadRequest(model: "m"))
             ),
             LMStudioEndPoint.downloadModel(
-                address: address, credential: nil, body: LMStudioModelDownloadRequest(model: "m")
+                address: address, credential: nil, body: try EncodedBody(LMStudioModelDownloadRequest(model: "m"))
             ),
             LMStudioEndPoint.downloadStatus(address: address, credential: nil),
         ].map { (path: $0.path, method: $0.method) }

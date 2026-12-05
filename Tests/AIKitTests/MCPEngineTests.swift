@@ -144,7 +144,7 @@ struct MCPEngineTests {
         #expect(endpoint.host == "127.0.0.1")
         #expect(endpoint.port == 9999)
         #expect(endpoint.scheme == "http")
-        #expect(try endpoint.wireBody() == nil)
+        #expect(endpoint.body == nil)
         #expect(endpoint.apiPath.isEmpty, "a server at the root has no mount path")
     }
 
@@ -154,7 +154,7 @@ struct MCPEngineTests {
             server: try MCPServerLocation(validating: fixtureAddress(fixtureMCPServerRoot, "mcp"))
         )
         #expect(endpoint.apiPath == "/mcp")
-        #expect(try NetworkService().createRequest(endPoint: endpoint.sealed()).url?.path == "/mcp/tools/list")
+        #expect(try NetworkService().createRequest(endPoint: endpoint).url?.path == "/mcp/tools/list")
     }
 
     @Test(
@@ -176,12 +176,15 @@ struct MCPEngineTests {
     func endPointCallTool() throws {
         let endpoint = MCPEndPoint.callTool(
             server: try MCPServerLocation(validating: fixtureMCPServerRoot),
-            name: "ocr",
-            arguments: ["page": "1"]
+            body: try EncodedBody(MCPCallToolRequest(name: "ocr", arguments: ["page": "1"]))
         )
         #expect(endpoint.method == .POST)
         #expect(endpoint.path == "/tools/call")
-        let body = try #require(try endpoint.wireBody())
+        guard case .callTool(_, let encoded) = endpoint else {
+            Issue.record("not a tool call")
+            return
+        }
+        let body = encoded.members
         #expect(body["name"]?.string == "ocr")
         #expect(body["arguments"] == .object(["page": .string("1")]))
     }
