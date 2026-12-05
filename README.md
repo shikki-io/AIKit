@@ -7,10 +7,15 @@ AI provider abstraction layer.
 Add to your `Package.swift`:
 
 ```swift
-.package(path: "../../packages/AIKit")
+.package(url: "https://github.com/shikki-io/AIKit", branch: "develop")
 ```
 
-Depends on NetKit.
+Depends on CoreKit, NetKit, ShellKit and TOMLKit; `AIKitMLX` adds MLX.
+
+## Documentation
+
+The DocC catalog in `Sources/AIKit/AIKit.docc` explains the architecture (settings, factory, router, endpoints, the
+local-first chain, MLX or HTTP), the public API and the compiled examples.
 
 ## Providers
 
