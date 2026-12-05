@@ -325,17 +325,7 @@ extension AIRequest {
 
         /// Where whisper.cpp keeps its weights once installed.
         static var defaultWeightsDirectories: [URL] {
-            let home = FileManager.default.homeDirectoryForCurrentUser
-            return [
-                home
-                    .appending(path: ".local")
-                    .appending(path: "share")
-                    .appending(path: "whisper-cpp")
-                    .appending(path: "models", directoryHint: .isDirectory),
-                home
-                    .appending(path: ".aikit")
-                    .appending(path: "whisper-models", directoryHint: .isDirectory),
-            ]
+            [ToolLocation.whisperCPPModels, ToolLocation.aikitWhisperModels].map { $0.url() }
         }
 
         /// The first `whisper-cli` on `searchPaths`, or `nil` when whisper.cpp is not installed.

@@ -200,10 +200,12 @@ AIKit  enum  ModelDownloadNetwork
 AIKit  enum  ModelDownloadRefusal
 AIKit  enum  ModelFileDigest
 AIKit  enum  ModelFormat
+AIKit  enum  ModelHub
 AIKit  enum  ModelStoreError
 AIKit  enum  ProviderModelCapability
 AIKit  enum  ResponseFormat
 AIKit  enum  SourceBehavior
+AIKit  enum  ToolLocation
 AIKit  enum  TranslationDecision
 AIKit  enum  VideoFrameRate
 AIKit  enum  VideoPresetRefusal
@@ -224,6 +226,7 @@ AIKit  enum.case  AIKitError.settings(file:entry:reason:)
 AIKit  enum.case  AIKitError.streamLineTooLong(cap:target:)
 AIKit  enum.case  AIKitError.streamingNotSupported
 AIKit  enum.case  AIKitError.unsupported(field:family:)
+AIKit  enum.case  AIKitNode.history
 AIKit  enum.case  AIKitNode.models
 AIKit  enum.case  AIKitNode.scratch
 AIKit  enum.case  AIMediaKind.audio
@@ -346,6 +349,7 @@ AIKit  enum.case  ModelFormat.coreml
 AIKit  enum.case  ModelFormat.gguf
 AIKit  enum.case  ModelFormat.mlx
 AIKit  enum.case  ModelFormat.safetensors
+AIKit  enum.case  ModelHub.huggingFace
 AIKit  enum.case  ModelStoreError.digestMismatch(file:algorithm:expected:actual:)
 AIKit  enum.case  ModelStoreError.fileMissing(_:)
 AIKit  enum.case  ModelStoreError.pathEscapesStore(_:)
@@ -357,6 +361,9 @@ AIKit  enum.case  ResponseFormat.text
 AIKit  enum.case  SourceBehavior.autoTranslate
 AIKit  enum.case  SourceBehavior.keepOriginal
 AIKit  enum.case  SourceBehavior.sideBySide
+AIKit  enum.case  ToolLocation.aikitWhisperModels
+AIKit  enum.case  ToolLocation.claudeProjects
+AIKit  enum.case  ToolLocation.whisperCPPModels
 AIKit  enum.case  TranslationDecision.askUser
 AIKit  enum.case  TranslationDecision.keepOriginal
 AIKit  enum.case  TranslationDecision.subtitle(language:)
@@ -431,6 +438,7 @@ AIKit  func.op  ModelFileDestination.!=(_:_:)
 AIKit  func.op  ModelFileDigest.!=(_:_:)
 AIKit  func.op  ModelFilter.!=(_:_:)
 AIKit  func.op  ModelFormat.!=(_:_:)
+AIKit  func.op  ModelHub.!=(_:_:)
 AIKit  func.op  ModelIdentifier.!=(_:_:)
 AIKit  func.op  ModelStore.Receipt.!=(_:_:)
 AIKit  func.op  ModelStoreError.!=(_:_:)
@@ -440,6 +448,7 @@ AIKit  func.op  ProviderPreferences.!=(_:_:)
 AIKit  func.op  ResponseFormat.!=(_:_:)
 AIKit  func.op  SourceBehavior.!=(_:_:)
 AIKit  func.op  TokenUsage.!=(_:_:)
+AIKit  func.op  ToolLocation.!=(_:_:)
 AIKit  func.op  TranslationDecision.!=(_:_:)
 AIKit  func.op  UsageContext.!=(_:_:)
 AIKit  func.op  VideoFrameRate.!=(_:_:)
@@ -551,6 +560,8 @@ AIKit  init  ModelFile.init(path:sizeBytes:digest:)
 AIKit  init  ModelFilter.init(domain:format:isLocal:capabilities:maxSizeBytes:)
 AIKit  init  ModelFormat.init(from:)
 AIKit  init  ModelFormat.init(rawValue:)
+AIKit  init  ModelHub.init(from:)
+AIKit  init  ModelHub.init(rawValue:)
 AIKit  init  ModelIdentifier.init(from:)
 AIKit  init  ModelIdentifier.init(provider:modelId:)
 AIKit  init  ModelRepositoryDirectory.init(repositoryID:)
@@ -559,8 +570,10 @@ AIKit  init  ModelStore.Receipt.init(from:)
 AIKit  init  ModelStore.Receipt.init(verified:sizes:)
 AIKit  init  ModelStore.init(paths:externalLibraries:)
 AIKit  init  ModelVerificationReceipt.init(repositoryID:)
+AIKit  init  PerformanceHistoryDocument.init()
 AIKit  init  PerformanceStat.init(avgLatencyMs:avgTokensPerSecond:qualityScore:totalInvocations:lastUsedAt:)
 AIKit  init  PerformanceStat.init(from:)
+AIKit  init  PerformanceStore.init(paths:)
 AIKit  init  PerformanceStore.init(storePath:)
 AIKit  init  ProviderModelCatalog.init(canonical:aliases:)
 AIKit  init  ProviderPreferences.init(from:)
@@ -767,6 +780,10 @@ AIKit  method  ModelFormat.compactJSON()
 AIKit  method  ModelFormat.encode(to:)
 AIKit  method  ModelFormat.hash(into:)
 AIKit  method  ModelFormat.prettyJSON()
+AIKit  method  ModelHub.compactJSON()
+AIKit  method  ModelHub.encode(to:)
+AIKit  method  ModelHub.hash(into:)
+AIKit  method  ModelHub.prettyJSON()
 AIKit  method  ModelIdentifier.compactJSON()
 AIKit  method  ModelIdentifier.prettyJSON()
 AIKit  method  ModelRegistry.deleteLocal(id:)
@@ -790,6 +807,7 @@ AIKit  method  ModelStore.locate(_:ofRepository:onProgress:)
 AIKit  method  ModelStore.receipt(forRepository:)
 AIKit  method  ModelStore.writeReceipt(_:forRepository:)
 AIKit  method  ModelVerificationReceipt.location()
+AIKit  method  PerformanceHistoryDocument.location()
 AIKit  method  PerformanceStat.compactJSON()
 AIKit  method  PerformanceStat.prettyJSON()
 AIKit  method  PerformanceStore.allStats(for:)
@@ -823,6 +841,7 @@ AIKit  method  SourceBehavior.prettyJSON()
 AIKit  method  TokenUsage.compactJSON()
 AIKit  method  TokenUsage.encode(to:)
 AIKit  method  TokenUsage.prettyJSON()
+AIKit  method  ToolLocation.url(under:)
 AIKit  method  UsageContext.compactJSON()
 AIKit  method  UsageContext.prettyJSON()
 AIKit  method  VideoFrameRate.compactJSON()
@@ -1146,6 +1165,10 @@ AIKit  property  ModelFormat.hashValue
 AIKit  property  ModelFormat.lessPrettyJson
 AIKit  property  ModelFormat.prettyJson
 AIKit  property  ModelFormat.rawAttachmentValueRepresentation
+AIKit  property  ModelHub.hashValue
+AIKit  property  ModelHub.lessPrettyJson
+AIKit  property  ModelHub.prettyJson
+AIKit  property  ModelHub.rawAttachmentValueRepresentation
 AIKit  property  ModelIdentifier.description
 AIKit  property  ModelIdentifier.lessPrettyJson
 AIKit  property  ModelIdentifier.modelId
@@ -1201,6 +1224,7 @@ AIKit  property  TokenUsage.lessPrettyJson
 AIKit  property  TokenUsage.prettyJson
 AIKit  property  TokenUsage.prompt
 AIKit  property  TokenUsage.total
+AIKit  property  ToolLocation.path
 AIKit  property  UsageContext.app
 AIKit  property  UsageContext.inputLanguage
 AIKit  property  UsageContext.lessPrettyJson
@@ -1274,6 +1298,7 @@ AIKit  struct  ModelRepositoryFile
 AIKit  struct  ModelStore
 AIKit  struct  ModelStore.Receipt
 AIKit  struct  ModelVerificationReceipt
+AIKit  struct  PerformanceHistoryDocument
 AIKit  struct  PerformanceStat
 AIKit  struct  ProviderModelCatalog
 AIKit  struct  ProviderPreferences
@@ -1315,6 +1340,7 @@ AIKit  type.method  ModelDownloadPlanner.observedNetwork(timeout:)
 AIKit  type.method  ModelDownloadSettings.load(from:)
 AIKit  type.method  ModelDownloadSettings.parse(toml:file:)
 AIKit  type.method  ModelFormat.makeFromRawAttachmentValue(_:)
+AIKit  type.method  ModelHub.makeFromRawAttachmentValue(_:)
 AIKit  type.method  ModelStore.fetchPublishedFile(repository:revision:path:to:onBytes:)
 AIKit  type.method  ModelStore.publishedFiles(repository:revision:)
 AIKit  type.method  ResponseFormat.makeFromRawAttachmentValue(_:)
@@ -1363,6 +1389,7 @@ AIKit  type.property  ModelDownloadSettings.defaultFreeSpaceMarginBytes
 AIKit  type.property  ModelRepositoryDirectory.placement
 AIKit  type.property  ModelRepositoryFile.placement
 AIKit  type.property  ModelVerificationReceipt.placement
+AIKit  type.property  PerformanceHistoryDocument.placement
 AIKit  type.property  ProviderModelCapability.codeCapablePrefixes
 AIKit  type.property  ProviderModelCapability.frontierPrefixes
 AIKit  type.property  ProviderModelCatalog.default
@@ -1373,6 +1400,7 @@ AIKit  typealias  LocalModelManifest.Document
 AIKit  typealias  ModelDownloadPlanner.FreeSpaceProbe
 AIKit  typealias  ModelDownloadPlanner.NetworkProbe
 AIKit  typealias  ModelVerificationReceipt.Document
+AIKit  typealias  PerformanceHistoryDocument.Document
 AIKitMLX  enum  AIKitMLX
 AIKitMLX  type.method  AIKitMLX.register(into:store:device:downloadPlanner:downloadConsent:)
 AIKitMLX  type.property  AIKitMLX.family

@@ -3,6 +3,7 @@
 // shi-crash-resilience-ssot-2026-07-17 W1; shikki consumes via re-export once
 // its AIKit pin bumps (extract-before-consume bridge).
 
+import CoreKit
 import Foundation
 
 // MARK: - AgentSessionEntry
@@ -110,10 +111,7 @@ public enum ClaudeSessionIndex {
 
     /// Default projects root (`~/.claude/projects`).
     public static var defaultRoot: String {
-        URL.homeDirectory
-            .appending(path: ".claude")
-            .appending(path: "projects")
-            .path(percentEncoded: false)
+        ToolLocation.claudeProjects.url().path(percentEncoded: false)
     }
 
     // MARK: - Scan

@@ -213,7 +213,7 @@ struct ModelStoreTests {
             #expect(paths.layer.registry.contains(owner), "\(owner) is not in the tree")
         }
         #expect(
-            paths.layer.registry.entries(on: AIKitNode.models).count == AIKitPaths.owners.count - 1
+            paths.layer.registry.entries(on: AIKitNode.models).count == AIKitPaths.owners.count - 2
         )
         #expect(paths.layer.registry.entries(on: AIKitNode.scratch).count == 1)
     }

@@ -14,6 +14,8 @@ public enum AIKitNode: String, VirtualNodeNaming {
     case models
     /// Short-lived files: staged audio and generated output.
     case scratch
+    /// What AIKit measured about the models it ran.
+    case history
 }
 
 /// The manifest ``LocalModelStore`` keeps: every model this device downloaded.
@@ -129,6 +131,15 @@ public struct AIKitScratchDirectory: VirtualPathOwning {
     public func location() throws(VirtualPathError) -> VirtualPath { .empty }
 }
 
+/// The history ``PerformanceStore`` keeps; the host mounts ``AIKitNode/history`` where it wants it.
+public struct PerformanceHistoryDocument: VirtualDocumentOwning {
+    public typealias Document = [String: PerformanceStat]
+
+    public static let placement = VirtualPlacement(node: AIKitNode.history, name: "performance.json")
+
+    public init() {}
+}
+
 /// What a host registers to let AIKit resolve its own locations.
 public enum AIKitPaths {
 
@@ -141,6 +152,7 @@ public enum AIKitPaths {
         ModelRepositoryFile.self,
         ModelVerificationReceipt.self,
         AIKitScratchDirectory.self,
+        PerformanceHistoryDocument.self,
     ]
 
     /// The node vocabulary AIKit declares, for a host composing the whole tree through `VirtualNodeRegistry`.

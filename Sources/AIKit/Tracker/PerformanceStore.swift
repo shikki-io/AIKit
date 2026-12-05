@@ -10,11 +10,15 @@ public final class PerformanceStore: Sendable {
     private let storePath: URL
     private let entries: LockedState<[String: PerformanceStat]>
 
-    /// Create a performance store.
-    /// - Parameter storePath: File URL for persistence. Defaults to `~/.aikit/performance.json`.
-    public init(storePath: URL? = nil) {
-        self.storePath = storePath ?? Self.defaultStorePath()
-        self.entries = LockedState(Self.load(from: self.storePath))
+    /// - Parameter storePath: The file the history is kept in. The caller names it: AIKit picks no location.
+    public init(storePath: URL) {
+        self.storePath = storePath
+        self.entries = LockedState(Self.load(from: storePath))
+    }
+
+    /// The history at the location the host's path layer resolves for ``PerformanceHistoryDocument``.
+    public convenience init(paths: any PathResolving) throws(VirtualPathError) {
+        self.init(storePath: try paths.url(for: PerformanceHistoryDocument()))
     }
 
     // MARK: - Public API
@@ -155,15 +159,5 @@ public final class PerformanceStore: Sendable {
         let contextParts = parts[1].split(separator: ":", maxSplits: 1)
         guard contextParts.count == 2 else { return nil }
         return UsageContext(app: String(contextParts[0]), task: String(contextParts[1]))
-    }
-
-    private static func defaultStorePath() -> URL {
-        #if os(macOS)
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return home.appending(path: ".aikit/performance.json")
-        #else
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        return docs.appending(path: "aikit-performance.json")
-        #endif
     }
 }
