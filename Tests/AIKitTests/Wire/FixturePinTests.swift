@@ -290,7 +290,6 @@ struct FixtureLiteralRatchetTests {
 enum DeclaredEvidence {
 
     enum Kind: String, CaseIterable {
-        /// Bytes a real server sent, kept verbatim and pinned by
         /// Bytes an older shape of the type wrote, kept so a stored payload still decodes. Minting it with today's
         /// encoder would write today's shape and test nothing.
         case legacyPayload
