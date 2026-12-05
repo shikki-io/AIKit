@@ -13,6 +13,11 @@ How a request travels from a settings row to a model and back.
 
 ``AIKitAssembly`` registers the same pieces in a CoreKit `Container`.
 
+## Saving settings
+
+A host that lets a user pick a model edits rows through ``AIProviderRepository``, takes `settings()` and calls
+``AIProviderSettings/write(to:)`` with its own file. The file is replaced; comments in it are not kept.
+
 ## Providers
 
 ``AIProvider`` is the one protocol: `complete(request:)`, `stream(request:)`, an identifier, capabilities and a status.

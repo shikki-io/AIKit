@@ -44,6 +44,25 @@ public struct AIProviderSettings: Sendable, Equatable, Codable {
     }
 
     /// Refuses a document with two rows under one id.
+    /// The document these rows are written as; ``parse(toml:file:)`` reads it back.
+    public func toml() throws(AIKitError) -> String {
+        do {
+            return try TOMLEncoder().encode(self)
+        } catch {
+            throw .settings(file: "the encoded settings", entry: nil, reason: "\(error)")
+        }
+    }
+
+    /// Replaces the file at `url` with ``toml()``. Comments a human wrote in that file are not kept.
+    public func write(to url: URL) throws(AIKitError) {
+        let document = try toml()
+        do {
+            try document.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            throw .settings(file: url.path, entry: nil, reason: "it could not be written: \(error.localizedDescription)")
+        }
+    }
+
     private func refuseDuplicateIDs(file: String) throws(AIKitError) {
         var seen: Set<AIProviderEntry.EntryID> = []
         for entry in providers {

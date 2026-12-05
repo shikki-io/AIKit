@@ -397,11 +397,11 @@ public struct ModelStore: Sendable {
 
         switch expected {
         case .sha256:
-            var hasher = SHA256()
+            var hasher = ContentHash.Incremental()
             try Self.stream(url, totalBytes: totalBytes, onProgress: onProgress) {
-                hasher.update(data: $0)
+                hasher.update($0)
             }
-            return Self.hex(hasher.finalize())
+            return hasher.finalizeHex()
 
         case .gitBlobSHA1:
             var hasher = Insecure.SHA1()

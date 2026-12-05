@@ -1,4 +1,5 @@
 import CoreKit
+import CoreKitTestSupport
 import Foundation
 import Testing
 
@@ -410,5 +411,29 @@ struct AIProviderRepositoryTests {
             }
             #expect(named == missing.path)
         }
+    }
+}
+
+@Suite("AIProviderSettings writes the document it reads (PR #18 review)")
+struct AIProviderSettingsWritingTests {
+
+    @Test("rows survive a write and a load, command-line options included")
+    func writtenSettingsLoadBack() throws {
+        let original = try AIProviderSettings.parse(
+            toml: AIProviderRepositoryTests.threeProviders, file: "ai.toml")
+        let options = AICLISubprocessOptions(
+            binary: "agent", argsTemplate: ["--model", "{model}"], modelAliases: ["fast": "small"],
+            environment: ["KEY": "value"], workingDirectory: nil)
+        let command = AIProviderEntry(
+            id: "agent", family: .cliSubprocess, address: nil as AIServerAddress?, model: "fast",
+            options: .cliSubprocess(options))
+        let settings = AIProviderSettings(providers: original.providers + [command])
+        let file = TestScratch.forPackage().scratchRoot(scope: "settings-writing").appending(path: "ai.toml")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        try settings.write(to: file)
+
+        #expect(try AIProviderSettings.load(from: file) == settings)
     }
 }

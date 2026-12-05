@@ -97,6 +97,11 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         case apiKeyRef = "api_key_ref"
         case requestTimeout = "request_timeout"
         case streamLineByteCap = "stream_line_byte_cap"
+        case binary
+        case argsTemplate = "args_template"
+        case modelAliases = "model_aliases"
+        case environment = "env"
+        case workingDirectory = "cwd"
     }
 
     /// Decodes one row, VALIDATING its address as it goes (BR-AIL-18).
@@ -177,7 +182,11 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         try container.encode(requestTimeout, forKey: .requestTimeout)
         try container.encode(streamLineByteCap, forKey: .streamLineByteCap)
         if case .cliSubprocess(let options) = options {
-            try options.encode(to: encoder)
+            try container.encode(options.binary, forKey: .binary)
+            try container.encode(options.argsTemplate, forKey: .argsTemplate)
+            try container.encode(options.modelAliases, forKey: .modelAliases)
+            try container.encode(options.environment, forKey: .environment)
+            try container.encodeIfPresent(options.workingDirectory, forKey: .workingDirectory)
         }
     }
 
