@@ -286,13 +286,10 @@ struct AIKitAssemblyTests {
         }
     }
 
-    /// The only environment reads `Sources` is allowed to contain, and what each one is for.
-    static let allowedEnvironmentReads: [(path: String, variable: String)] = [
-        ("Sources/AIKit/Providers/CLISubprocessProvider.swift", "PATH"),
-        ("Sources/AIKit/Providers/WhisperCLIProvider.swift", "PATH"),
-    ]
+    /// The environment reads `Sources` may contain: none, since `PATH` is read by ShellKit.
+    static let allowedEnvironmentReads: [(path: String, variable: String)] = []
 
-    @Test("Sources reads no environment variable beyond the two PATH lookups")
+    @Test("Sources reads no environment variable of its own")
     func sourcesReadNoOtherEnvironment() throws {
         var found: [(path: String, variable: String)] = []
         for file in try Self.sourceFiles() {

@@ -4,6 +4,10 @@ import Testing
 
 @testable import AIKit
 
+#if canImport(ShellKit)
+    import ShellKit
+#endif
+
 @Suite("The CLI provider family, on every platform")
 struct CLIProviderPlatformTests {
 
@@ -48,22 +52,6 @@ struct CLIProviderPlatformTests {
         #expect(CLIProviderFamily.subprocess.executables.isEmpty)
     }
 
-    @Test("The PATH list separator is the host's, not a hardcoded colon")
-    func searchPathSeparatorIsNative() {
-        #if os(Windows)
-            #expect(SearchPathSeparator.native == .windows)
-            #expect(SearchPathSeparator.native.rawValue == ";")
-        #else
-            #expect(SearchPathSeparator.native == .posix)
-            #expect(SearchPathSeparator.native.rawValue == ":")
-        #endif
-        for separator in SearchPathSeparator.allCases {
-            #expect(separator.rawValue.count == 1)
-            #expect(String(separator.character) == separator.rawValue)
-        }
-        #expect(SearchPathSeparator.allCases.map(\.rawValue) == [":", ";"])
-    }
-
     @Test("An executable is a name, and its file name follows the host")
     func executableFileName() {
         #if os(Windows)
@@ -89,20 +77,16 @@ struct CLIProviderPlatformTests {
         #expect(url.pathComponents.last == HostExecutable.whisperCLI.fileName)
     }
 
-    @Test("An absent or empty PATH yields no directories, not one empty one")
-    func searchPathsOnEmptyInput() {
-        #expect(HostExecutable.searchPaths(nil).isEmpty)
-        #expect(HostExecutable.searchPaths("").isEmpty)
-    }
+    #if canImport(ShellKit)
+        @Test("PATH splits on the host separator and drops empty entries")
+        func searchPathsSplits() {
+            let raw = [HostBinary.systemDirectory, "", HostBinary.homebrewDirectory]
+                .joined(separator: String(PlatformPaths.searchPathSeparator))
 
-    @Test("PATH splits on the host separator and drops empty entries")
-    func searchPathsSplits() {
-        let separator = SearchPathSeparator.native.rawValue
-        let raw = [HostBinary.systemDirectory, "", HostBinary.homebrewDirectory].joined(separator: separator)
-        let directories = HostExecutable.searchPaths(raw)
-
-        #expect(directories.map(\.path) == [HostBinary.systemDirectory, HostBinary.homebrewDirectory])
-    }
+            #expect(WhisperCLIProvider.pathEntries(raw) == [HostBinary.systemDirectory, HostBinary.homebrewDirectory])
+            #expect(WhisperCLIProvider.pathEntries("").isEmpty)
+        }
+    #endif
 
     @Test("resolve finds an executable, prefers the first name, and skips a plain file")
     func resolvePrefersAndSkips() throws {

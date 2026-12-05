@@ -4,28 +4,6 @@ import Foundation
 //
 //
 
-/// The separator between entries of a `PATH`-style environment variable.
-enum SearchPathSeparator: String, Sendable, CaseIterable, Equatable {
-
-    /// `:` — POSIX, so macOS and Linux.
-    case posix = ":"
-
-    /// `;` — Windows.
-    case windows = ";"
-
-    /// The separator for the OS this binary was compiled for.
-    static var native: SearchPathSeparator {
-        #if os(Windows)
-            .windows
-        #else
-            .posix
-        #endif
-    }
-
-    /// The separator as a `Character`, for `split(separator:)`.
-    var character: Character { Character(rawValue) }
-}
-
 /// Host binaries AIKit invokes, named once instead of spelled at a call site.
 enum HostExecutable: String, Sendable, CaseIterable, Hashable {
 
@@ -64,20 +42,6 @@ enum HostExecutable: String, Sendable, CaseIterable, Hashable {
             }
         }
         return nil
-    }
-
-    /// The directories of a `PATH`-style value, split on the host's separator.
-    static func searchPaths(_ value: String?) -> [URL] {
-        (value ?? "")
-            .split(separator: SearchPathSeparator.native.character)
-            .map(String.init)
-            .filter { !$0.isEmpty }
-            .map { URL(fileURLWithPath: $0) }
-    }
-
-    /// The host's `PATH`, as directories.
-    static var pathDirectories: [URL] {
-        searchPaths(ProcessInfo.processInfo.environment["PATH"])
     }
 }
 

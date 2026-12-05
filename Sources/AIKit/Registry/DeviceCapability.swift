@@ -20,7 +20,7 @@ public enum HostPlatform: String, Sendable, Codable, Hashable, CaseIterable {
     case linux
 
     /// Windows. Neither ShellKit nor MLX; `PATH` is also separated differently
-    /// (``SearchPathSeparator``).
+    /// (ShellKit's `PlatformPaths`).
     case windows
 
     /// A host no row describes.

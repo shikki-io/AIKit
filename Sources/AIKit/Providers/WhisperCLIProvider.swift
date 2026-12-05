@@ -362,11 +362,11 @@ extension AIRequest {
             return nil
         }
 
-        /// `PATH`, split into directories.
-        static func pathEntries(
-            _ path: String? = ProcessInfo.processInfo.environment["PATH"]
-        ) -> [String] {
-            HostExecutable.searchPaths(path).map(\.path)
+        /// `PATH` as directories, read and split by ShellKit's ``PlatformPaths``.
+        static func pathEntries(_ path: String? = PlatformPaths.searchPath()) -> [String] {
+            (path ?? "")
+                .split(separator: PlatformPaths.searchPathSeparator)
+                .map { URL(fileURLWithPath: String($0)).path }
         }
 
         private static func expandingTilde(_ path: String) -> String {
