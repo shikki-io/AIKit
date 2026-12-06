@@ -1,3 +1,4 @@
+import CoreKitTestSupport
 import Foundation
 import Testing
 @testable import AIKit
@@ -5,9 +6,9 @@ import Testing
 @Suite("PerformanceStore")
 struct PerformanceStoreTests {
     private func makeTempStore() -> PerformanceStore {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aikit-tests-\(UUID().uuidString)")
-        let storePath = tempDir.appendingPathComponent("performance.json")
+        let tempDir = testScratchRoot
+            .appending(path: "aikit-tests-\(UUID().uuidString)")
+        let storePath = tempDir.appending(path: "performance.json")
         return PerformanceStore(storePath: storePath)
     }
 
@@ -82,9 +83,9 @@ struct PerformanceStoreTests {
 
     @Test("Persistence round-trip: save and reload")
     func persistenceRoundTrip() {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aikit-tests-\(UUID().uuidString)")
-        let storePath = tempDir.appendingPathComponent("performance.json")
+        let tempDir = testScratchRoot
+            .appending(path: "aikit-tests-\(UUID().uuidString)")
+        let storePath = tempDir.appending(path: "performance.json")
 
         // Write data.
         let store1 = PerformanceStore(storePath: storePath)
@@ -120,5 +121,23 @@ struct PerformanceStoreTests {
         let store = makeTempStore()
         let unknown = UsageContext(app: "nonexistent", task: "none")
         #expect(store.bestModel(for: unknown) == nil)
+    }
+}
+
+@Suite("PerformanceStore takes its location from the host's path layer (PR #18 review)")
+struct PerformanceStoreLocationTests {
+
+    @Test("The history lands under the node the host mounts")
+    func historyFollowsThePathLayer() throws {
+        let root = TestScratch.forPackage().scratchRoot(scope: "performance-location")
+        let layer = try AIKitPaths.layer(root: root)
+        let store = try PerformanceStore(paths: layer)
+        let model = ModelIdentifier(provider: "lmstudio", modelId: "m")
+
+        store.record(model: model, context: UsageContext(app: "a", task: "t"), latencyMs: 1, tokensPerSecond: 1)
+
+        let file = try layer.url(for: PerformanceHistoryDocument())
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(file.path.hasPrefix(root.path))
     }
 }

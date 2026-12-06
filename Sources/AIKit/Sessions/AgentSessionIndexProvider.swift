@@ -9,7 +9,6 @@ import Foundation
 //
 // Provider-agnostic session-store abstraction (PR #1401 review, moved out of
 // the claude-specific file on the second review pass). FINAL HOME: the AIKit
-// SPM (FJ-Studios/AIKit) next to the other provider abstractions — migrates
 // with the extraction epic (plan 34bd228b); parked in ShiKit/Agent/ (the
 // provider-resolution area, next to LaunchProviderResolver) until then.
 
@@ -21,7 +20,7 @@ public protocol AgentSessionIndexProvider: Sendable {
     /// Human/provider identifier ("claude-code", "gemma", …).
     var providerID: String { get }
     /// Scan the provider's session store, newest-first.
-    func scanSessions(limit: Int?) -> [AgentSessionEntry]
+    func scanSessions(limit: Int?) throws -> [AgentSessionEntry]
     /// The shell invocation that resumes a given session id.
     func resumeInvocation(sessionID: String) -> [String]
 }
@@ -31,8 +30,8 @@ public struct ClaudeSessionIndexProvider: AgentSessionIndexProvider {
     public let providerID = "claude-code"
     public init() {}
 
-    public func scanSessions(limit: Int?) -> [AgentSessionEntry] {
-        ClaudeSessionIndex.scan(limit: limit)
+    public func scanSessions(limit: Int?) throws -> [AgentSessionEntry] {
+        try ClaudeSessionIndex.scan(limit: limit)
     }
 
     public func resumeInvocation(sessionID: String) -> [String] {

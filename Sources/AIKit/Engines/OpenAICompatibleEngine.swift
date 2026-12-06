@@ -1,90 +1,88 @@
+import CoreKit
 import Foundation
 import NetKit
 
-/// OpenAI-compatible engine — works with OpenAI, LM Studio, Ollama, and any
-/// server exposing /v1/chat/completions and /v1/models endpoints.
-public final class OpenAICompatibleEngine: RuntimeEngine, @unchecked Sendable {
-    public let id: String
-    public let displayName: String
-    public let supportedFormats: [ModelFormat]
+/// Discovers what an OpenAI-compatible server serves, and builds a provider per model.
+final class OpenAICompatibleEngine: RuntimeEngine, Sendable {
+    let id: String
+    let displayName: String
+    let supportedFormats: [ModelFormat]
 
-    private let baseURL: String
+    /// The server root. Validated, never defaulted (BR-AIL-18).
+    let address: AIServerAddress
     private let apiKey: String?
-    private let networkService: any NetworkProtocol
-    private var _loadedModels: [ModelIdentifier] = []
+    /// The ONE transport: discovery sends on it, and so does every provider this engine builds.
+    private let transport: any AIHTTPTransport
+    private let loaded = LockedState<[ModelIdentifier]>([])
 
-    public init(
+    /// - Throws: ``AIKitError/invalidServerAddress(value:reason:)`` when
+    init(
         id: String = "openai-compatible",
         displayName: String = "OpenAI Compatible",
         baseURL: String,
         apiKey: String? = nil,
         supportedFormats: [ModelFormat] = [.api],
-        networkService: (any NetworkProtocol)? = nil
-    ) {
+        transport: any AIHTTPTransport
+    ) throws(AIKitError) {
         self.id = id
         self.displayName = displayName
-        self.baseURL = baseURL
+        self.address = try AIServerAddress(validating: baseURL)
         self.apiKey = apiKey
         self.supportedFormats = supportedFormats
-        self.networkService = networkService ?? NetworkService()
+        self.transport = transport
     }
 
-    public var isAvailable: Bool { true }
+    var isAvailable: Bool { true }
 
-    /// Discover models from /v1/models endpoint.
-    public func discoverModels() async throws -> [ModelDescriptor] {
-        let parsed = URLComponents(string: baseURL)
-        let endpoint = OpenAIModelsListEndPoint(
-            host: parsed?.host ?? "127.0.0.1",
-            port: parsed?.port,
-            scheme: parsed?.scheme ?? "http",
-            apiKey: apiKey
-        )
-
-        let response: ModelsListResponseDTO = try await networkService.sendRequest(endpoint: endpoint)
+    /// Discover models from `GET /v1/models`.
+    func discoverModels() async throws -> [ModelDescriptor] {
+        let endpoint = try OpenAIEndPoint.models(address: address, credential: apiKey)
+        let response: ModelsListResponseDTO = try await transport.sendRequest(endpoint: endpoint)
 
         return response.data.map { model in
             let modelId = ModelIdentifier(provider: id, modelId: model.id)
-            let capabilities = inferCapabilities(from: model.id)
             return ModelDescriptor(
                 id: modelId,
                 name: model.id,
                 author: model.ownedBy ?? "unknown",
                 description: "Model \(model.id) via \(displayName)",
-                capabilities: capabilities,
+                capabilities: inferCapabilities(from: model.id),
                 format: .api,
                 parameters: "unknown",
                 sizeBytes: 0,
                 architecture: "unknown",
                 domain: inferDomain(from: model.id),
-                isLocal: baseURL.contains("127.0.0.1") || baseURL.contains("localhost"),
+                isLocal: address.reach != .remote,
                 tags: []
             )
         }
     }
 
-    public func loadModel(_ descriptor: ModelDescriptor) async throws -> any AIProvider {
-        let provider = OpenAIProvider(
+    func loadModel(_ descriptor: ModelDescriptor) async throws -> any AIProvider {
+        let entry = AIProviderEntry(
             id: "\(id)/\(descriptor.id.modelId)",
-            displayName: "\(displayName) — \(descriptor.name)",
-            capabilities: descriptor.capabilities,
-            baseURL: baseURL,
-            modelName: descriptor.id.modelId,
-            apiKey: apiKey,
-            networkService: networkService
+            family: .openAIChat,
+            address: address,
+            model: descriptor.id.modelId
         )
-        if !_loadedModels.contains(descriptor.id) {
-            _loadedModels.append(descriptor.id)
-        }
+        let provider = HTTPAIProvider(
+            entry: entry,
+            codec: OpenAIChatCodec(),
+            network: transport,
+            credential: apiKey,
+            displayName: "\(displayName) — \(descriptor.name)",
+            capabilities: descriptor.capabilities
+        )
+        loaded.withLock { if !$0.contains(descriptor.id) { $0.append(descriptor.id) } }
         return provider
     }
 
-    public func unloadModel(_ id: ModelIdentifier) async throws {
-        _loadedModels.removeAll { $0 == id }
+    func unloadModel(_ id: ModelIdentifier) async throws {
+        loaded.withLock { $0.removeAll { $0 == id } }
     }
 
-    public func loadedModels() -> [ModelIdentifier] {
-        _loadedModels
+    func loadedModels() -> [ModelIdentifier] {
+        loaded.withLock { $0 }
     }
 
     // MARK: - Heuristics

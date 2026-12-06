@@ -1,17 +1,24 @@
+import CoreKit
 import Foundation
+import Logging
+
+private let performanceLogger = Logger(label: "aikit.tracker.performance-store")
 
 /// Persists performance statistics per model+context pair.
 /// Enables smart routing by tracking latency, throughput, and quality scores.
-public final class PerformanceStore: @unchecked Sendable {
+public final class PerformanceStore: Sendable {
     private let storePath: URL
-    private let lock = NSLock()
-    private var entries: [String: PerformanceStat] = [:]
+    private let entries: LockedState<[String: PerformanceStat]>
 
-    /// Create a performance store.
-    /// - Parameter storePath: File URL for persistence. Defaults to `~/.aikit/performance.json`.
-    public init(storePath: URL? = nil) {
-        self.storePath = storePath ?? Self.defaultStorePath()
-        load()
+    /// - Parameter storePath: The file the history is kept in. The caller names it: AIKit picks no location.
+    public init(storePath: URL) {
+        self.storePath = storePath
+        self.entries = LockedState(Self.load(from: storePath))
+    }
+
+    /// The history at the location the host's path layer resolves for ``PerformanceHistoryDocument``.
+    public convenience init(paths: any PathResolving) throws(VirtualPathError) {
+        self.init(storePath: try paths.url(for: PerformanceHistoryDocument()))
     }
 
     // MARK: - Public API
@@ -25,50 +32,44 @@ public final class PerformanceStore: @unchecked Sendable {
         qualityScore: Double? = nil
     ) {
         let key = Self.key(model: model, context: context)
-        lock.lock()
-        defer { lock.unlock() }
-
-        if var existing = entries[key] {
-            let count = existing.totalInvocations
-            existing.avgLatencyMs = (existing.avgLatencyMs * count + latencyMs) / (count + 1)
-            existing.avgTokensPerSecond = (existing.avgTokensPerSecond * Double(count) + tokensPerSecond) / Double(count + 1)
-            if let newScore = qualityScore {
-                if let oldScore = existing.qualityScore {
-                    existing.qualityScore = (oldScore * Double(count) + newScore) / Double(count + 1)
-                } else {
-                    existing.qualityScore = newScore
+        entries.withLock { [storePath] entries in
+            if var existing = entries[key] {
+                let count = existing.totalInvocations
+                existing.avgLatencyMs = (existing.avgLatencyMs * count + latencyMs) / (count + 1)
+                existing.avgTokensPerSecond = (existing.avgTokensPerSecond * Double(count) + tokensPerSecond) / Double(count + 1)
+                if let newScore = qualityScore {
+                    if let oldScore = existing.qualityScore {
+                        existing.qualityScore = (oldScore * Double(count) + newScore) / Double(count + 1)
+                    } else {
+                        existing.qualityScore = newScore
+                    }
                 }
+                existing.totalInvocations = count + 1
+                existing.lastUsedAt = Date()
+                entries[key] = existing
+            } else {
+                entries[key] = PerformanceStat(
+                    avgLatencyMs: latencyMs,
+                    avgTokensPerSecond: tokensPerSecond,
+                    qualityScore: qualityScore,
+                    totalInvocations: 1,
+                    lastUsedAt: Date()
+                )
             }
-            existing.totalInvocations = count + 1
-            existing.lastUsedAt = Date()
-            entries[key] = existing
-        } else {
-            entries[key] = PerformanceStat(
-                avgLatencyMs: latencyMs,
-                avgTokensPerSecond: tokensPerSecond,
-                qualityScore: qualityScore,
-                totalInvocations: 1,
-                lastUsedAt: Date()
-            )
+            Self.save(entries, to: storePath)
         }
-        save()
     }
 
     /// Get stats for a model in a specific context.
     public func stats(for model: ModelIdentifier, context: UsageContext) -> PerformanceStat? {
         let key = Self.key(model: model, context: context)
-        lock.lock()
-        defer { lock.unlock() }
-        return entries[key]
+        return entries.withLock { $0[key] }
     }
 
     /// Get best model for a context (highest quality score, or fastest if no quality data).
     public func bestModel(for context: UsageContext) -> ModelIdentifier? {
-        lock.lock()
-        defer { lock.unlock() }
-
         let contextSuffix = "|\(Self.contextKey(context))"
-        let matching = entries.filter { $0.key.hasSuffix(contextSuffix) }
+        let matching = entries.withLock { $0.filter { $0.key.hasSuffix(contextSuffix) } }
 
         guard !matching.isEmpty else { return nil }
 
@@ -88,12 +89,9 @@ public final class PerformanceStore: @unchecked Sendable {
 
     /// Get all stats for a model across all contexts.
     public func allStats(for model: ModelIdentifier) -> [UsageContext: PerformanceStat] {
-        let modelPrefix = "\(model.provider)/\(model.modelId)|"
-        lock.lock()
-        defer { lock.unlock() }
-
+        let modelPrefix = "\(model)|"
         var result: [UsageContext: PerformanceStat] = [:]
-        for (key, stat) in entries where key.hasPrefix(modelPrefix) {
+        for (key, stat) in entries.withLock({ $0 }) where key.hasPrefix(modelPrefix) {
             if let context = Self.usageContext(from: key) {
                 result[context] = stat
             }
@@ -103,39 +101,44 @@ public final class PerformanceStore: @unchecked Sendable {
 
     /// Clear all stats.
     public func clear() {
-        lock.lock()
-        defer { lock.unlock() }
-        entries.removeAll()
-        save()
+        entries.withLock { [storePath] entries in
+            entries.removeAll()
+            Self.save(entries, to: storePath)
+        }
     }
 
     // MARK: - Persistence
 
-    private func load() {
-        guard FileManager.default.fileExists(atPath: storePath.path) else { return }
+    private static func load(from storePath: URL) -> [String: PerformanceStat] {
+        guard FileManager.default.fileExists(atPath: storePath.path) else { return [:] }
         do {
             let data = try Data(contentsOf: storePath)
-            entries = try JSONDecoder().decode([String: PerformanceStat].self, from: data)
+            return try JSONCodec().decode([String: PerformanceStat].self, from: data)
         } catch {
-            entries = [:]
+            performanceLogger.error(
+                "Performance history unreadable; starting empty",
+                metadata: ["path": .string(storePath.path), "error": .string(String(describing: error))])
+            return [:]
         }
     }
 
-    private func save() {
+    private static func save(_ entries: [String: PerformanceStat], to storePath: URL) {
         do {
             let dir = storePath.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let data = try JSONEncoder().encode(entries)
+            let data = try JSONCodec().encode(entries)
             try data.write(to: storePath, options: .atomic)
         } catch {
-            // Best-effort persistence — don't crash.
+            performanceLogger.error(
+                "Performance history not saved",
+                metadata: ["path": .string(storePath.path), "error": .string(String(describing: error))])
         }
     }
 
     // MARK: - Key Helpers
 
     static func key(model: ModelIdentifier, context: UsageContext) -> String {
-        "\(model.provider)/\(model.modelId)|\(contextKey(context))"
+        "\(model)|\(contextKey(context))"
     }
 
     static func contextKey(_ context: UsageContext) -> String {
@@ -145,7 +148,7 @@ public final class PerformanceStore: @unchecked Sendable {
     static func modelIdentifier(from key: String) -> ModelIdentifier? {
         let parts = key.split(separator: "|", maxSplits: 1)
         guard let modelPart = parts.first else { return nil }
-        let modelParts = modelPart.split(separator: "/", maxSplits: 1)
+        let modelParts = modelPart.split(separator: Character(RoutePath.separator), maxSplits: 1)
         guard modelParts.count == 2 else { return nil }
         return ModelIdentifier(provider: String(modelParts[0]), modelId: String(modelParts[1]))
     }
@@ -156,15 +159,5 @@ public final class PerformanceStore: @unchecked Sendable {
         let contextParts = parts[1].split(separator: ":", maxSplits: 1)
         guard contextParts.count == 2 else { return nil }
         return UsageContext(app: String(contextParts[0]), task: String(contextParts[1]))
-    }
-
-    private static func defaultStorePath() -> URL {
-        #if os(macOS)
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return home.appendingPathComponent(".aikit/performance.json")
-        #else
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        return docs.appendingPathComponent("aikit-performance.json")
-        #endif
     }
 }

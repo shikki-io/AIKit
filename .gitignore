@@ -1,14 +1,9 @@
 .build/
 .swiftpm/
-# kagami runner scratch — SQLite history is per-machine state, never tracked
-.kagami/*.sqlite
-.kagami/*.sqlite-shm
-.kagami/*.sqlite-wal
-.kagami/*.db
-.kagami/*.db-shm
-.kagami/*.db-wal
-.kagami/*.write-lock
-.kagami/tmp/
+.kagami/*
+!.kagami/scopes.override.toml
+!.kagami/scopes.toml
+!.kagami/ratchets.toml
 .DS_Store
 
 # Secrets — env files and every backup of them never belong in git.
@@ -24,3 +19,8 @@
 !.env.dist
 !*.env.example
 !*.env.template
+
+# CoreKit TestScratch: run-scoped test fixtures, swept by the suite that made
+# them. Never tracked — a crashed run leaves its tree behind.
+.tests/
+

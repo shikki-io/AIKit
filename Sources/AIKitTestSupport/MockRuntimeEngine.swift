@@ -1,13 +1,25 @@
+import AIKit
+import CoreKit
 import Foundation
 
 /// Mock runtime engine for testing.
-public final class MockRuntimeEngine: RuntimeEngine, @unchecked Sendable {
+public final class MockRuntimeEngine: RuntimeEngine, Sendable {
+    private struct Memory: Sendable {
+        var loaded: [ModelIdentifier] = []
+        var failure: (any Error)?
+    }
+
     public let id: String
     public let displayName: String
     public let supportedFormats: [ModelFormat]
     public let isAvailable: Bool
-    private var _loadedModels: [ModelIdentifier] = []
-    public var shouldThrow: Error?
+    private let memory = LockedState(Memory())
+
+    /// When set, loading and unloading throw it.
+    public var shouldThrow: (any Error)? {
+        get { memory.withLock { $0.failure } }
+        set { memory.withLock { $0.failure = newValue } }
+    }
 
     public init(
         id: String = "mock-engine",
@@ -23,7 +35,7 @@ public final class MockRuntimeEngine: RuntimeEngine, @unchecked Sendable {
 
     public func loadModel(_ descriptor: ModelDescriptor) async throws -> any AIProvider {
         if let error = shouldThrow { throw error }
-        _loadedModels.append(descriptor.id)
+        memory.withLock { $0.loaded.append(descriptor.id) }
         return MockAIProvider(
             id: descriptor.id.description,
             displayName: descriptor.name,
@@ -33,10 +45,10 @@ public final class MockRuntimeEngine: RuntimeEngine, @unchecked Sendable {
 
     public func unloadModel(_ id: ModelIdentifier) async throws {
         if let error = shouldThrow { throw error }
-        _loadedModels.removeAll { $0 == id }
+        memory.withLock { $0.loaded.removeAll { $0 == id } }
     }
 
     public func loadedModels() -> [ModelIdentifier] {
-        _loadedModels
+        memory.withLock { $0.loaded }
     }
 }

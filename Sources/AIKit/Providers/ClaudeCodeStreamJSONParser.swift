@@ -1,3 +1,4 @@
+import CoreKit
 import Foundation
 
 // MARK: - ClaudeCodeStreamJSONParser
@@ -21,39 +22,31 @@ import Foundation
 ///
 /// Malformed lines are emitted as ``StreamEvent/Kind/parseError(reason:)``
 /// so nothing is silently dropped — every stdout byte accounts to an event.
-public struct ClaudeCodeStreamJSONParser: StreamParsing {
+struct ClaudeCodeStreamJSONParser: StreamParsing {
 
     private var buffer = LineBuffer()
 
-    public init() {}
+    init() {}
 
     // MARK: - StreamParsing
 
-    public mutating func consume(_ chunk: String) -> [StreamEvent] {
+    mutating func consume(_ chunk: String) -> [StreamEvent] {
         buffer.append(chunk).flatMap(Self.parseLine)
     }
 
-    public mutating func flush() -> [StreamEvent] {
+    mutating func flush() -> [StreamEvent] {
         guard let leftover = buffer.drain() else { return [] }
         return Self.parseLine(leftover)
     }
 
     // MARK: - Line-level parsing
 
-    /// Typed envelope for the outer `type` discriminator on each stream-json
-    /// frame. A typed enum makes an unknown `type` a distinct case rather
-    /// than a silent parse failure.
-    private struct FrameEnvelope: Decodable {
-        let type: FrameType
-    }
-
-    private enum FrameType: String, Decodable {
+    /// The frame types this parser reads; any other `type` is reported as a parse error.
+    private enum FrameType: String {
         case system, assistant, user, result
     }
 
-    /// Shared decoder for the outer envelope. No date fields are decoded
-    /// here, so the default strategy is sufficient.
-    private static let envelopeDecoder = JSONDecoder()
+    private static let codec = JSONCodec()
 
     private static func parseLine(_ line: String) -> [StreamEvent] {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -62,10 +55,7 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
             return [StreamEvent(kind: .parseError(reason: "line is not valid utf-8"), raw: line)]
         }
 
-        // Content-block bodies stay as loose `[String: Any]` walks below because
-        // claude-code's per-version schema drift makes a full typed model brittle;
-        // only the outer `type` discriminator is stable across versions.
-        guard (try? envelopeDecoder.decode(FrameEnvelope.self, from: data)) != nil else {
+        guard let frame = decodedObject(data), let type = frame["type"]?.stringValue.flatMap(FrameType.init(rawValue:)) else {
             return [
                 StreamEvent(
                     kind: .parseError(reason: "not a JSON object with a `type` field"),
@@ -74,38 +64,33 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
             ]
         }
 
-        // Second pass: recover the raw dictionary for content-block walking. Version-tolerant.
-        guard let root = try? JSONSerialization.jsonObject(with: data),
-            let object = root as? [String: Any],
-            let typeStr = object["type"] as? String
-        else {
-            return [
-                StreamEvent(
-                    kind: .parseError(reason: "envelope decoded but body is not a keyed object"),
-                    raw: line
-                ),
-            ]
+        switch type {
+        case .system: return [parseSystem(frame, raw: line)]
+        case .assistant: return parseAssistant(frame, raw: line)
+        case .user: return parseUser(frame, raw: line)
+        case .result: return parseResult(frame, raw: line)
         }
+    }
 
-        switch typeStr {
-        case "system": return [parseSystem(object, raw: line)]
-        case "assistant": return parseAssistant(object, raw: line)
-        case "user": return parseUser(object, raw: line)
-        case "result": return parseResult(object, raw: line)
-        default: return [StreamEvent(kind: .raw(line), raw: line)]
+    /// The line's members, or nil when it is not a JSON object: the caller reports that as a parse error.
+    private static func decodedObject(_ data: Data) -> [String: JSONValue]? {
+        do {
+            return try codec.decode(JSONValue.self, from: data).objectValue
+        } catch {
+            return nil
         }
     }
 
     // MARK: - Per-type handlers
 
-    private static func parseSystem(_ obj: [String: Any], raw: String) -> StreamEvent {
-        let subtype = (obj["subtype"] as? String) ?? "unknown"
-        let session = obj["session_id"] as? String
+    private static func parseSystem(_ obj: [String: JSONValue], raw: String) -> StreamEvent {
+        let subtype = (obj["subtype"]?.stringValue) ?? "unknown"
+        let session = obj["session_id"]?.stringValue
         return StreamEvent(kind: .system(subtype: subtype, sessionID: session), raw: raw)
     }
 
-    private static func parseAssistant(_ obj: [String: Any], raw: String) -> [StreamEvent] {
-        guard let message = obj["message"] as? [String: Any] else {
+    private static func parseAssistant(_ obj: [String: JSONValue], raw: String) -> [StreamEvent] {
+        guard let message = obj["message"]?.objectValue else {
             return [
                 StreamEvent(
                     kind: .parseError(reason: "assistant event missing `message`"),
@@ -115,14 +100,14 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
         }
         var events: [StreamEvent] = []
         events.append(contentsOf: parseContentBlocks(message["content"], raw: raw, direction: .assistant))
-        if let usage = message["usage"] as? [String: Any] {
+        if let usage = message["usage"]?.objectValue {
             events.append(makeUsageEvent(usage: usage, costUSD: nil, raw: raw))
         }
         return events
     }
 
-    private static func parseUser(_ obj: [String: Any], raw: String) -> [StreamEvent] {
-        guard let message = obj["message"] as? [String: Any] else {
+    private static func parseUser(_ obj: [String: JSONValue], raw: String) -> [StreamEvent] {
+        guard let message = obj["message"]?.objectValue else {
             return [
                 StreamEvent(
                     kind: .parseError(reason: "user event missing `message`"),
@@ -133,15 +118,15 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
         return parseContentBlocks(message["content"], raw: raw, direction: .user)
     }
 
-    private static func parseResult(_ obj: [String: Any], raw: String) -> [StreamEvent] {
-        let isError = (obj["is_error"] as? Bool) ?? false
-        let summary = obj["result"] as? String
+    private static func parseResult(_ obj: [String: JSONValue], raw: String) -> [StreamEvent] {
+        let isError = obj["is_error"]?.boolValue ?? false
+        let summary = obj["result"]?.stringValue
         // Claude Code has emitted either `cost_usd` or `total_cost_usd`
         // across versions — accept both to insulate downstream from the drift.
-        let cost = (obj["total_cost_usd"] as? Double) ?? (obj["cost_usd"] as? Double)
+        let cost = obj["total_cost_usd"]?.doubleValue ?? obj["cost_usd"]?.doubleValue
 
         var events: [StreamEvent] = []
-        if let usage = obj["usage"] as? [String: Any] {
+        if let usage = obj["usage"]?.objectValue {
             events.append(makeUsageEvent(usage: usage, costUSD: cost, raw: raw))
         }
         events.append(
@@ -157,24 +142,24 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
     private enum Direction { case assistant, user }
 
     private static func parseContentBlocks(
-        _ content: Any?,
+        _ content: JSONValue?,
         raw: String,
         direction: Direction
     ) -> [StreamEvent] {
         // `content` may be a JSON string (short form) or an array of blocks.
-        if let text = content as? String {
+        if let text = content?.stringValue {
             return [StreamEvent(kind: direction == .assistant ? .assistantText(text) : .userText(text), raw: raw)]
         }
-        guard let blocks = content as? [[String: Any]] else {
+        guard let blocks = content?.arrayValue?.compactMap(\.objectValue) else {
             return []
         }
 
         var events: [StreamEvent] = []
         for block in blocks {
-            guard let blockType = block["type"] as? String else { continue }
+            guard let blockType = block["type"]?.stringValue else { continue }
             switch blockType {
             case "text":
-                if let text = block["text"] as? String {
+                if let text = block["text"]?.stringValue {
                     events.append(
                         StreamEvent(
                             kind: direction == .assistant ? .assistantText(text) : .userText(text),
@@ -182,8 +167,8 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
                         ))
                 }
             case "tool_use":
-                let id = block["id"] as? String
-                let name = (block["name"] as? String) ?? "unknown"
+                let id = block["id"]?.stringValue
+                let name = block["name"]?.stringValue ?? "unknown"
                 let input = encodeInline(block["input"]) ?? ""
                 events.append(
                     StreamEvent(
@@ -191,8 +176,8 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
                         raw: raw
                     ))
             case "tool_result":
-                let callID = block["tool_use_id"] as? String
-                let isError = (block["is_error"] as? Bool) ?? false
+                let callID = block["tool_use_id"]?.stringValue
+                let isError = block["is_error"]?.boolValue ?? false
                 let output = extractToolResultContent(block["content"])
                 events.append(
                     StreamEvent(
@@ -210,45 +195,35 @@ public struct ClaudeCodeStreamJSONParser: StreamParsing {
         return events
     }
 
-    private static func extractToolResultContent(_ content: Any?) -> String {
-        if let s = content as? String { return s }
-        if let blocks = content as? [[String: Any]] {
-            return blocks.compactMap { $0["text"] as? String }.joined(separator: "\n")
+    private static func extractToolResultContent(_ content: JSONValue?) -> String {
+        if let s = content?.stringValue { return s }
+        if let blocks = content?.arrayValue?.compactMap(\.objectValue) {
+            return blocks.compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
         }
         return encodeInline(content) ?? ""
     }
 
     private static func makeUsageEvent(
-        usage: [String: Any],
+        usage: [String: JSONValue],
         costUSD: Double?,
         raw: String
     ) -> StreamEvent {
-        let input = (usage["input_tokens"] as? Int) ?? 0
-        let output = (usage["output_tokens"] as? Int) ?? 0
+        let input = usage["input_tokens"]?.intValue ?? 0
+        let output = usage["output_tokens"]?.intValue ?? 0
         return StreamEvent(
             kind: .usage(inputTokens: input, outputTokens: output, costUSD: costUSD),
             raw: raw
         )
     }
 
-    /// Serialize an arbitrary JSON value back to a compact string so
-    /// downstream consumers can display tool inputs verbatim.
-    private static func encodeInline(_ value: Any?) -> String? {
+    /// A value as the compact text downstream consumers show verbatim: a string as itself, anything else as JSON.
+    private static func encodeInline(_ value: JSONValue?) -> String? {
         guard let value else { return nil }
-        guard JSONSerialization.isValidJSONObject(value) || value is String else {
-            // Primitives that aren't valid top-level JSON: coerce via description.
-            return String(describing: value)
+        if let text = value.stringValue { return text }
+        do {
+            return String(data: try codec.encode(value), encoding: .utf8)
+        } catch {
+            return nil
         }
-        let data: Data
-        if let s = value as? String {
-            data = Data(s.utf8)
-            return String(data: data, encoding: .utf8)
-        } else {
-            guard let d = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else {
-                return nil
-            }
-            data = d
-        }
-        return String(data: data, encoding: .utf8)
     }
 }

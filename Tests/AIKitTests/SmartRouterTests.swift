@@ -1,5 +1,7 @@
+import AIKitTestSupport
 import Foundation
 import Testing
+
 @testable import AIKit
 
 @Suite("SmartRouter")
@@ -8,9 +10,9 @@ struct SmartRouterTests {
 
     @Test("routeSmart picks model with best quality score")
     func smartRouteByQuality() async {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aikit-router-\(UUID().uuidString)")
-        let store = PerformanceStore(storePath: tempDir.appendingPathComponent("perf.json"))
+        let tempDir = testScratchRoot
+            .appending(path: "aikit-router-\(UUID().uuidString)")
+        let store = PerformanceStore(storePath: tempDir.appending(path: "perf.json"))
 
         let modelA = ModelIdentifier(provider: "a", modelId: "fast-model")
         let modelB = ModelIdentifier(provider: "b", modelId: "quality-model")
@@ -30,9 +32,9 @@ struct SmartRouterTests {
 
     @Test("routeSmart falls back to fastest when no quality data")
     func smartRouteFallbackFastest() async {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aikit-router-\(UUID().uuidString)")
-        let store = PerformanceStore(storePath: tempDir.appendingPathComponent("perf.json"))
+        let tempDir = testScratchRoot
+            .appending(path: "aikit-router-\(UUID().uuidString)")
+        let store = PerformanceStore(storePath: tempDir.appending(path: "perf.json"))
 
         let modelA = ModelIdentifier(provider: "a", modelId: "slow-model")
         let modelB = ModelIdentifier(provider: "b", modelId: "fast-model")
@@ -52,9 +54,9 @@ struct SmartRouterTests {
 
     @Test("routeSmart works with empty performance store")
     func smartRouteEmptyStore() async {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aikit-router-\(UUID().uuidString)")
-        let store = PerformanceStore(storePath: tempDir.appendingPathComponent("perf.json"))
+        let tempDir = testScratchRoot
+            .appending(path: "aikit-router-\(UUID().uuidString)")
+        let store = PerformanceStore(storePath: tempDir.appending(path: "perf.json"))
 
         let provider = MockAIProvider(id: "default", capabilities: .textGeneration)
         let router = ProviderRouter(providers: [provider], performanceStore: store)
@@ -78,9 +80,9 @@ struct SmartRouterTests {
 
     @Test("routeSmart skips non-ready providers")
     func smartRouteSkipsNonReady() async {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aikit-router-\(UUID().uuidString)")
-        let store = PerformanceStore(storePath: tempDir.appendingPathComponent("perf.json"))
+        let tempDir = testScratchRoot
+            .appending(path: "aikit-router-\(UUID().uuidString)")
+        let store = PerformanceStore(storePath: tempDir.appending(path: "perf.json"))
 
         let model = ModelIdentifier(provider: "best", modelId: "model")
         store.record(model: model, context: context, latencyMs: 50, tokensPerSecond: 100.0, qualityScore: 0.99)
