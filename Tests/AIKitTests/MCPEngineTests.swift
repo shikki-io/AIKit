@@ -185,7 +185,7 @@ struct MCPEngineTests {
             return
         }
         let body = encoded.members
-        #expect(body["name"]?.string == "ocr")
+        #expect(body["name"]?.stringValue == "ocr")
         #expect(body["arguments"] == .object(["page": .string("1")]))
     }
 

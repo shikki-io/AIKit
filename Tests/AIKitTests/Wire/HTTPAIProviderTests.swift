@@ -321,7 +321,7 @@ struct HTTPAIProviderFamilyTests {
         )
         let response = try await provider.complete(request: makeFixtureRequest())
         let body = try fixtureBodyObject(try #require(network.sentRequest))
-        #expect(body["model"]?.string == "asked-for-this")
+        #expect(body["model"]?.stringValue == "asked-for-this")
         #expect(response.model == capturedModel)
     }
 

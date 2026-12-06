@@ -278,7 +278,7 @@ struct FixtureLiteralRatchetTests {
             guard text.hasPrefix("{") || text.hasPrefix("[") else { return false }
             do {
                 let value = try JSONValue(parsingJSON: text)
-                return value.object != nil || value.array != nil
+                return value.objectValue != nil || value.arrayValue != nil
             } catch {
                 return false
             }

@@ -56,15 +56,15 @@ struct LMStudioProviderTests {
         #expect(request.allHTTPHeaderFields?["Authorization"] == nil, "a local server takes no bearer token")
 
         let body = try #require(try network.sentBodyObject())
-        #expect(body["model"]?.string == "qwen-2.5-coder")
-        #expect(body["stream"]?.bool == false)
-        #expect(body["temperature"]?.double == 0.7)
-        #expect(body["max_tokens"]?.int == -1)
+        #expect(body["model"]?.stringValue == "qwen-2.5-coder")
+        #expect(body["stream"]?.boolValue == false)
+        #expect(body["temperature"]?.doubleValue == 0.7)
+        #expect(body["max_tokens"]?.intValue == -1)
 
-        let messages = body["messages"]?.array
+        let messages = body["messages"]?.arrayValue
         #expect(messages?.count == 1)
-        #expect(messages?.first?["role"]?.string == "user")
-        #expect(messages?.first?["content"]?.string == "Hello, world!")
+        #expect(messages?.first?["role"]?.stringValue == "user")
+        #expect(messages?.first?["content"]?.stringValue == "Hello, world!")
     }
 
     @Test("the caller's timeout rides on the request, capped by the provider's own")
@@ -425,9 +425,9 @@ struct LMStudioModelManagementTests {
         #expect(request.url?.absoluteString == fixtureAddress(fixtureServerRoot, "api", "v1", "models", "load"))
         #expect(request.httpMethod == "POST")
         let body = try #require(try network.sentBodyObject())
-        #expect(body["model"]?.string == "devstral")
-        #expect(body["context_length"]?.int == 8192)
-        #expect(body["ttl"]?.int == 600)
+        #expect(body["model"]?.stringValue == "devstral")
+        #expect(body["context_length"]?.intValue == 8192)
+        #expect(body["ttl"]?.intValue == 600)
     }
 
     @Test("load omits the options the caller did not give")
@@ -452,7 +452,7 @@ struct LMStudioModelManagementTests {
         try await provider.unload(model: "devstral")
 
         #expect(network.sentRequest?.url?.absoluteString == fixtureAddress(fixtureServerRoot, "api", "v1", "models", "unload"))
-        #expect(try network.sentBodyObject()?["model"]?.string == "devstral")
+        #expect(try network.sentBodyObject()?["model"]?.stringValue == "devstral")
     }
 
     @Test("a management call that is refused throws, naming the status and the route")

@@ -229,40 +229,9 @@ struct ClaudeCodeStreamJSONParser: StreamParsing {
 }
 
 private extension JSONValue {
-    var stringValue: String? {
-        guard case .string(let value) = self else { return nil }
-        return value
-    }
-
-    var boolValue: Bool? {
-        guard case .bool(let value) = self else { return nil }
-        return value
-    }
-
-    var intValue: Int? {
-        switch self {
-        case .integer(let value): Int(exactly: value)
-        case .double(let value): Int(exactly: value)
-        default: nil
-        }
-    }
-
-    var doubleValue: Double? {
-        switch self {
-        case .integer(let value): Double(value)
-        case .double(let value): value
-        default: nil
-        }
-    }
-
-    var objectValue: [String: JSONValue]? {
-        guard case .object(let value) = self else { return nil }
-        return value
-    }
-
     /// An array whose every element is an object.
     var objectsValue: [[String: JSONValue]]? {
-        guard case .array(let elements) = self else { return nil }
+        guard let elements = arrayValue else { return nil }
         let objects = elements.compactMap(\.objectValue)
         return objects.count == elements.count ? objects : nil
     }

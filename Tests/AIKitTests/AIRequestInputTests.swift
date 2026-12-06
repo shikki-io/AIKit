@@ -177,10 +177,10 @@ struct AIRequestInputTests {
         let data = try JSONCodec().encode(input)
         let json = try JSONValue(wire: data)
 
-        #expect(json["kind"]?.string == "audio")
-        #expect(json["mimeType"]?.string == "audio/wav")
-        let source = json["source"]?.object
-        #expect(source?["url"]?.string == "file:///tmp/a.wav")
+        #expect(json["kind"]?.stringValue == "audio")
+        #expect(json["mimeType"]?.stringValue == "audio/wav")
+        let source = json["source"]?.objectValue
+        #expect(source?["url"]?.stringValue == "file:///tmp/a.wav")
         #expect(source?.keys.contains("data") == false)
     }
 

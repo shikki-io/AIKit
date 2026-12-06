@@ -15,7 +15,7 @@ struct WireCodecRefusalTests {
 
         if fixture.codec.capabilities.tools {
             let body = try await sentBody(fixture, request: request)
-            let tools = try #require(body["tools"]?.array)
+            let tools = try #require(body["tools"]?.arrayValue)
             #expect(tools.count == 1)
         } else {
             try await expectRefusal(fixture, request: request, field: "tools")
@@ -29,8 +29,8 @@ struct WireCodecRefusalTests {
 
         if fixture.codec.capabilities.responseFormats.contains(.json) {
             let body = try await sentBody(fixture, request: request)
-            let format = try #require(body["response_format"]?.object)
-            #expect(format["type"]?.string == "json_object")
+            let format = try #require(body["response_format"]?.objectValue)
+            #expect(format["type"]?.stringValue == "json_object")
         } else {
             try await expectRefusal(fixture, request: request, field: "responseFormat=json")
         }
@@ -125,12 +125,12 @@ struct WireCodecRefusalTests {
             maxTokens: 16
         )
         let body = try await sentBody(fixture, request: request)
-        let messages = try #require(body["messages"]?.array)
-        let assistant = try #require(messages.first { $0["role"]?.string == "assistant" })
-        let calls = try #require(assistant["tool_calls"]?.array)
-        #expect(calls.first?["id"]?.string == "call_abc123")
-        let tool = try #require(messages.first { $0["role"]?.string == "tool" })
-        #expect(tool["tool_call_id"]?.string == "call_abc123")
+        let messages = try #require(body["messages"]?.arrayValue)
+        let assistant = try #require(messages.first { $0["role"]?.stringValue == "assistant" })
+        let calls = try #require(assistant["tool_calls"]?.arrayValue)
+        #expect(calls.first?["id"]?.stringValue == "call_abc123")
+        let tool = try #require(messages.first { $0["role"]?.stringValue == "tool" })
+        #expect(tool["tool_call_id"]?.stringValue == "call_abc123")
     }
 
     @Test("a tool result with no id to echo is refused")
@@ -164,11 +164,11 @@ struct WireCodecRefusalTests {
             fixture,
             request: makeFixtureRequest("Name a colour.", systemPrompt: "Reply with one word only.")
         )
-        #expect(body["system_prompt"]?.string == "Reply with one word only.")
-        let input = try #require(body["input"]?.array)
+        #expect(body["system_prompt"]?.stringValue == "Reply with one word only.")
+        let input = try #require(body["input"]?.arrayValue)
         #expect(input.count == 1)
-        #expect(input.first?["content"]?.string == "Name a colour.")
-        #expect(input.first?["type"]?.string == "text")
+        #expect(input.first?["content"]?.stringValue == "Name a colour.")
+        #expect(input.first?["type"]?.stringValue == "text")
     }
 
     @Test("the native family sends every user turn as its own typed part, in order")
@@ -182,8 +182,8 @@ struct WireCodecRefusalTests {
             maxTokens: 16
         )
         let body = try await sentBody(fixture, request: request)
-        let input = try #require(body["input"]?.array)
-        #expect(input.map { $0["content"]?.string } == ["Name a colour.", "Make it blue."])
+        let input = try #require(body["input"]?.arrayValue)
+        #expect(input.map { $0["content"]?.stringValue } == ["Name a colour.", "Make it blue."])
         #expect(input.allSatisfy { $0["content"] != nil && $0["text"] == nil })
     }
 
@@ -198,7 +198,7 @@ struct WireCodecRefusalTests {
     func nativeUsesTheBudgetFieldItAccepts() async throws {
         let fixture = try #require(wireFamilyFixtures.first { $0.family == .lmStudioNative })
         let body = try await sentBody(fixture, request: makeFixtureRequest(maxTokens: 64))
-        #expect(body["max_output_tokens"]?.int == 64)
+        #expect(body["max_output_tokens"]?.intValue == 64)
         #expect(body["max_tokens"] == nil)
     }
 
@@ -218,25 +218,25 @@ struct WireCodecRefusalTests {
             maxTokens: 16
         )
         let body = try await sentBody(fixture, request: request)
-        #expect(body["system"]?.string == "from the field\n\nfrom the array")
-        let messages = try #require(body["messages"]?.array)
-        #expect(messages.allSatisfy { $0["role"]?.string != "system" })
+        #expect(body["system"]?.stringValue == "from the field\n\nfrom the array")
+        let messages = try #require(body["messages"]?.arrayValue)
+        #expect(messages.allSatisfy { $0["role"]?.stringValue != "system" })
     }
 
     @Test("responses sends the system prompt as instructions")
     func responsesUsesInstructions() async throws {
         let fixture = try #require(wireFamilyFixtures.first { $0.family == .openAIResponses })
         let body = try await sentBody(fixture, request: makeFixtureRequest(systemPrompt: "be brief"))
-        #expect(body["instructions"]?.string == "be brief")
+        #expect(body["instructions"]?.stringValue == "be brief")
     }
 
     @Test("chat completions sends the system prompt as the first message")
     func chatUsesAFirstMessage() async throws {
         let fixture = try #require(wireFamilyFixtures.first { $0.family == .openAIChat })
         let body = try await sentBody(fixture, request: makeFixtureRequest(systemPrompt: "be brief"))
-        let messages = try #require(body["messages"]?.array)
-        #expect(messages.first?["role"]?.string == "system")
-        #expect(messages.first?["content"]?.string == "be brief")
+        let messages = try #require(body["messages"]?.arrayValue)
+        #expect(messages.first?["role"]?.stringValue == "system")
+        #expect(messages.first?["content"]?.stringValue == "be brief")
     }
 
     /// Sends a request through the family's real provider on a stub transport,

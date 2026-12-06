@@ -76,7 +76,7 @@ struct AIRequestResponseTests {
 
         // Verify total is encoded
         let json = try JSONValue(wire: data)
-        #expect(json["total"]?.int == 30)
+        #expect(json["total"]?.intValue == 30)
 
         // Verify decode recomputes total
         let decoded = try JSONCodec().decode(TokenUsage.self, from: data)
