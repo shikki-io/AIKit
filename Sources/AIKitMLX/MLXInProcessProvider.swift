@@ -243,7 +243,7 @@ struct MLXContainerSession: MLXModelSession {
                         continue
                     case .toolCall:
                         continue
-                    case .rejectedToolCall:
+                    case .rejectedToolCall, .reasoning, .steering:
                         continue
                     }
                 }

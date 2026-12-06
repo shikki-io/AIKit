@@ -11,9 +11,9 @@ import PackageDescription
 let mlxDependencies: [Package.Dependency] =
     mlxIsAvailableOnThisHost
     ? [
-        .package(url: "https://github.com/ml-explore/mlx-swift-lm", from: "3.32.3"),
-        .package(url: "https://github.com/ml-explore/mlx-swift", from: "0.32.3"),
-        .package(url: "https://github.com/huggingface/swift-transformers", from: "1.3.5"),
+        .package(url: "https://github.com/ml-explore/mlx-swift-lm", from: "3.33.0"),
+        .package(url: "https://github.com/ml-explore/mlx-swift", from: "0.33.0"),
+        .package(url: "https://github.com/huggingface/swift-transformers", from: "1.4.0"),
     ]
     : []
 
@@ -70,13 +70,13 @@ let package = Package(
         ),
     ] + mlxProducts,
     dependencies: [
-        .package(url: "https://github.com/obyw-one/NetKit.git", from: "3.1.0"),
+        .package(url: "https://github.com/obyw-one/NetKit.git", from: "3.2.0"),
         .package(url: "https://github.com/obyw-one/CoreKit.git", from: "0.18.0"),
         // swift-log — the three CLI providers log their attempts and fallbacks.
-        .package(url: "https://github.com/apple/swift-log.git", from: "1.0.0"),
-        .package(url: "https://github.com/shikki-io/ShellKit", from: "0.6.0"),
-        .package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.5.5"),
-        .package(url: "https://github.com/apple/swift-crypto.git", from: "4.0.0"),
+        .package(url: "https://github.com/apple/swift-log.git", from: "1.17.2"),
+        .package(url: "https://github.com/shikki-io/ShellKit", from: "0.11.0"),
+        .package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.6.0"),
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "4.5.2"),
     ] + mlxDependencies,
     targets: [
         .target(
