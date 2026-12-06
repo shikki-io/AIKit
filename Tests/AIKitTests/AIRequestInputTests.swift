@@ -175,7 +175,7 @@ struct AIRequestInputTests {
         let input = AIInput(kind: .audio, url: URL(fileURLWithPath: fixturePath("tmp", "a.wav")), mimeType: "audio/wav")
 
         let data = try JSONCodec().encode(input)
-        let json = try JSONValue(wire: data)
+        let json = try JSONCodec().decode(JSONValue.self, from: data)
 
         #expect(json["kind"]?.stringValue == "audio")
         #expect(json["mimeType"]?.stringValue == "audio/wav")

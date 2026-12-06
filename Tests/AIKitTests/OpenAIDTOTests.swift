@@ -7,7 +7,7 @@ import Testing
 /// The JSON object a DTO encodes to, for asserting wire key names.
 private func wireObject(_ value: some Encodable) throws -> JSONValue {
     let data = try JSONCodec().encode(value)
-    return try JSONValue(wire: data)
+    return try JSONCodec().decode(JSONValue.self, from: data)
 }
 
 /// Encode, then decode, and hand back both the model and its wire object.
@@ -396,7 +396,7 @@ struct OpenAIDTOTests {
     func jsonFragmentEncodesValidJSON() throws {
         let fragment = JSONFragment(rawJSON: fixtureToolSchema)
         let data = try JSONCodec().encode(fragment)
-        let decoded = try JSONValue(wire: data)
+        let decoded = try JSONCodec().decode(JSONValue.self, from: data)
         #expect(decoded["type"]?.stringValue == "object")
     }
 }

@@ -149,7 +149,7 @@ func makeFixtureContext(
 /// The JSON body of a request.
 func fixtureBodyObject(_ request: URLRequest) throws -> JSONValue {
     let data = try #require(request.httpBody)
-    return try JSONValue(wire: data)
+    return try JSONCodec().decode(JSONValue.self, from: data)
 }
 
 /// Every chunk a codec reads out of a captured stream.

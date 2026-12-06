@@ -41,7 +41,7 @@ struct WireCodecUsageTests {
     @Test("a minted reply omits the keys it was minted without", arguments: AIProviderFamily.httpFamilies)
     func theMintedReplyReallyOmitsThem(family: AIProviderFamily) throws {
         let minted = try mintUsagelessReply(family)
-        let object = try JSONValue(wire: Data(minted.utf8))
+        let object = try JSONCodec().decode(JSONValue.self, from: Data(minted.utf8))
 
         for key in ["usage", "stats", "model", "model_instance_id"] {
             #expect(object[key] == nil, "\(family.rawValue) minted a '\(key)' it was asked to omit")

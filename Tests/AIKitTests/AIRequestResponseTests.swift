@@ -75,7 +75,7 @@ struct AIRequestResponseTests {
         let data = try encoder.encode(usage)
 
         // Verify total is encoded
-        let json = try JSONValue(wire: data)
+        let json = try JSONCodec().decode(JSONValue.self, from: data)
         #expect(json["total"]?.intValue == 30)
 
         // Verify decode recomputes total
@@ -123,7 +123,7 @@ struct AIRequestResponseTests {
     @Test("AIMessage decodes a payload that carries no tool keys at all")
     func messageBackwardCompatDecode() throws {
         let json = try mintJSONText(AIMessage(role: .user, content: "Hello"))
-        let wire = try JSONValue(wire: Data(json.utf8))
+        let wire = try JSONCodec().decode(JSONValue.self, from: Data(json.utf8))
         #expect(wire["toolCalls"] == nil)
         #expect(wire["toolCallId"] == nil)
 
@@ -147,7 +147,7 @@ struct AIRequestResponseTests {
     @Test("AIToolCall decodes a payload that carries no id")
     func toolCallBackwardCompatDecode() throws {
         let json = try mintJSONText(AIToolCall(name: "search", arguments: fixtureEmptyJSONObject))
-        let wire = try JSONValue(wire: Data(json.utf8))
+        let wire = try JSONCodec().decode(JSONValue.self, from: Data(json.utf8))
         #expect(wire["id"] == nil, "a nil id must be ABSENT, or this proves nothing about an old row")
 
         let decoded = try JSONCodec().decode(AIToolCall.self, from: Data(json.utf8))

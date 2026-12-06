@@ -71,7 +71,7 @@ final class MockHTTPTransport: AIHTTPTransport, Sendable {
     /// The JSON body of the first request sent.
     func sentBodyObject() throws -> JSONValue? {
         guard let data = sentRequests.first?.httpBody else { return nil }
-        return try JSONValue(wire: data)
+        return try JSONCodec().decode(JSONValue.self, from: data)
     }
 
     /// Answers `send` with this JSON text and a 200.

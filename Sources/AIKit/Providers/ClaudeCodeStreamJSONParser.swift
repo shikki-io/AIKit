@@ -150,7 +150,7 @@ struct ClaudeCodeStreamJSONParser: StreamParsing {
         if let text = content?.stringValue {
             return [StreamEvent(kind: direction == .assistant ? .assistantText(text) : .userText(text), raw: raw)]
         }
-        guard let blocks = content?.objectsValue else {
+        guard let blocks = content?.arrayValue?.compactMap(\.objectValue) else {
             return []
         }
 
@@ -197,7 +197,7 @@ struct ClaudeCodeStreamJSONParser: StreamParsing {
 
     private static func extractToolResultContent(_ content: JSONValue?) -> String {
         if let s = content?.stringValue { return s }
-        if let blocks = content?.objectsValue {
+        if let blocks = content?.arrayValue?.compactMap(\.objectValue) {
             return blocks.compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
         }
         return encodeInline(content) ?? ""
@@ -225,14 +225,5 @@ struct ClaudeCodeStreamJSONParser: StreamParsing {
         } catch {
             return nil
         }
-    }
-}
-
-private extension JSONValue {
-    /// An array whose every element is an object.
-    var objectsValue: [[String: JSONValue]]? {
-        guard let elements = arrayValue else { return nil }
-        let objects = elements.compactMap(\.objectValue)
-        return objects.count == elements.count ? objects : nil
     }
 }
