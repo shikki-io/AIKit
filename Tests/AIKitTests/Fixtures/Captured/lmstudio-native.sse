@@ -1,0 +1,23 @@
+event: chat.start
+data: {"type":"chat.start","model_instance_id":"mistralai_devstral-small-2-24b-instruct-2512-mlx"}
+
+event: prompt_processing.start
+data: {"type":"prompt_processing.start"}
+
+event: prompt_processing.progress
+data: {"type":"prompt_processing.progress","progress":0}
+
+event: message.start
+data: {"type":"message.start"}
+
+event: message.delta
+data: {"type":"message.delta","content":"p"}
+
+event: message.delta
+data: {"type":"message.delta","content":"ong"}
+
+event: message.end
+data: {"type":"message.end"}
+
+event: chat.end
+data: {"type":"chat.end","result":{"model_instance_id":"mistralai_devstral-small-2-24b-instruct-2512-mlx","output":[{"type":"message","content":"pong"}],"response_id":"resp_881d7dab"}}

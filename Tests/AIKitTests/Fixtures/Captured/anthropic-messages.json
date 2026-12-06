@@ -1,0 +1,16 @@
+{
+  "id": "msg_0302tng5wkeadg5qtbnjrzn",
+  "type": "message",
+  "role": "assistant",
+  "content": [
+    { "type": "text", "text": "pong" }
+  ],
+  "model": "mistralai_devstral-small-2-24b-instruct-2512-mlx",
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 9,
+    "output_tokens": 3,
+    "cache_read_input_tokens": 8
+  }
+}

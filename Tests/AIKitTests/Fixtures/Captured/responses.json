@@ -1,0 +1,36 @@
+{
+  "id": "resp_b13bdc5d60556b007624d79ebde5ff0358439b1d87179228",
+  "object": "response",
+  "created_at": 1793457212,
+  "completed_at": 1793457212,
+  "status": "completed",
+  "incomplete_details": null,
+  "model": "mistralai_devstral-small-2-24b-instruct-2512-mlx",
+  "previous_response_id": null,
+  "instructions": null,
+  "output": [
+    {
+      "id": "msg_afef27hbd5u5kzzic98z5o",
+      "type": "message",
+      "role": "assistant",
+      "status": "completed",
+      "content": [
+        { "type": "output_text", "text": "pong", "annotations": [], "logprobs": [] }
+      ]
+    }
+  ],
+  "error": null,
+  "tools": [],
+  "tool_choice": "auto",
+  "usage": {
+    "input_tokens": 9,
+    "output_tokens": 2,
+    "total_tokens": 11,
+    "input_tokens_details": { "cached_tokens": 8 },
+    "output_tokens_details": { "reasoning_tokens": 0 }
+  },
+  "max_output_tokens": 16,
+  "store": true,
+  "service_tier": "default",
+  "metadata": {}
+}

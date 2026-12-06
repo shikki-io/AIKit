@@ -1,0 +1,33 @@
+{
+  "title": "AIKit architecture: a settings row becomes a provider, the router orders providers",
+  "direction": "leftToRight",
+  "lanes": [
+    { "id": "host", "label": "Host app" },
+    { "id": "build", "label": "Construction" },
+    { "id": "route", "label": "Routing" },
+    { "id": "wire", "label": "Engines" },
+    { "id": "out", "label": "Where the model runs" }
+  ],
+  "nodes": [
+    { "id": "settings", "lane": "host", "role": "host", "title": "AIProviderSettings", "caption": "the [[providers]] rows", "body": "Written by the host in its own TOML file, validated once. Credentials are never in the file; the host passes a closure." },
+    { "id": "request", "lane": "host", "role": "host", "title": "AIRequest + AIRoutingPolicy", "caption": "a role is a topic", "body": "AIKit has no role type. A caller ranks provider identifiers per topic and the topic vocabulary stays the caller's." },
+    { "id": "factory", "lane": "build", "role": "runtime", "title": "AIProviderFactory", "caption": "one row, one AIProvider", "body": "The row's AIProviderFamily decides what is built. AIKitAssembly registers the same pieces in a CoreKit Container." },
+    { "id": "router", "lane": "route", "role": "runtime", "title": "ProviderRouter", "caption": "candidates, order, fallback", "body": "Filters by capability, device and readiness and says why each provider was rejected." },
+    { "id": "chain", "lane": "route", "role": "protocol", "title": "Local-first chain", "caption": "an order, not a mode", "body": "Local rows are listed first. routeWithFallback moves on only when FallbackEligibility allows: unreachable, timeout, missing model, HTTP 408, 429 or 5xx. It stops on other statuses and bad settings." },
+    { "id": "endpoint", "lane": "wire", "role": "plugin", "title": "EndPoint enums", "caption": "NetKit EndPoint, one enum per API", "body": "OpenAI-shaped, Anthropic, LM Studio native and HuggingFace. Route strings live in one place per API; a body is encoded before the endpoint exists." },
+    { "id": "cli", "lane": "wire", "role": "plugin", "title": "CLI subprocess", "caption": "through ShellKit", "body": "A command-line agent where the platform has subprocesses. Stdin is /dev/null and every launch has a timeout." },
+    { "id": "http", "lane": "out", "role": "external", "title": "HTTP server", "caption": "LM Studio, mlx_lm.server, cloud APIs", "body": "A model another process serves, on this machine or on the network. The row needs an address." },
+    { "id": "mlx", "lane": "out", "role": "runtime", "title": "In-process MLX (AIKitMLX)", "caption": "Apple silicon, in the host's process", "body": "A device that cannot hold the model is refused with engineUnavailable, so the chain moves on." }
+  ],
+  "edges": [
+    { "from": "settings", "to": "factory", "label": "rows" },
+    { "from": "factory", "to": "router", "label": "providers" },
+    { "from": "request", "to": "router", "label": "policy" },
+    { "from": "router", "to": "chain", "label": "ordered" },
+    { "from": "chain", "to": "endpoint", "label": "HTTP families" },
+    { "from": "chain", "to": "cli", "label": "cli-subprocess" },
+    { "from": "chain", "to": "mlx", "label": "mlx-in-process" },
+    { "from": "endpoint", "to": "http", "label": "requests" }
+  ],
+  "source_of_truth": ["Sources/AIKit/AIKit.docc/Architecture.md", "Sources/AIKit/Router/ProviderRouter.swift", "Sources/AIKit/Engines/Endpoints/"]
+}

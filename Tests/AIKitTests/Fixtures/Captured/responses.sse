@@ -1,0 +1,17 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0}
+
+event: response.content_part.added
+data: {"type":"response.content_part.added","item_id":"msg_r9kx9bw0pnaj5u4u354s88","output_index":0,"content_index":0,"part":{"type":"output_text","text":"","annotations":[],"logprobs":[]},"sequence_number":3}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","item_id":"msg_r9kx9bw0pnaj5u4u354s88","output_index":0,"content_index":0,"delta":"p","logprobs":[],"sequence_number":4}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","item_id":"msg_r9kx9bw0pnaj5u4u354s88","output_index":0,"content_index":0,"delta":"ong","logprobs":[],"sequence_number":5}
+
+event: response.output_text.done
+data: {"type":"response.output_text.done","item_id":"msg_r9kx9bw0pnaj5u4u354s88","output_index":0,"content_index":0,"text":"pong","logprobs":[],"sequence_number":6}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_f62c927bf606f5444f8e72f589f2c1c89dc3706cc05ff639","status":"completed"},"sequence_number":9}

@@ -1,5 +1,7 @@
+import CoreKit
 import Foundation
 import Testing
+
 @testable import AIKit
 
 // MARK: - FallbackProviderChainTests
@@ -11,12 +13,50 @@ import Testing
 @Suite("FallbackProviderChain — fallback eligibility and ordering")
 struct FallbackProviderChainTests {
 
+    /// A backend that answers, throws, or takes its time.
     private struct StubProvider: AgentProviding {
+        let id: String
         let output: String?
         let error: (any Error)?
+        /// Seconds this provider sleeps before answering or throwing.
+        let delay: TimeInterval
+        /// Set to the `timeout` each call was handed.
+        let observed: TimeoutRecorder?
+
+        init(
+            id: String = "stub",
+            output: String? = nil,
+            error: (any Error)? = nil,
+            delay: TimeInterval = 0,
+            observed: TimeoutRecorder? = nil
+        ) {
+            self.id = id
+            self.output = output
+            self.error = error
+            self.delay = delay
+            self.observed = observed
+        }
+
         func run(prompt: String, timeout: TimeInterval) async throws -> String {
+            observed?.record(id: id, timeout: timeout)
+            if delay > 0 {
+                try await Task.sleep(for: .seconds(delay))
+            }
             if let error { throw error }
             return output ?? ""
+        }
+    }
+
+    /// What timeout each provider was handed, in call order.
+    private final class TimeoutRecorder: Sendable {
+        private let calls = LockedState<[(id: String, timeout: TimeInterval)]>([])
+
+        func record(id: String, timeout: TimeInterval) {
+            calls.withLock { $0.append((id, timeout)) }
+        }
+
+        var observed: [(id: String, timeout: TimeInterval)] {
+            return calls.withLock { $0 }
         }
     }
 
@@ -25,8 +65,8 @@ struct FallbackProviderChainTests {
     @Test("a rate-limited provider falls back to the next one")
     func rateLimitedFallsBack() async throws {
         let chain = FallbackProviderChain(providers: [
-            StubProvider(output: nil, error: LMStudioProvider.LMStudioError.rateLimited),
-            StubProvider(output: "second", error: nil),
+            StubProvider(id: "local", error: LMStudioProvider.LMStudioError.rateLimited),
+            StubProvider(id: "cloud", output: "second"),
         ])
         let result = try await chain.run(prompt: "p", timeout: 5)
         #expect(result == "second")
@@ -35,8 +75,8 @@ struct FallbackProviderChainTests {
     @Test("a network failure falls back to the next provider")
     func urlErrorFallsBack() async throws {
         let chain = FallbackProviderChain(providers: [
-            StubProvider(output: nil, error: URLError(.cannotConnectToHost)),
-            StubProvider(output: "second", error: nil),
+            StubProvider(id: "local", error: URLError(.cannotConnectToHost)),
+            StubProvider(id: "cloud", output: "second"),
         ])
         let result = try await chain.run(prompt: "p", timeout: 5)
         #expect(result == "second")
@@ -45,8 +85,8 @@ struct FallbackProviderChainTests {
     @Test("an unknown error type propagates instead of falling back")
     func unknownErrorPropagates() async {
         let chain = FallbackProviderChain(providers: [
-            StubProvider(output: nil, error: UnknownError()),
-            StubProvider(output: "second", error: nil),
+            StubProvider(id: "local", error: UnknownError()),
+            StubProvider(id: "cloud", output: "second"),
         ])
         await #expect(throws: UnknownError.self) {
             try await chain.run(prompt: "p", timeout: 5)
@@ -57,8 +97,8 @@ struct FallbackProviderChainTests {
     func callerRuleFallsBack() async throws {
         let chain = FallbackProviderChain(
             providers: [
-                StubProvider(output: nil, error: UnknownError()),
-                StubProvider(output: "second", error: nil),
+                StubProvider(id: "local", error: UnknownError()),
+                StubProvider(id: "cloud", output: "second"),
             ],
             extraFallbackEligible: { $0 is UnknownError }
         )
@@ -66,21 +106,138 @@ struct FallbackProviderChainTests {
         #expect(result == "second")
     }
 
-    @Test("an empty chain throws noProviders")
-    func emptyChainThrows() async {
+    @Test("an empty chain reports that nothing was asked")
+    func emptyChainThrows() async throws {
         let chain = FallbackProviderChain(providers: [])
-        await #expect(throws: FallbackProviderChain.ChainError.self) {
-            try await chain.run(prompt: "p", timeout: 5)
+        do {
+            _ = try await chain.run(prompt: "p", timeout: 5)
+            Issue.record("Expected allProvidersFailed")
+        } catch let error as AIKitError {
+            guard case .allProvidersFailed(let attempts) = error else {
+                Issue.record("Expected allProvidersFailed, got \(error)")
+                return
+            }
+            #expect(attempts.isEmpty)
+            #expect(error.localizedDescription.contains("No provider was tried"))
         }
     }
 
     @Test("the first healthy provider wins and later ones are never called")
     func firstHealthyWins() async throws {
         let chain = FallbackProviderChain(providers: [
-            StubProvider(output: "first", error: nil),
-            StubProvider(output: nil, error: UnknownError()),
+            StubProvider(id: "local", output: "first"),
+            StubProvider(id: "cloud", error: UnknownError()),
         ])
         let result = try await chain.run(prompt: "p", timeout: 5)
         #expect(result == "first")
+    }
+
+    @Test("every attempt names the provider by its settings id, not by its type")
+    func attemptsCarryTheProviderID() async throws {
+        let chain = FallbackProviderChain(providers: [
+            StubProvider(id: "lmstudio-local", error: LMStudioProvider.LMStudioError.connectionRefused("down")),
+            StubProvider(id: "lmstudio-desk", error: LMStudioProvider.LMStudioError.rateLimited),
+        ])
+
+        do {
+            _ = try await chain.run(prompt: "p", timeout: 5)
+            Issue.record("Expected allProvidersFailed")
+        } catch let error as AIKitError {
+            guard case .allProvidersFailed(let attempts) = error else {
+                Issue.record("Expected allProvidersFailed, got \(error)")
+                return
+            }
+            #expect(attempts.map(\.providerID) == ["lmstudio-local", "lmstudio-desk"])
+            #expect(!attempts.contains { $0.providerID.contains("StubProvider") })
+        }
+    }
+
+    @Test("a real provider's id is the id its settings entry carries")
+    func aRealProviderNamesItsEntry() throws {
+        let lmStudio = try LMStudioProvider(
+            id: "lmstudio-desk",
+            baseURL: fixtureServerRoot,
+            model: "m",
+            transport: MockHTTPTransport.factory()
+        )
+        #expect(lmStudio.id == "lmstudio-desk")
+
+        let nested = FallbackProviderChain(providers: [], id: "local-first")
+        #expect(nested.id == "local-first")
+
+        #expect(throws: AIKitError.self) {
+            try LMStudioProvider(
+                entry: AIProviderEntry(
+                    id: "claude-code",
+                    family: .cliSubprocess,
+                    address: nil,
+                    model: "sonnet",
+                    options: .cliSubprocess(AICLISubprocessOptions(binary: "claude"))
+                ),
+                transport: MockHTTPTransport.factory()
+            )
+        }
+    }
+
+    @Test("the timeout is the whole chain's budget, not each provider's")
+    func slowProvidersShareOneDeadline() async throws {
+        let recorder = TimeoutRecorder()
+        let chain = FallbackProviderChain(providers: [
+            StubProvider(id: "a", error: URLError(.timedOut), delay: 0.2, observed: recorder),
+            StubProvider(id: "b", error: URLError(.timedOut), delay: 0.2, observed: recorder),
+            StubProvider(id: "c", output: "answer", delay: 0, observed: recorder),
+        ])
+
+        let result = try await chain.run(prompt: "p", timeout: 5)
+        #expect(result == "answer")
+
+        let observed = recorder.observed
+        #expect(observed.map(\.id) == ["a", "b", "c"])
+        #expect(observed[0].timeout <= 5)
+        #expect(observed[1].timeout < observed[0].timeout)
+        #expect(observed[2].timeout < observed[1].timeout)
+        #expect(observed.allSatisfy { $0.timeout <= 5 })
+    }
+
+    @Test("a chain whose budget is already spent says so and asks nobody")
+    func anExhaustedBudgetAsksNobody() async throws {
+        let recorder = TimeoutRecorder()
+        let chain = FallbackProviderChain(providers: [
+            StubProvider(id: "slow", error: URLError(.timedOut), delay: 0.3, observed: recorder),
+            StubProvider(id: "never-asked", output: "unreachable", observed: recorder),
+        ])
+
+        do {
+            _ = try await chain.run(prompt: "p", timeout: 0.1)
+            Issue.record("Expected allProvidersFailed")
+        } catch let error as AIKitError {
+            guard case .allProvidersFailed(let attempts) = error else {
+                Issue.record("Expected allProvidersFailed, got \(error)")
+                return
+            }
+            #expect(attempts.map(\.providerID) == ["slow", "never-asked"])
+            #expect(attempts[1].cause.contains("not asked"))
+        }
+        #expect(recorder.observed.map(\.id) == ["slow"], "the second provider was never run")
+    }
+
+    @Test("a cancelled task stops the chain between attempts")
+    func cancellationStopsTheWalk() async throws {
+        let recorder = TimeoutRecorder()
+        let chain = FallbackProviderChain(providers: [
+            StubProvider(id: "first", error: URLError(.timedOut), delay: 0.2, observed: recorder),
+            StubProvider(id: "second", output: "late", delay: 0, observed: recorder),
+        ])
+
+        let task = Task {
+            try await chain.run(prompt: "p", timeout: 30)
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        task.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+        #expect(!recorder.observed.map(\.id).contains("second"))
     }
 }

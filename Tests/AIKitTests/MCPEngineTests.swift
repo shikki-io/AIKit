@@ -1,6 +1,8 @@
+import CoreKit
 import Foundation
-import Testing
 import NetKit
+import Testing
+
 @testable import AIKit
 
 @Suite("MCPEngine")
@@ -8,7 +10,7 @@ struct MCPEngineTests {
 
     @Test("Koharu preset has correct URL")
     func koharuPreset() {
-        let engine = MCPEngine.koharu()
+        let engine = MCPEngine.localKoharu()
         #expect(engine.id == "koharu")
         #expect(engine.displayName == "Koharu")
         #expect(engine.isAvailable)
@@ -16,13 +18,13 @@ struct MCPEngineTests {
 
     @Test("Koharu preset with custom port")
     func koharuCustomPort() {
-        let engine = MCPEngine.koharu(port: 8888)
+        let engine = MCPEngine.localKoharu(port: 8888)
         #expect(engine.id == "koharu")
     }
 
     @Test("LM Studio MCP preset has correct URL")
     func lmStudioMCPPreset() {
-        let engine = MCPEngine.lmStudioMCP()
+        let engine = MCPEngine.localLMStudio()
         #expect(engine.id == "lmstudio-mcp")
         #expect(engine.displayName == "LM Studio MCP")
         #expect(engine.isAvailable)
@@ -30,7 +32,7 @@ struct MCPEngineTests {
 
     @Test("LM Studio MCP preset with custom port")
     func lmStudioCustomPort() {
-        let engine = MCPEngine.lmStudioMCP(port: 5678)
+        let engine = MCPEngine.localLMStudio(port: 5678)
         #expect(engine.id == "lmstudio-mcp")
     }
 
@@ -49,9 +51,9 @@ struct MCPEngineTests {
             MCPTool(name: "ocr", description: "OCR text from regions"),
             MCPTool(name: "translate", description: "Translate text"),
         ])
-        mockNetwork.resultData = try JSONEncoder().encode(toolsResponse)
+        mockNetwork.resultData = try JSONCodec().encode(toolsResponse)
 
-        let engine = MCPEngine.koharu(networkService: mockNetwork)
+        let engine = MCPEngine.localKoharu(networkService: mockNetwork)
         let tools = try await engine.discoverTools()
 
         #expect(tools.count == 3)
@@ -65,11 +67,11 @@ struct MCPEngineTests {
     func toolCall() async throws {
         let mockNetwork = MockNetworkService()
         let toolResult = MCPToolResult(content: [
-            MCPContent(type: "text", text: "Translated: Bonjour le monde"),
+            MCPContent(type: "text", text: "Translated: Bonjour le monde")
         ])
-        mockNetwork.resultData = try JSONEncoder().encode(toolResult)
+        mockNetwork.resultData = try JSONCodec().encode(toolResult)
 
-        let engine = MCPEngine.koharu(networkService: mockNetwork)
+        let engine = MCPEngine.localKoharu(networkService: mockNetwork)
         let result = try await engine.callTool(
             name: "translate",
             arguments: ["input": "Hello world", "target": "fr"]
@@ -83,14 +85,14 @@ struct MCPEngineTests {
     func mcpProviderComplete() async throws {
         let mockNetwork = MockNetworkService()
         let toolResult = MCPToolResult(content: [
-            MCPContent(type: "text", text: "Response from MCP"),
+            MCPContent(type: "text", text: "Response from MCP")
         ])
-        mockNetwork.resultData = try JSONEncoder().encode(toolResult)
+        mockNetwork.resultData = try JSONCodec().encode(toolResult)
 
         let engine = MCPEngine(
             id: "test-mcp",
             displayName: "Test MCP",
-            baseURL: "http://127.0.0.1:9999/mcp",
+            baseURL: fixtureAddress(fixtureMCPServerRoot, "mcp"),
             networkService: mockNetwork
         )
 
@@ -117,7 +119,7 @@ struct MCPEngineTests {
 
     @Test("Engine conforms to RuntimeEngine")
     func runtimeEngineConformance() {
-        let engine = MCPEngine(baseURL: "http://127.0.0.1:9999")
+        let engine = MCPEngine(baseURL: fixtureMCPServerRoot)
         #expect(engine.supportedFormats == [.api])
         #expect(engine.loadedModels().isEmpty)
     }
@@ -132,5 +134,74 @@ struct MCPEngineTests {
 
         let emptyResult = MCPToolResult(content: [])
         #expect(emptyResult.text == nil)
+    }
+
+    @Test("MCPEndPoint.toolsList is a bodyless GET on /tools/list at the server")
+    func endPointToolsList() throws {
+        let endpoint = MCPEndPoint.toolsList(server: try MCPServerLocation(validating: fixtureMCPServerRoot))
+        #expect(endpoint.method == .GET)
+        #expect(endpoint.path == "/tools/list")
+        #expect(endpoint.host == "127.0.0.1")
+        #expect(endpoint.port == 9999)
+        #expect(endpoint.scheme == "http")
+        #expect(endpoint.body == nil)
+        #expect(endpoint.apiPath.isEmpty, "a server at the root has no mount path")
+    }
+
+    @Test("a mounted MCP server keeps its mount path, and the tool routes hang off it")
+    func endPointHonoursAMountPath() throws {
+        let endpoint = MCPEndPoint.toolsList(
+            server: try MCPServerLocation(validating: fixtureAddress(fixtureMCPServerRoot, "mcp"))
+        )
+        #expect(endpoint.apiPath == "/mcp")
+        #expect(try NetworkService().createRequest(endPoint: endpoint).url?.path == "/mcp/tools/list")
+    }
+
+    @Test(
+        "an MCP address with no scheme or host is refused, never defaulted",
+        arguments: [
+            "", "127.0.0.1:9999", "not a url", "ftp://host/mcp",
+        ])
+    func aBadMCPAddressIsRefused(input: String) throws {
+        #expect(throws: AIKitError.self) { _ = try MCPServerLocation(validating: input) }
+    }
+
+    @Test("a trailing slash is not a mount path")
+    func aTrailingSlashIsNotAMount() throws {
+        #expect(try MCPServerLocation(validating: "http://host:9999/").mountPath.isEmpty)
+        #expect(try MCPServerLocation(validating: "http://host:9999/mcp/").mountPath == "/mcp")
+    }
+
+    @Test("MCPEndPoint.callTool is a POST on /tools/call carrying name and arguments")
+    func endPointCallTool() throws {
+        let endpoint = MCPEndPoint.callTool(
+            server: try MCPServerLocation(validating: fixtureMCPServerRoot),
+            body: try EncodedBody(MCPCallToolRequest(name: "ocr", arguments: ["page": "1"]))
+        )
+        #expect(endpoint.method == .POST)
+        #expect(endpoint.path == "/tools/call")
+        guard case .callTool(_, let encoded) = endpoint else {
+            Issue.record("not a tool call")
+            return
+        }
+        let body = encoded.members
+        #expect(body["name"]?.stringValue == "ocr")
+        #expect(body["arguments"] == .object(["page": .string("1")]))
+    }
+
+    @Test("MCPCallToolRequest encodes the exact bytes the hand-written literal did")
+    func callToolBodyByteParity() throws {
+        let arguments = ["page": "1", "lang": "fr"]
+        let legacy = JSONValue.object([
+            "name": .string("ocr"), "arguments": .object(arguments.mapValues(JSONValue.string)),
+        ])
+        let legacyData = try JSONCodec().encode(legacy)
+
+        let encoder = JSONCodec()
+        let dtoData = try encoder.encode(MCPCallToolRequest(name: "ocr", arguments: arguments))
+        #expect(dtoData == legacyData)
+
+        let decoded = try JSONCodec().decode(MCPCallToolRequest.self, from: legacyData)
+        #expect(decoded == MCPCallToolRequest(name: "ocr", arguments: arguments))
     }
 }

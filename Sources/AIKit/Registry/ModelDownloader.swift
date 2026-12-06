@@ -1,23 +1,29 @@
+import CoreKit
 import Foundation
+import Logging
+
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Progress information for an ongoing download.
-public struct DownloadProgress: Sendable {
-    public let bytesDownloaded: Int64
-    public let totalBytes: Int64?
+struct DownloadProgress: Sendable {
+    let bytesDownloaded: Int64
+    let totalBytes: Int64?
 
-    public init(bytesDownloaded: Int64, totalBytes: Int64?) {
+    init(bytesDownloaded: Int64, totalBytes: Int64?) {
         self.bytesDownloaded = bytesDownloaded
         self.totalBytes = totalBytes
     }
 
     /// Fraction complete (0.0 to 1.0), or 0 if total is unknown.
-    public var fraction: Double {
+    var fraction: Double {
         guard let total = totalBytes, total > 0 else { return 0.0 }
         return Double(bytesDownloaded) / Double(total)
     }
 
     /// Human-readable size string, e.g. "4.23 GB".
-    public var formattedSize: String {
+    var formattedSize: String {
         Self.formatBytes(bytesDownloaded)
     }
 
@@ -36,19 +42,74 @@ public struct DownloadProgress: Sendable {
     }
 }
 
-/// Async model downloader with progress reporting.
-public struct ModelDownloader: Sendable {
+/// Where a partial transfer's resume token is kept: beside the file it belongs to.
+struct DownloadResumeStore: Sendable {
 
-    public init() {}
+    /// The extension appended to a destination's name.
+    static let tokenExtension = "aikit-resume"
 
-    /// Download a file from URL to local path with progress.
-    public func download(
+    private var fileManager: FileManager { .default }
+
+    /// Where the token for `destination` lives.
+    func location(for destination: URL) -> URL {
+        destination.appendingPathExtension(Self.tokenExtension)
+    }
+
+    /// The stored token, or `nil` when there is none to resume from.
+    func token(for destination: URL) throws -> Data? {
+        do {
+            let data = try Data(contentsOf: location(for: destination))
+            return data.isEmpty ? nil : data
+        } catch where FileManager.isAbsence(error) {
+            return nil
+        }
+    }
+
+    /// Keep `token` so the next attempt can continue.
+    func save(_ token: Data, for destination: URL) throws {
+        let url = location(for: destination)
+        try fileManager.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try token.write(to: url, options: .atomic)
+    }
+
+    /// Forget any token for `destination`.
+    func clear(for destination: URL) {
+        fileManager.discardLeftover(at: location(for: destination))
+    }
+}
+
+/// Async model downloader with progress reporting and resume.
+struct ModelDownloader: Sendable {
+
+    /// How bytes actually move.
+    typealias Transport = @Sendable (
+        _ url: URL,
+        _ destination: URL,
+        _ resumeToken: Data?,
+        _ onProgress: @Sendable @escaping (DownloadProgress) -> Void
+    ) async throws -> Void
+
+    private let transport: Transport
+    private let resume: DownloadResumeStore
+
+    /// - Parameters:
+    init(transport: Transport? = nil, resume: DownloadResumeStore = DownloadResumeStore()) {
+        self.transport = transport ?? { url, destination, token, onProgress in
+            try await Self.urlSessionTransfer(
+                from: url, to: destination, resumeToken: token, onProgress: onProgress)
+        }
+        self.resume = resume
+    }
+
+    /// Download a file from URL to the resolved location, with progress.
+    func download(
         from url: URL,
-        to destination: URL,
+        to destination: ModelFileDestination,
         onProgress: @Sendable @escaping (DownloadProgress) -> Void
     ) async throws {
-        // Ensure parent directory exists
-        let parentDir = destination.deletingLastPathComponent()
+        let target = destination.url
+        let parentDir = target.deletingLastPathComponent()
         if !FileManager.default.fileExists(atPath: parentDir.path) {
             try FileManager.default.createDirectory(
                 at: parentDir,
@@ -56,15 +117,77 @@ public struct ModelDownloader: Sendable {
             )
         }
 
+        guard let token = try resume.token(for: target) else {
+            try await attempt(url, target, nil, onProgress)
+            resume.clear(for: target)
+            return
+        }
+
+        do {
+            try await attempt(url, target, token, onProgress)
+        } catch {
+            try Task.checkCancellation()
+            resume.clear(for: target)
+            try await attempt(url, target, nil, onProgress)
+        }
+        resume.clear(for: target)
+    }
+
+    /// One transfer, keeping whatever resume token its failure carried.
+    private func attempt(
+        _ url: URL,
+        _ target: URL,
+        _ token: Data?,
+        _ onProgress: @Sendable @escaping (DownloadProgress) -> Void
+    ) async throws {
+        do {
+            try await transport(url, target, token, onProgress)
+        } catch {
+            if let fresh = Self.resumeToken(from: error) {
+                keep(fresh, for: target)
+            }
+            throw error
+        }
+    }
+
+    /// Keeps a failed transfer's token. Not saving it is logged: the transfer's own error is the one to raise.
+    private func keep(_ token: Data, for target: URL) {
+        do {
+            try resume.save(token, for: target)
+        } catch {
+            Logger(label: "aikit.model-download").warning("The resume token for \(target.path) was not kept: \(error)")
+        }
+    }
+
+    /// The resume token a failed download carries, if any.
+    static func resumeToken(from error: any Error) -> Data? {
+        (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+    }
+
+    /// The production transfer: one `URLSession` download, resumed when a token
+    /// was given.
+    private static func urlSessionTransfer(
+        from url: URL,
+        to destination: URL,
+        resumeToken: Data?,
+        onProgress: @Sendable @escaping (DownloadProgress) -> Void
+    ) async throws {
         let delegate = DownloadDelegate(onProgress: onProgress)
         let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
 
         defer { session.invalidateAndCancel() }
 
-        let (tempURL, response) = try await session.download(from: url)
+        let tempURL: URL
+        let response: URLResponse
+        if let resumeToken {
+            (tempURL, response) = try await session.download(resumeFrom: resumeToken)
+        } else {
+            (tempURL, response) = try await session.download(from: url)
+        }
 
         guard let httpResponse = response as? HTTPURLResponse,
-              200..<400 ~= httpResponse.statusCode else {
+            200..<400 ~= httpResponse.statusCode
+        else {
             let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
             throw AIKitError.downloadFailed("HTTP \(statusCode)")
         }
@@ -79,7 +202,7 @@ public struct ModelDownloader: Sendable {
 
 // MARK: - URLSession Delegate
 
-private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, Sendable {
     private let onProgress: @Sendable (DownloadProgress) -> Void
 
     init(onProgress: @Sendable @escaping (DownloadProgress) -> Void) {

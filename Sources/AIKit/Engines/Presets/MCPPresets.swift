@@ -1,10 +1,13 @@
 import NetKit
 
-public extension MCPEngine {
-    /// Pre-configured for Koharu manga translator MCP server.
-    static func koharu(
-        port: Int = 9999,
-        networkService: (any NetworkProtocol)? = nil
+/// Two constructors, not a server registry: shikki's own MCP servers are the host's to name (BR-AIL-03).
+extension MCPEngine {
+
+    /// An engine pointed at a **Koharu manga-translator MCP server running on this machine**, at its default mount
+    /// `http://127.0.0.1:<port>/mcp`.
+    static func localKoharu(
+        port: Int = 9_999,
+        networkService: any NetworkProtocol = NetworkService()
     ) -> MCPEngine {
         MCPEngine(
             id: "koharu",
@@ -14,10 +17,10 @@ public extension MCPEngine {
         )
     }
 
-    /// Pre-configured for LM Studio MCP server.
-    static func lmStudioMCP(
-        port: Int = 1234,
-        networkService: (any NetworkProtocol)? = nil
+    /// An engine pointed at **LM Studio's MCP surface on this machine**, at `http://127.0.0.1:<port>/mcp`.
+    static func localLMStudio(
+        port: Int = 1_234,
+        networkService: any NetworkProtocol = NetworkService()
     ) -> MCPEngine {
         MCPEngine(
             id: "lmstudio-mcp",

@@ -1,0 +1,14 @@
+{
+  "model_instance_id": "mistralai_devstral-small-2-24b-instruct-2512-mlx",
+  "output": [
+    { "type": "message", "content": "pong" }
+  ],
+  "stats": {
+    "input_tokens": 9,
+    "total_output_tokens": 3,
+    "reasoning_output_tokens": 0,
+    "tokens_per_second": 35.10915764798229,
+    "time_to_first_token_seconds": 0.296
+  },
+  "response_id": "resp_ce67a81f5f12825ad85e85d8fbad7793f8ecf864afa4a16d"
+}

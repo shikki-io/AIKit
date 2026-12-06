@@ -2,14 +2,14 @@ import Foundation
 
 /// AIProvider that wraps MCP tool calls as AI completions.
 /// Translates AIRequest into MCP tool calls and maps responses back to AIResponse.
-public struct MCPProvider: AIProvider, Sendable {
-    public let id: String
-    public let displayName: String
-    public let capabilities: AICapabilities
+struct MCPProvider: AIProvider, Sendable {
+    let id: String
+    let displayName: String
+    let capabilities: AICapabilities
 
     private let engine: MCPEngine
 
-    public init(
+    init(
         id: String,
         displayName: String,
         capabilities: AICapabilities,
@@ -21,11 +21,13 @@ public struct MCPProvider: AIProvider, Sendable {
         self.engine = engine
     }
 
-    public var status: AIProviderStatus {
+    var status: AIProviderStatus {
         get async { .ready }
     }
 
-    public func complete(request: AIRequest) async throws -> AIResponse {
+    /// FIXME(backlog 97a377f8-be0c-4711-986e-a25d29827ec5): `isError`, `structuredContent` and non-text blocks are ignored.
+    /// FIXME(backlog 534204d0-fca6-48c4-aabe-0b4c6be3efcf): fix it when the MCP client moves to obyw-one/SwiftMCP.
+    func complete(request: AIRequest) async throws -> AIResponse {
         let startTime = ContinuousClock.now
 
         // Extract the last user message as the prompt.
@@ -49,15 +51,16 @@ public struct MCPProvider: AIProvider, Sendable {
         }
 
         let elapsed = startTime.duration(to: .now)
-        let latencyMs = Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+        let latencyMs = elapsed.wholeMilliseconds
 
         let content = result.text ?? result.content.compactMap(\.text).joined(separator: "\n")
 
         return AIResponse(
             content: content,
             model: id,
-            tokensUsed: TokenUsage(prompt: 0, completion: 0),
-            latencyMs: latencyMs
+            tokensUsed: TokenUsage(prompt: nil, completion: nil),
+            latencyMs: latencyMs,
+            providerID: id
         )
     }
 }

@@ -1,6 +1,20 @@
+import CoreKit
 import Foundation
 
 // MARK: - Chat Completion Request
+
+private enum ChatMessageKey: String, CodingKey {
+    case role, content
+    case toolCalls = "tool_calls"
+    case toolCallId = "tool_call_id"
+}
+
+/// Function call details inside a ToolCallRequest.
+/// Defined at file scope to avoid a 2-level nesting violation (SwiftLint `nesting`).
+struct ToolCallFunctionRequest: Encodable, Sendable {
+    let name: String
+    let arguments: String
+}
 
 /// OpenAI-compatible chat completion request body.
 struct ChatCompletionRequest: Encodable, Sendable {
@@ -20,18 +34,41 @@ struct ChatCompletionRequest: Encodable, Sendable {
 
     struct ChatMessage: Encodable, Sendable {
         let role: String
-        let content: String
+        /// Nil for an assistant message that carries only `toolCalls`.
+        let content: String?
+        /// Tool calls the assistant is requesting (`role == "assistant"`).
+        let toolCalls: [ToolCallRequest]?
+        /// ID of the tool call being responded to (`role == "tool"`).
+        let toolCallId: String?
+
+        init(role: String, content: String?, toolCalls: [ToolCallRequest]? = nil, toolCallId: String? = nil) {
+            self.role = role
+            self.content = content
+            self.toolCalls = toolCalls
+            self.toolCallId = toolCallId
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: ChatMessageKey.self)
+            try container.encode(role, forKey: .role)
+            if let content {
+                try container.encode(content, forKey: .content)
+            }
+            try container.encodeIfPresent(toolCalls, forKey: .toolCalls)
+            try container.encodeIfPresent(toolCallId, forKey: .toolCallId)
+        }
+    }
+
+    /// A tool call sent IN a request (assistant-turn replay).
+    struct ToolCallRequest: Encodable, Sendable {
+        let id: String
+        let type: String
+        let function: ToolCallFunctionRequest
     }
 
     struct ToolDefinition: Encodable, Sendable {
         let type: String
         let function: FunctionDef
-
-        struct FunctionDef: Encodable, Sendable {
-            let name: String
-            let description: String
-            let parameters: JSONFragment
-        }
     }
 
     struct ResponseFormatDTO: Encodable, Sendable {
@@ -42,115 +79,75 @@ struct ChatCompletionRequest: Encodable, Sendable {
 // MARK: - Chat Completion Response
 
 /// OpenAI-compatible chat completion response.
-struct ChatCompletionResponseDTO: Decodable, Sendable {
+struct ChatCompletionResponseDTO: Codable, Sendable, Equatable {
     let id: String
+    /// The model that actually answered.
+    let model: String?
     let choices: [Choice]
     let usage: Usage?
 
-    struct Choice: Decodable, Sendable {
+    struct Choice: Codable, Sendable, Equatable {
         let index: Int
         let message: Message
         let finishReason: String?
-
-        enum CodingKeys: String, CodingKey {
-            case index, message
-            case finishReason = "finish_reason"
-        }
     }
 
-    struct Message: Decodable, Sendable {
+    struct Message: Codable, Sendable, Equatable {
         let role: String
         let content: String?
         let toolCalls: [ToolCall]?
-
-        enum CodingKeys: String, CodingKey {
-            case role, content
-            case toolCalls = "tool_calls"
-        }
     }
 
-    struct ToolCall: Decodable, Sendable {
+    struct ToolCall: Codable, Sendable, Equatable {
         let id: String?
         let type: String?
         let function: FunctionCall
-
-        struct FunctionCall: Decodable, Sendable {
-            let name: String
-            let arguments: String
-        }
     }
 
-    struct Usage: Decodable, Sendable {
-        let promptTokens: Int
-        let completionTokens: Int
-        let totalTokens: Int
-
-        enum CodingKeys: String, CodingKey {
-            case promptTokens = "prompt_tokens"
-            case completionTokens = "completion_tokens"
-            case totalTokens = "total_tokens"
-        }
+    struct Usage: Codable, Sendable, Equatable {
+        let promptTokens: Int?
+        let completionTokens: Int?
+        let totalTokens: Int?
     }
 }
 
 // MARK: - Streaming Chunk
 
 /// A single SSE chunk from a streaming chat completion.
-struct ChatCompletionChunkDTO: Decodable, Sendable {
+struct ChatCompletionChunkDTO: Codable, Sendable, Equatable {
     let id: String
     let choices: [Choice]
 
-    struct Choice: Decodable, Sendable {
+    struct Choice: Codable, Sendable, Equatable {
         let index: Int
         let delta: Delta
         let finishReason: String?
-
-        enum CodingKeys: String, CodingKey {
-            case index, delta
-            case finishReason = "finish_reason"
-        }
     }
 
-    struct Delta: Decodable, Sendable {
+    struct Delta: Codable, Sendable, Equatable {
         let role: String?
         let content: String?
         let toolCalls: [ToolCallDelta]?
-
-        enum CodingKeys: String, CodingKey {
-            case role, content
-            case toolCalls = "tool_calls"
-        }
     }
 
-    struct ToolCallDelta: Decodable, Sendable {
+    struct ToolCallDelta: Codable, Sendable, Equatable {
         let index: Int?
         let id: String?
         let type: String?
         let function: FunctionDelta?
-
-        struct FunctionDelta: Decodable, Sendable {
-            let name: String?
-            let arguments: String?
-        }
     }
 }
 
 // MARK: - Models List
 
 /// Response from /v1/models endpoint.
-struct ModelsListResponseDTO: Decodable, Sendable {
+struct ModelsListResponseDTO: Codable, Sendable, Equatable {
     let data: [ModelInfo]
 
-    struct ModelInfo: Decodable, Sendable {
+    struct ModelInfo: Codable, Sendable, Equatable {
         let id: String
         let ownedBy: String?
         let created: Int?
-
-        enum CodingKeys: String, CodingKey {
-            case id
-            case ownedBy = "owned_by"
-            case created
-        }
     }
 }
 
@@ -161,61 +158,102 @@ struct JSONFragment: Encodable, Sendable {
     let rawJSON: String
 
     func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        if let data = rawJSON.data(using: .utf8),
-           let object = try? JSONSerialization.jsonObject(with: data) {
-            // Re-serialize through the encoder to produce valid nested JSON.
-            let reEncoded = try JSONSerialization.data(withJSONObject: object)
-            let rawValue = try JSONDecoder().decode(AnyCodable.self, from: reEncoded)
-            try container.encode(rawValue)
-        } else {
-            // Fallback: encode as a plain string.
-            try container.encode(rawJSON)
+        let value = try JSONValue(parsingJSON: rawJSON)
+        switch value {
+        case .object, .array:
+            try value.encode(to: encoder)
+        case .string, .integer, .double, .bool, .null:
+            throw EncodingError.invalidValue(
+                rawJSON,
+                EncodingError.Context(
+                    codingPath: encoder.codingPath,
+                    debugDescription: "JSONFragment: rawJSON is not a JSON object or array"
+                )
+            )
         }
     }
 }
 
-/// Minimal type-erased Codable wrapper for arbitrary JSON.
-private enum AnyCodable: Codable, Sendable {
-    case string(String)
-    case int(Int)
-    case double(Double)
-    case bool(Bool)
-    case array([AnyCodable])
-    case dictionary([String: AnyCodable])
-    case null
+/// One reply from `/v1/chat/completions`, in either shape the surface answers with.
+enum ChatCompletionReply: Decodable, Sendable {
+    /// The server answered with choices.
+    case completion(ChatCompletionResponseDTO)
+    /// The server answered 2xx and named what went wrong.
+    case serverError(message: String)
 
+    /// Error bodies are read by the shared `wireErrorMessage`, which tests for an absent or null `error` explicitly and
+    /// throws on a malformed one, so a decode failure is never mistaken for "no error, so a completion".
     init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let value = try? container.decode(Bool.self) {
-            self = .bool(value)
-        } else if let value = try? container.decode(Int.self) {
-            self = .int(value)
-        } else if let value = try? container.decode(Double.self) {
-            self = .double(value)
-        } else if let value = try? container.decode(String.self) {
-            self = .string(value)
-        } else if let value = try? container.decode([AnyCodable].self) {
-            self = .array(value)
-        } else if let value = try? container.decode([String: AnyCodable].self) {
-            self = .dictionary(value)
-        } else if container.decodeNil() {
-            self = .null
-        } else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value")
+        if let message = try wireErrorMessage(in: decoder) {
+            self = .serverError(message: message)
+            return
         }
+        self = .completion(try ChatCompletionResponseDTO(from: decoder))
     }
+}
 
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch self {
-        case .string(let value): try container.encode(value)
-        case .int(let value): try container.encode(value)
-        case .double(let value): try container.encode(value)
-        case .bool(let value): try container.encode(value)
-        case .array(let value): try container.encode(value)
-        case .dictionary(let value): try container.encode(value)
-        case .null: try container.encodeNil()
-        }
+extension ChatCompletionRequest.ToolDefinition {
+    struct FunctionDef: Encodable, Sendable {
+        let name: String
+        let description: String
+        let parameters: JSONFragment
+    }
+}
+
+extension ChatCompletionResponseDTO.Choice {
+    enum CodingKeys: String, CodingKey {
+        case index, message
+        case finishReason = "finish_reason"
+    }
+}
+
+extension ChatCompletionResponseDTO.Message {
+    enum CodingKeys: String, CodingKey {
+        case role, content
+        case toolCalls = "tool_calls"
+    }
+}
+
+extension ChatCompletionResponseDTO.ToolCall {
+    struct FunctionCall: Codable, Sendable, Equatable {
+        let name: String
+        let arguments: String
+    }
+}
+
+extension ChatCompletionResponseDTO.Usage {
+    enum CodingKeys: String, CodingKey {
+        case promptTokens = "prompt_tokens"
+        case completionTokens = "completion_tokens"
+        case totalTokens = "total_tokens"
+    }
+}
+
+extension ChatCompletionChunkDTO.Choice {
+    enum CodingKeys: String, CodingKey {
+        case index, delta
+        case finishReason = "finish_reason"
+    }
+}
+
+extension ChatCompletionChunkDTO.Delta {
+    enum CodingKeys: String, CodingKey {
+        case role, content
+        case toolCalls = "tool_calls"
+    }
+}
+
+extension ChatCompletionChunkDTO.ToolCallDelta {
+    struct FunctionDelta: Codable, Sendable, Equatable {
+        let name: String?
+        let arguments: String?
+    }
+}
+
+extension ModelsListResponseDTO.ModelInfo {
+    enum CodingKeys: String, CodingKey {
+        case id
+        case ownedBy = "owned_by"
+        case created
     }
 }
