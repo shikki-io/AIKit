@@ -14,8 +14,23 @@ Depends on CoreKit, NetKit, ShellKit and TOMLKit; `AIKitMLX` adds MLX.
 
 ## Documentation
 
-The DocC catalog in `Sources/AIKit/AIKit.docc` explains the architecture (settings, factory, router, endpoints, the
-local-first chain, MLX or HTTP), the public API and the compiled examples.
+The DocC catalog in `Sources/AIKit/AIKit.docc` has three pages:
+
+- [AIKit.md](Sources/AIKit/AIKit.docc/AIKit.md): the landing page.
+- [Architecture.md](Sources/AIKit/AIKit.docc/Architecture.md): settings, factory, router, endpoints, the local-first chain, MLX or HTTP.
+- [Examples.md](Sources/AIKit/AIKit.docc/Examples.md): the compiled usage examples.
+
+`AIKitPublicAPI.txt` lists every exported symbol.
+
+### Architecture
+
+![AIKit architecture: settings, factory, router, local-first chain, endpoints, MLX or HTTP](docs/diagrams/architecture.svg)
+
+### Public API
+
+![AIKit public API: four doors](docs/diagrams/public-api.svg)
+
+Both diagrams are rendered from the `.diagram.json` files next to them with `katagami-diagram <spec> --svg <path> --theme light`.
 
 ## Providers
 
