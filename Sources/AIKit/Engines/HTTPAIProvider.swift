@@ -1,0 +1,155 @@
+import Foundation
+import NetKit
+
+/// The one entry point for talking to an AI server over HTTP, local or remote.
+struct HTTPAIProvider: AIProvider, Sendable {
+
+    let id: String
+    let displayName: String
+    let capabilities: AICapabilities
+
+    /// Who, where, which model — as the operator configured it.
+    let entry: AIProviderEntry
+    /// Request in, reply out, for this entry's family.
+    let codec: any WireCodec
+    /// Bytes out, status and bytes in.
+    let network: any AIHTTPTransport
+    /// The resolved secret, when the entry names one. Never stored in settings (BR-AIL-20): the entry carries an
+    /// `apiKeyRef` and a broker resolves it before the provider is built.
+    let credential: String?
+
+    /// Builds a provider for one settings entry, with its codec given explicitly.
+    init(
+        entry: AIProviderEntry,
+        codec: any WireCodec,
+        network: any AIHTTPTransport,
+        credential: String? = nil,
+        displayName: String? = nil,
+        capabilities: AICapabilities? = nil
+    ) {
+        self.id = entry.id
+        self.displayName = displayName ?? "\(entry.id) (\(entry.family.displayName))"
+        self.capabilities = capabilities ?? Self.capabilities(of: codec)
+        self.entry = entry
+        self.codec = codec
+        self.network = network
+        self.credential = credential
+    }
+
+    /// Builds a provider for one settings entry, resolving the codec from its family.
+    init(
+        entry: AIProviderEntry,
+        network: any AIHTTPTransport,
+        credential: String? = nil,
+        displayName: String? = nil,
+        capabilities: AICapabilities? = nil
+    ) throws(AIKitError) {
+        self.init(
+            entry: entry,
+            codec: try entry.family.codec(),
+            network: network,
+            credential: credential,
+            displayName: displayName,
+            capabilities: capabilities
+        )
+    }
+
+    /// Builds a provider for one settings entry on the production transport, carrying the entry's own timeout.
+    init(
+        entry: AIProviderEntry,
+        credential: String? = nil,
+        displayName: String? = nil,
+        capabilities: AICapabilities? = nil
+    ) throws(AIKitError) {
+        try self.init(
+            entry: entry,
+            network: URLSessionHTTPTransport(timeout: entry.requestTimeout),
+            credential: credential,
+            displayName: displayName,
+            capabilities: capabilities
+        )
+    }
+
+    /// What a codec's wire can actually serve, as `AICapabilities`.
+    private static func capabilities(of codec: any WireCodec) -> AICapabilities {
+        var capabilities: AICapabilities = .textGeneration
+        if codec.capabilities.tools {
+            capabilities.insert(.toolUse)
+        }
+        if codec.capabilities.inputKinds.contains(.image) {
+            capabilities.insert(.vision)
+        }
+        return capabilities
+    }
+
+    var status: AIProviderStatus {
+        get async { .ready }
+    }
+
+    func complete(request: AIRequest) async throws -> AIResponse {
+        let start = ContinuousClock.now
+        let endpoint = try codec.endpoint(for: request, entry: entry, credential: credential, stream: false)
+        let target = AIRequestTarget(entry: entry, address: try entry.serverAddress(), route: endpoint.path)
+        let urlRequest = try network.createRequest(endPoint: endpoint)
+
+        let reply = try await network.send(urlRequest)
+        guard 200..<300 ~= reply.status else {
+            throw AIKitError.http(status: reply.status, body: reply.text, target: target)
+        }
+
+        return try codec.response(
+            from: reply.body,
+            context: WireReplyContext(
+                target: target,
+                requestedModel: entry.model,
+                providerID: id,
+                latencyMs: Self.milliseconds(since: start)
+            )
+        )
+    }
+
+    func stream(request: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error> {
+        let start = ContinuousClock.now
+        let endpoint = try codec.endpoint(for: request, entry: entry, credential: credential, stream: true)
+        let target = AIRequestTarget(entry: entry, address: try entry.serverAddress(), route: endpoint.path)
+        let urlRequest = try network.createRequest(endPoint: endpoint)
+
+        let lines: AsyncThrowingStream<String, any Error>
+        switch try await network.open(urlRequest, lineByteCap: entry.streamLineByteCap) {
+        case .open(_, let opened):
+            lines = opened
+        case .rejected(let status, let body):
+            throw AIKitError.http(status: status, body: body, target: target)
+        }
+
+        let context = WireReplyContext(
+            target: target,
+            requestedModel: entry.model,
+            providerID: id,
+            latencyMs: Self.milliseconds(since: start)
+        )
+        let codec = self.codec
+
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await line in lines {
+                        if let chunk = try codec.chunk(fromLine: line, context: context) {
+                            continuation.yield(chunk)
+                        }
+                    }
+                    continuation.finish()
+                } catch AIHTTPTransportError.lineExceededCap(let cap) {
+                    continuation.finish(throwing: AIKitError.streamLineTooLong(cap: cap, target: target))
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { @Sendable _ in task.cancel() }
+        }
+    }
+
+    private static func milliseconds(since start: ContinuousClock.Instant) -> Int {
+        start.duration(to: .now).wholeMilliseconds
+    }
+}

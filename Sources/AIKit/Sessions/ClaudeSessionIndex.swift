@@ -3,6 +3,7 @@
 // shi-crash-resilience-ssot-2026-07-17 W1; shikki consumes via re-export once
 // its AIKit pin bumps (extract-before-consume bridge).
 
+import CoreKit
 import Foundation
 
 // MARK: - AgentSessionEntry
@@ -27,7 +28,6 @@ import Foundation
 // must depend on `AgentSessionIndexProvider` (ShiKit/Agent/
 // AgentSessionIndexProvider.swift) — a gemma-4 / KIMI-K3 / any-provider
 // session store plugs in as another conformer. The provider family's final
-// home is the AIKit SPM (FJ-Studios/AIKit); it migrates there with the
 // extraction epic (plan 34bd228b).
 
 // MARK: - AgentSessionEntry
@@ -111,7 +111,7 @@ public enum ClaudeSessionIndex {
 
     /// Default projects root (`~/.claude/projects`).
     public static var defaultRoot: String {
-        "\(NSHomeDirectory())/.claude/projects"
+        ToolLocation.claudeProjects.url().path(percentEncoded: false)
     }
 
     // MARK: - Scan
@@ -129,25 +129,26 @@ public enum ClaudeSessionIndex {
         maxAge: TimeInterval? = nil,
         limit: Int? = nil,
         now: Date = Date()
-    ) -> [AgentSessionEntry] {
+    ) throws -> [AgentSessionEntry] {
         let rootPath = root ?? defaultRoot
         let fm = FileManager.default
 
-        guard let projectDirs = try? fm.contentsOfDirectory(atPath: rootPath) else {
+        let projectDirs: [String]
+        do {
+            projectDirs = try fm.contentsOfDirectory(atPath: rootPath)
+        } catch where FileManager.isAbsence(error) {
             return []
         }
 
         var results: [AgentSessionEntry] = []
         for slug in projectDirs {
-            let dir = "\(rootPath)/\(slug)"
+            let dir = joinPath(rootPath, slug)
             var isDir: ObjCBool = false
-            guard fm.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue else {
-                continue
-            }
-            guard let files = try? fm.contentsOfDirectory(atPath: dir) else { continue }
+            guard fm.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue else { continue }
+            let files = try fm.contentsOfDirectory(atPath: dir)
             for file in files where file.hasSuffix(".jsonl") {
-                let path = "\(dir)/\(file)"
-                guard let entry = makeEntry(jsonlPath: path, projectSlug: slug) else { continue }
+                let path = joinPath(dir, file)
+                guard let entry = try makeEntry(jsonlPath: path, projectSlug: slug) else { continue }
                 if let maxAge, entry.ageSeconds(now: now) > maxAge { continue }
                 results.append(entry)
             }
@@ -163,14 +164,14 @@ public enum ClaudeSessionIndex {
     // MARK: - Entry construction
 
     /// Build one `AgentSessionEntry` from a jsonl transcript path.
-    /// Returns nil when the file cannot be stat'd or has no valid basename.
-    public static func makeEntry(jsonlPath: String, projectSlug: String) -> AgentSessionEntry? {
+    /// Returns nil when the file is gone or has no valid basename.
+    public static func makeEntry(jsonlPath: String, projectSlug: String) throws -> AgentSessionEntry? {
         let fm = FileManager.default
-        guard let attrs = try? fm.attributesOfItem(atPath: jsonlPath) else { return nil }
+        guard let attrs = try fm.attributesIfPresent(atPath: jsonlPath) else { return nil }
         let mtime = (attrs[.modificationDate] as? Date) ?? Date(timeIntervalSince1970: 0)
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
 
-        let basename = (jsonlPath as NSString).lastPathComponent
+        let basename = URL(filePath: jsonlPath).lastPathComponent
         guard basename.hasSuffix(".jsonl") else { return nil }
         let sessionID = String(basename.dropLast(".jsonl".count))
         guard !sessionID.isEmpty else { return nil }
@@ -207,12 +208,12 @@ public enum ClaudeSessionIndex {
     ) -> String? {
         guard slug.hasPrefix("-") else { return nil }
         let stripped = String(slug.dropFirst())
-        guard !stripped.isEmpty else { return "/" }
+        guard !stripped.isEmpty else { return RoutePath.separator }
 
         // Split on '-' and greedy-match longest existing prefix.
         // Recombine remaining tokens with '-' since they may be part of one segment.
         let tokens = stripped.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
-        return walk(tokens: tokens, index: 0, prefix: "/", fileManager: fileManager)
+        return walk(tokens: tokens, index: 0, prefix: RoutePath.separator, fileManager: fileManager)
     }
 
     private static func walk(
@@ -242,23 +243,22 @@ public enum ClaudeSessionIndex {
             let segment = dotPrefix + tokens[idx..<end].joined(separator: "-")
             let candidate = joinPath(prefix, segment)
             var isDir: ObjCBool = false
-            if fileManager.fileExists(atPath: candidate, isDirectory: &isDir), isDir.boolValue {
-                if let deeper = walk(
+            if fileManager.fileExists(atPath: candidate, isDirectory: &isDir), isDir.boolValue,
+                let deeper = walk(
                     tokens: tokens,
                     index: end,
                     prefix: candidate,
                     fileManager: fileManager
                 ) {
-                    return deeper
-                }
+                return deeper
             }
             end -= 1
         }
         return nil
     }
 
-    private static func joinPath(_ a: String, _ b: String) -> String {
-        (a as NSString).appendingPathComponent(b)
+    private static func joinPath(_ directory: String, _ name: String) -> String {
+        URL(fileURLWithPath: directory, isDirectory: true).appending(path: name, directoryHint: .notDirectory).path
     }
 
     // MARK: - Header probe
@@ -285,15 +285,24 @@ public enum ClaudeSessionIndex {
             if cwd == nil, let extracted = extractStringField(json: str, key: "cwd") {
                 cwd = extracted
             }
-            if topic == nil, str.contains("\"type\":\"user\"") {
-                if let content = extractStringField(json: str, key: "content") {
-                    topic = shortenTopic(content)
-                }
+            if topic == nil, str.contains("\"type\":\"user\""),
+                let content = extractStringField(json: str, key: "content") {
+                topic = shortenTopic(content)
             }
             if cwd != nil, topic != nil { break }
         }
 
         return (cwd, topic)
+    }
+
+    /// The character a JSON `\`-escape stands for.
+    private static func unescaped(_ escape: Character) -> Character {
+        switch escape {
+        case "n": "\n"
+        case "t": "\t"
+        case "r": "\r"
+        default: escape
+        }
     }
 
     /// Extract `"<key>":"<value>"` from a JSON line, handling standard escapes.
@@ -308,16 +317,7 @@ public enum ClaudeSessionIndex {
             if ch == "\\" {
                 let next = json.index(after: iter)
                 guard next < json.endIndex else { break }
-                let esc = json[next]
-                switch esc {
-                case "n": result.append("\n")
-                case "t": result.append("\t")
-                case "r": result.append("\r")
-                case "\"": result.append("\"")
-                case "\\": result.append("\\")
-                case "/": result.append("/")
-                default: result.append(esc)
-                }
+                result.append(unescaped(json[next]))
                 iter = json.index(after: next)
             } else if ch == "\"" {
                 return result

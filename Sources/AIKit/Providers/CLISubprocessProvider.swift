@@ -1,182 +1,243 @@
 import Foundation
-import Logging
-import ShellKit
 
-// MARK: - CLISubprocessProvider
 //
-// W4 of spec `provider-kind-cli-subprocess`.
 //
-// A provider that satisfies `AgentProviding` by shelling out to a CLI binary
-// (`claude -p`, `codex …`, or any operator-defined script). It is the
-// canonical way to plug a headless third-party AI runner into the Shikki
-// dispatch surface without importing that runner's SDK.
 //
-// The provider does two things beyond a raw shellout:
-//
-//   1. **Concurrency cap** — every `run(prompt:timeout:)` is gated by
-//      `BudgetLedger.acquireSlot(for:)`, so the maximum number of concurrent
-//      subprocesses per provider is bounded.
-//
-//   2. **Budget deduction** — after a successful run, the provider estimates
-//      the token cost (default: ceil(len/4) for input + output) and reports
-//      it to the ledger via `AIProviderDispatchRecord`. A ledger with no
-//      configured cap for this `providerID` treats the deduction as a no-op.
-//
-// If no `BudgetLedger` is supplied, the provider degrades gracefully to an
-// unlimited-concurrency plain shellout — useful for early bring-up and for
-// call sites that already own their own admission control.
-public struct CLISubprocessProvider: AgentProviding, Sendable {
 
-    // MARK: - Errors
+/// Host binaries AIKit invokes, named once instead of spelled at a call site.
+enum HostExecutable: String, Sendable, CaseIterable, Hashable {
 
-    public enum SubprocessError: Error, Sendable, Equatable {
-        /// The CLI process exited with a non-zero status.
-        case nonZeroExit(providerID: AIProviderID, exitCode: Int32, stderr: String)
-        /// The CLI process exceeded `timeout` and was killed.
-        case timeout(providerID: AIProviderID, limit: TimeInterval)
-        /// `Process.run` failed (binary missing, permissions, etc.).
-        case launchFailed(providerID: AIProviderID, reason: String)
-        /// The ledger refused the run because the provider's monthly budget
-        /// is already exhausted.
-        case budgetExhausted(providerID: AIProviderID, spent: Int, cap: Int)
+    /// whisper.cpp's current CLI name.
+    case whisperCLI = "whisper-cli"
+
+    /// whisper.cpp's former CLI name, still what homebrew's formula installs.
+    case whisperCPP = "whisper-cpp"
+
+    /// CPython 3, which `mlx-video` and `mlx-audio` run under.
+    case python3
+
+    /// The binary's file name on this host.
+    var fileName: String {
+        #if os(Windows)
+            "\(rawValue).exe"
+        #else
+            rawValue
+        #endif
     }
 
-    // MARK: - Configuration
-
-    /// Stable id of the provider being fronted. Used for ledger accounting
-    /// and error attribution.
-    public let providerID: AIProviderID
-
-    /// Binary + fixed arguments. The prompt is passed on stdin, so no
-    /// prompt-shaped placeholder is required in `arguments`.
-    ///
-    /// Example: `["claude", "-p", "--dangerously-skip-permissions"]`.
-    public let arguments: [String]
-
-    /// Working directory for the child process (nil = inherit).
-    public let workingDirectory: String?
-
-    /// Extra environment variables merged into the child process env.
-    public let environment: [String: String]
-
-    /// Task-kind label attached to the dispatch record deducted from the
-    /// ledger. Defaults to `.codeGen` — pick whichever most closely matches
-    /// the wrapped binary's typical workload for accurate accounting.
-
-    // MARK: - Collaborators
-
-    private let ledger: BudgetLedger?
-    private let executor: any ShellExecutorProtocol
-    private let tokenEstimator: @Sendable (_ prompt: String, _ output: String) -> (in: Int, out: Int)
-    private let logger: Logger
-
-    // MARK: - Init
-
-    /// Create a provider.
-    /// - Parameters:
-    ///   - providerID: routing id used for ledger accounting.
-    ///   - arguments: `[binary, arg1, arg2, …]`. The prompt is piped on stdin.
-    ///   - executor: shell executor implementation (defaults to
-    ///     `TimedShellExecutor()` from ShellKit).
-    ///   - ledger: optional concurrency + budget gate. Pass `nil` to skip both.
-    ///   - workingDirectory: inherit if nil.
-    ///   - environment: extra env vars merged with the current process env.
-    ///   - tokenEstimator: function mapping (prompt, output) → (in-tokens, out-tokens).
-    ///     Defaults to `ceil(count / 4)` — a coarse but conservative approximation
-    ///     that matches Anthropic's public rule of thumb.
-    ///   - logger: diagnostic logger.
-    public init(
-        providerID: AIProviderID,
-        arguments: [String],
-        executor: any ShellExecutorProtocol = TimedShellExecutor(),
-        ledger: BudgetLedger? = nil,
-        workingDirectory: String? = nil,
-        environment: [String: String] = [:],
-        tokenEstimator: @escaping @Sendable (_ prompt: String, _ output: String) -> (in: Int, out: Int) = Self
-            .defaultTokenEstimator,
-        logger: Logger = Logger(label: "shikki.cli-subprocess-provider")
-    ) {
-        precondition(!arguments.isEmpty, "CLISubprocessProvider requires at least the binary name in `arguments`")
-        self.providerID = providerID
-        self.arguments = arguments
-        self.executor = executor
-        self.ledger = ledger
-        self.workingDirectory = workingDirectory
-        self.environment = environment
-        self.tokenEstimator = tokenEstimator
-        self.logger = logger
+    /// This binary's path inside `directory`, composed from components.
+    func url(in directory: URL) -> URL {
+        directory.appending(path: fileName)
     }
 
-    // MARK: - AgentProviding
-
-    public func run(prompt: String, timeout: TimeInterval) async throws -> String {
-        if let ledger {
-            return try await ledger.withSlot(for: providerID) { _ in
-                try await runSubprocess(prompt: prompt, timeout: timeout, ledger: ledger)
+    /// The first of `candidates` that is executable in one of `directories`.
+    static func resolve(
+        _ candidates: [HostExecutable],
+        in directories: [URL]
+    ) -> String? {
+        for directory in directories {
+            for candidate in candidates {
+                let url = candidate.url(in: directory)
+                if FileManager.default.isExecutableFile(atPath: url.path) { return url.path }
             }
         }
-        return try await runSubprocess(prompt: prompt, timeout: timeout, ledger: nil)
-    }
-
-    // MARK: - Private
-
-    private func runSubprocess(
-        prompt: String,
-        timeout: TimeInterval,
-        ledger: BudgetLedger?
-    ) async throws -> String {
-        let start = Date()
-        let result: ShellCommandResult
-        do {
-            result = try await executor.run(
-                arguments,
-                cwd: workingDirectory,
-                env: environment.isEmpty ? nil : environment,
-                timeout: timeout,
-                stdin: Data(prompt.utf8)
-            )
-        } catch ShellError.timeout(_, let limit) {
-            throw SubprocessError.timeout(providerID: providerID, limit: limit)
-        } catch ShellError.launchFailed(_, let underlying) {
-            throw SubprocessError.launchFailed(providerID: providerID, reason: underlying)
-        } catch {
-            throw SubprocessError.launchFailed(providerID: providerID, reason: String(describing: error))
-        }
-
-        guard result.exitCode == 0 else {
-            let stderr = result.stderrString
-            logger.error(
-                "CLI subprocess non-zero exit",
-                metadata: [
-                    "provider": "\(providerID.rawValue)",
-                    "exit_code": "\(result.exitCode)",
-                    "stderr_preview": "\(String(stderr.prefix(200)))",
-                ]
-            )
-            throw SubprocessError.nonZeroExit(
-                providerID: providerID,
-                exitCode: result.exitCode,
-                stderr: stderr
-            )
-        }
-
-        let output = result.stdoutString
-        if let ledger {
-            let (tokensIn, tokensOut) = tokenEstimator(prompt, output)
-            await ledger.deduct(providerID: providerID, totalTokens: tokensIn + tokensOut)
-        }
-        return output
-    }
-
-    // MARK: - Token estimation
-
-    /// Default estimator: `ceil(count / 4)` for prompt and output.
-    /// Matches Anthropic's public "roughly 4 characters per token" heuristic.
-    public static let defaultTokenEstimator: @Sendable (_ prompt: String, _ output: String) -> (in: Int, out: Int) = {
-        prompt, output in
-        (
-            in: max(1, (prompt.count + 3) / 4),
-            out: max(0, (output.count + 3) / 4)
-        )
+        return nil
     }
 }
+
+/// Why a CLI-backed provider cannot be built on this host.
+enum CLIProviderError: Error, LocalizedError, Equatable {
+
+    /// The host has no subprocess API, so no CLI provider can exist here.
+    case unavailable(platform: HostPlatform)
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable(let platform):
+            "A CLI-backed AI provider cannot run on \(platform.rawValue): "
+                + "it has no subprocess API, so ShellKit is not linked. "
+                + "Use an on-device or HTTP provider on this platform."
+        }
+    }
+}
+
+/// Whether a CLI-backed provider family can be built here.
+enum CLIProviderAvailability: Sendable, Equatable {
+
+    /// The family can be built on this host.
+    case available
+
+    /// The family cannot be built, and this is the host that cannot.
+    case unavailable(platform: HostPlatform)
+}
+
+/// The CLI-backed provider families AIKit ships.
+enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
+
+    /// ``CLISubprocessProvider`` — any operator-defined CLI runner.
+    case subprocess = "cli-subprocess"
+
+    /// ``WhisperCLIProvider`` — whisper.cpp transcription.
+    case whisperCLI = "whisper-cli"
+
+    /// The executables this family may run, in preference order.
+    var executables: [HostExecutable] {
+        switch self {
+        case .subprocess: []
+        case .whisperCLI: [.whisperCLI, .whisperCPP]
+        }
+    }
+
+    /// Whether this family can be built on the host running now.
+    static var availability: CLIProviderAvailability {
+        #if canImport(ShellKit)
+            .available
+        #else
+            .unavailable(platform: .current)
+        #endif
+    }
+
+    /// Whether this family can be built on the host running now.
+    static var isAvailable: Bool { availability == .available }
+
+    /// Throws when this family cannot be built here.
+    static func requireAvailable() throws {
+        if case .unavailable(let platform) = availability {
+            throw CLIProviderError.unavailable(platform: platform)
+        }
+    }
+}
+
+#if canImport(ShellKit)
+
+    import Foundation
+    import Logging
+    import ShellKit
+
+    struct CLISubprocessProvider: AgentProviding, Sendable {
+
+        enum SubprocessError: Error, Sendable, Equatable {
+            /// The CLI process exited with a non-zero status.
+            case nonZeroExit(providerID: AIProviderID, exitCode: Int32, stderr: String)
+            /// The CLI process exceeded `timeout` and was killed.
+            case timeout(providerID: AIProviderID, limit: TimeInterval)
+            /// `Process.run` failed (binary missing, permissions, etc.).
+            case launchFailed(providerID: AIProviderID, reason: String)
+            /// The ledger refused the run because the provider's monthly budget
+            /// is already exhausted.
+            case budgetExhausted(providerID: AIProviderID, spent: Int, cap: Int)
+        }
+
+        /// Stable id of the provider being fronted. Used for ledger accounting
+        /// and error attribution.
+        let providerID: AIProviderID
+
+        /// ``AgentProviding/id`` — the routing id's own spelling, so a failed attempt in a `FallbackProviderChain`
+        /// names this CLI rather than the type that ran it.
+        var id: String { providerID.rawValue }
+
+        /// Binary + fixed arguments. The prompt is passed on stdin, so no prompt-shaped placeholder is required in
+        /// `arguments`.
+        let arguments: [String]
+
+        /// Working directory for the child process (nil = inherit).
+        let workingDirectory: String?
+
+        /// Extra environment variables merged into the child process env.
+        let environment: [String: String]
+
+        private let ledger: BudgetLedger?
+        private let executor: any ShellExecutorProtocol
+        private let tokenEstimator: @Sendable (_ prompt: String, _ output: String) -> (in: Int, out: Int)
+        private let logger: Logger
+
+        /// Create a provider.
+        init(
+            providerID: AIProviderID,
+            arguments: [String],
+            executor: any ShellExecutorProtocol = TimedShellExecutor(),
+            ledger: BudgetLedger? = nil,
+            workingDirectory: String? = nil,
+            environment: [String: String] = [:],
+            tokenEstimator: @escaping @Sendable (_ prompt: String, _ output: String) -> (in: Int, out: Int) = Self
+                .defaultTokenEstimator,
+            logger: Logger = Logger(label: "shikki.cli-subprocess-provider")
+        ) {
+            precondition(!arguments.isEmpty, "CLISubprocessProvider requires at least the binary name in `arguments`")
+            self.providerID = providerID
+            self.arguments = arguments
+            self.executor = executor
+            self.ledger = ledger
+            self.workingDirectory = workingDirectory
+            self.environment = environment
+            self.tokenEstimator = tokenEstimator
+            self.logger = logger
+        }
+
+        func run(prompt: String, timeout: TimeInterval) async throws -> String {
+            if let ledger {
+                return try await ledger.withSlot(for: providerID) { _ in
+                    try await runSubprocess(prompt: prompt, timeout: timeout, ledger: ledger)
+                }
+            }
+            return try await runSubprocess(prompt: prompt, timeout: timeout, ledger: nil)
+        }
+
+        private func runSubprocess(
+            prompt: String,
+            timeout: TimeInterval,
+            ledger: BudgetLedger?
+        ) async throws -> String {
+            let result: ShellCommandResult
+            do {
+                result = try await executor.run(
+                    arguments,
+                    cwd: workingDirectory,
+                    env: environment.isEmpty ? nil : environment,
+                    timeout: timeout,
+                    stdin: Data(prompt.utf8)
+                )
+            } catch ShellError.timeout(_, let limit) {
+                throw SubprocessError.timeout(providerID: providerID, limit: limit)
+            } catch ShellError.launchFailed(_, let underlying) {
+                throw SubprocessError.launchFailed(providerID: providerID, reason: underlying)
+            } catch {
+                throw SubprocessError.launchFailed(providerID: providerID, reason: String(describing: error))
+            }
+
+            guard result.exitCode == 0 else {
+                let stderr = result.stderrString
+                logger.error(
+                    "CLI subprocess non-zero exit",
+                    metadata: [
+                        "provider": "\(providerID.rawValue)",
+                        "exit_code": "\(result.exitCode)",
+                        "stderr_preview": "\(String(stderr.prefix(200)))",
+                    ]
+                )
+                throw SubprocessError.nonZeroExit(
+                    providerID: providerID,
+                    exitCode: result.exitCode,
+                    stderr: stderr
+                )
+            }
+
+            let output = result.stdoutString
+            if let ledger {
+                let (tokensIn, tokensOut) = tokenEstimator(prompt, output)
+                await ledger.deduct(providerID: providerID, totalTokens: tokensIn + tokensOut)
+            }
+            return output
+        }
+
+        /// Default estimator: `ceil(count / 4)` for prompt and output.
+        /// Matches Anthropic's public "roughly 4 characters per token" heuristic.
+        static let defaultTokenEstimator: @Sendable (_ prompt: String, _ output: String) -> (in: Int, out: Int) = { prompt, output in
+                (
+                    in: max(1, (prompt.count + 3) / 4),
+                    out: max(0, (output.count + 3) / 4)
+                )
+            }
+    }
+
+#endif

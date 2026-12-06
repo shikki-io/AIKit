@@ -1,0 +1,93 @@
+{
+  "title": "AIKit public API: four doors, one list in AIKitPublicAPI.txt",
+  "direction": "leftToRight",
+  "lanes": [
+    {
+      "id": "d1",
+      "label": "1. Settings in"
+    },
+    {
+      "id": "d2",
+      "label": "2. Talk"
+    },
+    {
+      "id": "d3",
+      "label": "3. Orchestrate"
+    },
+    {
+      "id": "d4",
+      "label": "4. Find models"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "settings",
+      "lane": "d1",
+      "role": "host",
+      "title": "AIProviderSettings",
+      "caption": "AIProviderEntry, AIProviderOptions",
+      "body": "Which providers exist, where, and with which model. AIProviderFamily is the one list of provider types."
+    },
+    {
+      "id": "factory",
+      "lane": "d1",
+      "role": "host",
+      "title": "AIProviderFactory",
+      "caption": "AIProviderRepository, AIKitAssembly",
+      "body": "Builds a provider from a row; the repository reads and writes the settings file."
+    },
+    {
+      "id": "provider",
+      "lane": "d2",
+      "role": "runtime",
+      "title": "AIProvider",
+      "caption": "complete(request:), stream(request:)",
+      "body": "The one entry point. AIRequest, AIMessage, AIInput, AIResponse, AIChunk, TokenUsage, AICapabilities and AIKitError are its vocabulary."
+    },
+    {
+      "id": "router",
+      "lane": "d3",
+      "role": "runtime",
+      "title": "ProviderRouter",
+      "caption": "AIRoutingPolicy, FallbackEligibility",
+      "body": "Chooses and orders providers and falls back. PerformanceStore and ProviderPreferences feed the ranking."
+    },
+    {
+      "id": "attempts",
+      "lane": "d3",
+      "role": "protocol",
+      "title": "AIProviderAttempt",
+      "caption": "what was tried, and why it moved on",
+      "body": "Every fallback step is a value the caller can read."
+    },
+    {
+      "id": "hub",
+      "lane": "d4",
+      "role": "plugin",
+      "title": "ModelHub",
+      "caption": "HuggingFace endpoint",
+      "body": "Searches and downloads model weights; a download that needs consent asks the host first."
+    }
+  ],
+  "edges": [
+    {
+      "from": "settings",
+      "to": "factory"
+    },
+    {
+      "from": "factory",
+      "to": "provider"
+    },
+    {
+      "from": "provider",
+      "to": "router"
+    },
+    {
+      "from": "router",
+      "to": "attempts"
+    }
+  ],
+  "source_of_truth": [
+    "AIKitPublicAPI.txt"
+  ]
+}

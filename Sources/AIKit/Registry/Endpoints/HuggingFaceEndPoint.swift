@@ -1,16 +1,24 @@
 import Foundation
 import NetKit
 
-/// EndPoint definitions for the HuggingFace Hub API.
+/// The HuggingFace Hub API: one case per route AIKit calls.
 enum HuggingFaceEndPoint: EndPoint {
     case searchModels(query: String, filter: HFSearchFilter?)
     case getModel(id: String)
+    /// The repository's file tree, which is where the published checksums are.
+    case listTree(id: String, revision: String)
+    /// `GET /{id}/resolve/{revision}/{filename}` — the bytes of one file.
+    case resolveFile(id: String, revision: String, filename: String)
 
     var host: String { "huggingface.co" }
-    var scheme: String { "https" }
-    var port: Int? { nil }
-    var apiPath: String { "/api" }
-    var apiFilePath: String { "" }
+
+    var apiPath: String {
+        switch self {
+        case .searchModels, .getModel, .listTree: "/api"
+        case .resolveFile: ""
+        }
+    }
+
     var method: RequestMethod { .GET }
     var header: [String: String]? { nil }
     var body: [String: Any]? { nil }
@@ -20,7 +28,11 @@ enum HuggingFaceEndPoint: EndPoint {
         case .searchModels:
             "/models"
         case .getModel(let id):
-            "/models/\(id)"
+            RoutePath.absolute("models", id)
+        case .listTree(let id, let revision):
+            RoutePath.absolute("models", id, "tree", revision)
+        case .resolveFile(let id, let revision, let filename):
+            RoutePath.absolute(id, "resolve", revision, filename)
         }
     }
 
@@ -47,7 +59,7 @@ enum HuggingFaceEndPoint: EndPoint {
                 params["limit"] = String(limit)
             }
             return params
-        case .getModel:
+        case .getModel, .listTree, .resolveFile:
             return nil
         }
     }

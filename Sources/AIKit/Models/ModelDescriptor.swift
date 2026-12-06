@@ -20,6 +20,12 @@ public struct ModelDescriptor: Sendable, Codable, Identifiable, Equatable {
     public var downloadCount: Int?
     public var updatedAt: Date?
 
+    /// Minimum free RAM needed to load this model, in gigabytes.
+    public var minRAMGB: Double?
+
+    /// Expected tokens-per-second per Apple silicon class.
+    public var estimatedTokPerSec: [DeviceClass: Double]
+
     public init(
         id: ModelIdentifier,
         name: String,
@@ -37,7 +43,9 @@ public struct ModelDescriptor: Sendable, Codable, Identifiable, Equatable {
         huggingFaceId: String? = nil,
         tags: [String] = [],
         downloadCount: Int? = nil,
-        updatedAt: Date? = nil
+        updatedAt: Date? = nil,
+        minRAMGB: Double? = nil,
+        estimatedTokPerSec: [DeviceClass: Double] = [:]
     ) {
         self.id = id
         self.name = name
@@ -56,6 +64,61 @@ public struct ModelDescriptor: Sendable, Codable, Identifiable, Equatable {
         self.tags = tags
         self.downloadCount = downloadCount
         self.updatedAt = updatedAt
+        self.minRAMGB = minRAMGB
+        self.estimatedTokPerSec = estimatedTokPerSec
+    }
+
+    /// Human-readable size (e.g. "1.2 GB").
+    public var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case author
+        case description
+        case capabilities
+        case format
+        case parameters
+        case quantization
+        case sizeBytes
+        case architecture
+        case domain
+        case isLocal
+        case localPath
+        case huggingFaceId
+        case tags
+        case downloadCount
+        case updatedAt
+        case minRAMGB
+        case estimatedTokPerSec
+    }
+
+    /// Decodes a descriptor, including one stored before the device fields existed.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(ModelIdentifier.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        author = try container.decode(String.self, forKey: .author)
+        description = try container.decode(String.self, forKey: .description)
+        capabilities = try container.decode(AICapabilities.self, forKey: .capabilities)
+        format = try container.decode(ModelFormat.self, forKey: .format)
+        parameters = try container.decode(String.self, forKey: .parameters)
+        quantization = try container.decodeIfPresent(String.self, forKey: .quantization)
+        sizeBytes = try container.decode(Int64.self, forKey: .sizeBytes)
+        architecture = try container.decode(String.self, forKey: .architecture)
+        domain = try container.decode(ModelDomain.self, forKey: .domain)
+        isLocal = try container.decode(Bool.self, forKey: .isLocal)
+        localPath = try container.decodeIfPresent(URL.self, forKey: .localPath)
+        huggingFaceId = try container.decodeIfPresent(String.self, forKey: .huggingFaceId)
+        tags = try container.decode([String].self, forKey: .tags)
+        downloadCount = try container.decodeIfPresent(Int.self, forKey: .downloadCount)
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+        minRAMGB = try container.decodeIfPresent(Double.self, forKey: .minRAMGB)
+        estimatedTokPerSec =
+            try container.decodeIfPresent([DeviceClass: Double].self, forKey: .estimatedTokPerSec)
+            ?? [:]
     }
 }
 

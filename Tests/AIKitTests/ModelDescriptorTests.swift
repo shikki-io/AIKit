@@ -1,3 +1,4 @@
+import CoreKit
 import Foundation
 import Testing
 @testable import AIKit
@@ -23,8 +24,8 @@ struct ModelDescriptorTests {
 
     @Test("Codable round-trip preserves all fields")
     func codableRoundTrip() throws {
-        let encoder = JSONEncoder()
-        let decoder = JSONDecoder()
+        let encoder = JSONCodec()
+        let decoder = JSONCodec()
         let data = try encoder.encode(Self.sampleDescriptor)
         let decoded = try decoder.decode(ModelDescriptor.self, from: data)
         #expect(decoded == Self.sampleDescriptor)

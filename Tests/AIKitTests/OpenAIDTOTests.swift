@@ -1,11 +1,23 @@
+import CoreKit
 import Foundation
 import Testing
+
 @testable import AIKit
+
+/// The JSON object a DTO encodes to, for asserting wire key names.
+private func wireObject(_ value: some Encodable) throws -> JSONValue {
+    let data = try JSONCodec().encode(value)
+    return try JSONValue(wire: data)
+}
+
+/// Encode, then decode, and hand back both the model and its wire object.
+private func roundTrip<T: Codable>(_ value: T) throws -> (model: T, wire: JSONValue) {
+    let data = try JSONCodec().encode(value)
+    return (try JSONCodec().decode(T.self, from: data), try wireObject(value))
+}
 
 @Suite("OpenAI DTOs")
 struct OpenAIDTOTests {
-
-    // MARK: - ChatCompletionRequest Encoding
 
     @Test("ChatCompletionRequest encodes correctly")
     func requestEncodesCorrectly() throws {
@@ -22,18 +34,17 @@ struct OpenAIDTOTests {
             responseFormat: nil
         )
 
-        let data = try JSONEncoder().encode(request)
-        let dict = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        let dict = try wireObject(request)
 
-        #expect(dict["model"] as? String == "gpt-4")
-        #expect(dict["temperature"] as? Double == 0.7)
-        #expect(dict["max_tokens"] as? Int == 1024)
-        #expect(dict["stream"] as? Bool == false)
+        #expect(dict["model"]?.stringValue == "gpt-4")
+        #expect(dict["temperature"]?.doubleValue == 0.7)
+        #expect(dict["max_tokens"]?.intValue == 1024)
+        #expect(dict["stream"]?.boolValue == false)
 
-        let messages = dict["messages"] as! [[String: Any]]
+        let messages = try #require(dict["messages"]?.arrayValue)
         #expect(messages.count == 2)
-        #expect(messages[0]["role"] as? String == "system")
-        #expect(messages[1]["content"] as? String == "Hello")
+        #expect(messages[0]["role"]?.stringValue == "system")
+        #expect(messages[1]["content"]?.stringValue == "Hello")
     }
 
     @Test("ChatCompletionRequest encodes tools")
@@ -50,22 +61,22 @@ struct OpenAIDTOTests {
                     function: .init(
                         name: "get_weather",
                         description: "Get weather for a city",
-                        parameters: JSONFragment(rawJSON: "{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}")
+                        parameters: JSONFragment(rawJSON: fixtureToolSchemaWithProperties)
                     )
                 ),
             ],
             responseFormat: nil
         )
 
-        let data = try JSONEncoder().encode(request)
-        let dict = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-
-        let tools = dict["tools"] as! [[String: Any]]
+        let dict = try wireObject(request)
+        let tools = try #require(dict["tools"]?.arrayValue)
         #expect(tools.count == 1)
-        #expect(tools[0]["type"] as? String == "function")
+        #expect(tools[0]["type"]?.stringValue == "function")
 
-        let function = tools[0]["function"] as! [String: Any]
-        #expect(function["name"] as? String == "get_weather")
+        let function = try #require(tools[0]["function"]?.objectValue)
+        #expect(function["name"]?.stringValue == "get_weather")
+        let parameters = try #require(function["parameters"]?.objectValue)
+        #expect(parameters["type"]?.stringValue == "object")
     }
 
     @Test("ChatCompletionRequest encodes response_format")
@@ -80,200 +91,312 @@ struct OpenAIDTOTests {
             responseFormat: .init(type: "json_object")
         )
 
-        let data = try JSONEncoder().encode(request)
-        let dict = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-
-        let format = dict["response_format"] as! [String: Any]
-        #expect(format["type"] as? String == "json_object")
+        let format = try #require(try wireObject(request)["response_format"]?.objectValue)
+        #expect(format["type"]?.stringValue == "json_object")
     }
 
-    // MARK: - ChatCompletionResponse Decoding
+    @Test("ChatCompletionResponse round trips, and keeps its snake_case wire keys")
+    func responseRoundTrips() throws {
+        let reply = ChatCompletionResponseDTO(
+            id: "chatcmpl-abc123",
+            model: fakeReplyModel,
+            choices: [
+                .init(
+                    index: 0,
+                    message: .init(role: "assistant", content: "Hi there!", toolCalls: nil),
+                    finishReason: "stop"
+                ),
+            ],
+            usage: .init(promptTokens: 10, completionTokens: 5, totalTokens: 15)
+        )
 
-    @Test("ChatCompletionResponse decodes correctly")
-    func responseDecodesCorrectly() throws {
-        let json = """
-        {
-            "id": "chatcmpl-abc123",
-            "choices": [{
-                "index": 0,
-                "message": {"role": "assistant", "content": "Hi there!"},
-                "finish_reason": "stop"
-            }],
-            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
-        }
-        """
+        let (decoded, wire) = try roundTrip(reply)
 
-        let response = try JSONDecoder().decode(ChatCompletionResponseDTO.self, from: Data(json.utf8))
+        #expect(decoded == reply)
+        #expect(decoded.id == "chatcmpl-abc123")
+        #expect(decoded.choices.count == 1)
+        #expect(decoded.choices[0].message.content == "Hi there!")
+        #expect(decoded.choices[0].message.role == "assistant")
+        #expect(decoded.choices[0].finishReason == "stop")
+        #expect(decoded.usage?.promptTokens == 10)
+        #expect(decoded.usage?.completionTokens == 5)
+        #expect(decoded.usage?.totalTokens == 15)
 
-        #expect(response.id == "chatcmpl-abc123")
-        #expect(response.choices.count == 1)
-        #expect(response.choices[0].message.content == "Hi there!")
-        #expect(response.choices[0].message.role == "assistant")
-        #expect(response.choices[0].finishReason == "stop")
-        #expect(response.usage?.promptTokens == 10)
-        #expect(response.usage?.completionTokens == 5)
-        #expect(response.usage?.totalTokens == 15)
+        let choice = try #require((wire["choices"]?.arrayValue)?.first)
+        #expect(choice["finish_reason"]?.stringValue == "stop")
+        let usage = try #require(wire["usage"]?.objectValue)
+        #expect(usage["prompt_tokens"]?.intValue == 10)
+        #expect(usage["completion_tokens"]?.intValue == 5)
+        #expect(usage["total_tokens"]?.intValue == 15)
     }
 
-    @Test("ChatCompletionResponse decodes tool calls")
-    func responseDecodesToolCalls() throws {
-        let json = """
-        {
-            "id": "chatcmpl-tool",
-            "choices": [{
-                "index": 0,
-                "message": {
-                    "role": "assistant",
-                    "content": null,
-                    "tool_calls": [{
-                        "id": "call_abc",
-                        "type": "function",
-                        "function": {"name": "search", "arguments": "{\\"query\\":\\"swift\\"}"}
-                    }]
-                },
-                "finish_reason": "tool_calls"
-            }],
-            "usage": {"prompt_tokens": 20, "completion_tokens": 8, "total_tokens": 28}
-        }
-        """
+    @Test("ChatCompletionResponse carries tool calls, under tool_calls")
+    func responseRoundTripsToolCalls() throws {
+        let reply = ChatCompletionResponseDTO(
+            id: "chatcmpl-tool",
+            model: fakeReplyModel,
+            choices: [
+                .init(
+                    index: 0,
+                    message: .init(
+                        role: "assistant",
+                        content: nil,
+                        toolCalls: [
+                            .init(
+                                id: "call_abc",
+                                type: "function",
+                                function: .init(name: "search", arguments: fixtureToolArguments)
+                            ),
+                        ]
+                    ),
+                    finishReason: "tool_calls"
+                ),
+            ],
+            usage: .init(promptTokens: 20, completionTokens: 8, totalTokens: 28)
+        )
 
-        let response = try JSONDecoder().decode(ChatCompletionResponseDTO.self, from: Data(json.utf8))
+        let (decoded, wire) = try roundTrip(reply)
 
-        #expect(response.choices[0].message.content == nil)
-        #expect(response.choices[0].message.toolCalls?.count == 1)
+        #expect(decoded == reply)
+        #expect(decoded.choices[0].message.content == nil)
+        #expect(decoded.choices[0].message.toolCalls?.count == 1)
 
-        let toolCall = response.choices[0].message.toolCalls![0]
+        let toolCall = try #require(decoded.choices[0].message.toolCalls?.first)
         #expect(toolCall.id == "call_abc")
         #expect(toolCall.function.name == "search")
-        #expect(toolCall.function.arguments == "{\"query\":\"swift\"}")
+        #expect(toolCall.function.arguments == fixtureToolArguments)
+
+        let message = try #require(
+            ((wire["choices"]?.arrayValue)?.first)?["message"]?.objectValue)
+        #expect(message["tool_calls"] != nil)
+        let arguments = try #require((message["tool_calls"]?.arrayValue)?.first)
+        #expect(arguments["function"] != nil)
     }
 
-    // MARK: - ChatCompletionChunk Decoding
+    @Test("ChatCompletionChunk round trips a content delta")
+    func chunkRoundTripsContent() throws {
+        let chunk = ChatCompletionChunkDTO(
+            id: "chatcmpl-stream1",
+            choices: [.init(index: 0, delta: .init(role: nil, content: "Hello", toolCalls: nil), finishReason: nil)]
+        )
 
-    @Test("ChatCompletionChunk decodes streaming format")
-    func chunkDecodesStreaming() throws {
-        let json = """
-        {
-            "id": "chatcmpl-stream1",
-            "choices": [{
-                "index": 0,
-                "delta": {"content": "Hello"},
-                "finish_reason": null
-            }]
-        }
-        """
+        let (decoded, _) = try roundTrip(chunk)
 
-        let chunk = try JSONDecoder().decode(ChatCompletionChunkDTO.self, from: Data(json.utf8))
-
-        #expect(chunk.id == "chatcmpl-stream1")
-        #expect(chunk.choices.count == 1)
-        #expect(chunk.choices[0].delta.content == "Hello")
-        #expect(chunk.choices[0].finishReason == nil)
+        #expect(decoded == chunk)
+        #expect(decoded.id == "chatcmpl-stream1")
+        #expect(decoded.choices.count == 1)
+        #expect(decoded.choices[0].delta.content == "Hello")
+        #expect(decoded.choices[0].finishReason == nil)
     }
 
-    @Test("ChatCompletionChunk decodes final chunk with finish_reason")
-    func chunkDecodesFinal() throws {
-        let json = """
-        {
-            "id": "chatcmpl-stream2",
-            "choices": [{
-                "index": 0,
-                "delta": {},
-                "finish_reason": "stop"
-            }]
-        }
-        """
+    @Test("ChatCompletionChunk round trips a final chunk, under finish_reason")
+    func chunkRoundTripsFinal() throws {
+        let chunk = ChatCompletionChunkDTO(
+            id: "chatcmpl-stream2",
+            choices: [.init(index: 0, delta: .init(role: nil, content: nil, toolCalls: nil), finishReason: "stop")]
+        )
 
-        let chunk = try JSONDecoder().decode(ChatCompletionChunkDTO.self, from: Data(json.utf8))
+        let (decoded, wire) = try roundTrip(chunk)
 
-        #expect(chunk.choices[0].delta.content == nil)
-        #expect(chunk.choices[0].finishReason == "stop")
+        #expect(decoded == chunk)
+        #expect(decoded.choices[0].delta.content == nil)
+        #expect(decoded.choices[0].finishReason == "stop")
+        let choice = try #require((wire["choices"]?.arrayValue)?.first)
+        #expect(choice["finish_reason"]?.stringValue == "stop")
     }
 
-    @Test("ChatCompletionChunk decodes role-only delta")
-    func chunkDecodesRoleDelta() throws {
-        let json = """
-        {
-            "id": "chatcmpl-stream0",
-            "choices": [{
-                "index": 0,
-                "delta": {"role": "assistant"},
-                "finish_reason": null
-            }]
-        }
-        """
-
-        let chunk = try JSONDecoder().decode(ChatCompletionChunkDTO.self, from: Data(json.utf8))
-
-        #expect(chunk.choices[0].delta.role == "assistant")
-        #expect(chunk.choices[0].delta.content == nil)
-    }
-
-    // MARK: - ModelsListResponse Decoding
-
-    @Test("ModelsListResponse decodes model list")
-    func modelsListDecodes() throws {
-        let json = """
-        {
-            "data": [
-                {"id": "gpt-4", "owned_by": "openai", "created": 1700000000},
-                {"id": "gpt-3.5-turbo", "owned_by": "openai", "created": 1699000000},
-                {"id": "whisper-1", "owned_by": "openai-internal"}
+    @Test("ChatCompletionChunk round trips a role-only delta")
+    func chunkRoundTripsRoleDelta() throws {
+        let chunk = ChatCompletionChunkDTO(
+            id: "chatcmpl-stream0",
+            choices: [
+                .init(index: 0, delta: .init(role: "assistant", content: nil, toolCalls: nil), finishReason: nil)
             ]
-        }
-        """
+        )
 
-        let response = try JSONDecoder().decode(ModelsListResponseDTO.self, from: Data(json.utf8))
+        let (decoded, _) = try roundTrip(chunk)
 
-        #expect(response.data.count == 3)
-        #expect(response.data[0].id == "gpt-4")
-        #expect(response.data[0].ownedBy == "openai")
-        #expect(response.data[0].created == 1700000000)
-        #expect(response.data[2].id == "whisper-1")
-        #expect(response.data[2].ownedBy == "openai-internal")
+        #expect(decoded == chunk)
+        #expect(decoded.choices[0].delta.role == "assistant")
+        #expect(decoded.choices[0].delta.content == nil)
     }
 
-    @Test("ModelsListResponse decodes with missing optional fields")
-    func modelsListDecodesMinimal() throws {
-        let json = """
-        {"data": [{"id": "local-model"}]}
-        """
+    @Test("ChatCompletionChunk round trips a tool-call delta")
+    func chunkRoundTripsToolCallDelta() throws {
+        let chunk = ChatCompletionChunkDTO(
+            id: "chatcmpl-tooldelta",
+            choices: [
+                .init(
+                    index: 0,
+                    delta: .init(
+                        role: nil,
+                        content: nil,
+                        toolCalls: [
+                            .init(
+                                index: 0,
+                                id: "call_xyz",
+                                type: "function",
+                                function: .init(name: "calc", arguments: fixtureToolArgumentsCity)
+                            ),
+                        ]
+                    ),
+                    finishReason: nil
+                ),
+            ]
+        )
 
-        let response = try JSONDecoder().decode(ModelsListResponseDTO.self, from: Data(json.utf8))
+        let (decoded, wire) = try roundTrip(chunk)
 
-        #expect(response.data.count == 1)
-        #expect(response.data[0].id == "local-model")
-        #expect(response.data[0].ownedBy == nil)
-        #expect(response.data[0].created == nil)
+        #expect(decoded == chunk)
+        let toolDelta = try #require(decoded.choices[0].delta.toolCalls?.first)
+        #expect(toolDelta.id == "call_xyz")
+        #expect(toolDelta.function?.name == "calc")
+        #expect(toolDelta.function?.arguments == fixtureToolArgumentsCity)
+
+        let delta = try #require(((wire["choices"]?.arrayValue)?.first)?["delta"]?.objectValue)
+        #expect(delta["tool_calls"] != nil)
     }
 
-    // MARK: - ChatCompletionChunk Tool Call Delta
+    @Test("ModelsListResponse round trips a model list, under owned_by")
+    func modelsListRoundTrips() throws {
+        let list = ModelsListResponseDTO(data: [
+            .init(id: "gpt-4", ownedBy: "openai", created: 1_700_000_000),
+            .init(id: "gpt-3.5-turbo", ownedBy: "openai", created: 1_699_000_000),
+            .init(id: "whisper-1", ownedBy: "openai-internal", created: nil),
+        ])
 
-    @Test("ChatCompletionChunk decodes tool call delta")
-    func chunkDecodesToolCallDelta() throws {
-        let json = """
-        {
-            "id": "chatcmpl-tooldelta",
-            "choices": [{
-                "index": 0,
-                "delta": {
-                    "tool_calls": [{
-                        "index": 0,
-                        "id": "call_xyz",
-                        "type": "function",
-                        "function": {"name": "calc", "arguments": "{\\"x\\":1}"}
-                    }]
-                },
-                "finish_reason": null
-            }]
+        let (decoded, wire) = try roundTrip(list)
+
+        #expect(decoded == list)
+        #expect(decoded.data.count == 3)
+        #expect(decoded.data[0].id == "gpt-4")
+        #expect(decoded.data[0].ownedBy == "openai")
+        #expect(decoded.data[0].created == 1_700_000_000)
+        #expect(decoded.data[2].id == "whisper-1")
+        #expect(decoded.data[2].ownedBy == "openai-internal")
+        #expect(decoded.data[2].created == nil)
+
+        let rows = try #require(wire["data"]?.arrayValue)
+        #expect(rows[0]["owned_by"]?.stringValue == "openai")
+        #expect(rows[2]["created"] == nil)
+    }
+
+    @Test("ModelsListResponse round trips with the optional fields missing")
+    func modelsListRoundTripsMinimal() throws {
+        let list = ModelsListResponseDTO(data: [.init(id: "local-model", ownedBy: nil, created: nil)])
+
+        let (decoded, wire) = try roundTrip(list)
+
+        #expect(decoded == list)
+        #expect(decoded.data.count == 1)
+        #expect(decoded.data[0].id == "local-model")
+        #expect(decoded.data[0].ownedBy == nil)
+        #expect(decoded.data[0].created == nil)
+        let row = try #require((wire["data"]?.arrayValue)?.first)
+        #expect(row.objectValue?.keys.sorted() == ["id"])
+    }
+
+    @Test("ChatMessage encodes assistant message with tool_calls")
+    func assistantMessageEncodesToolCalls() throws {
+        let request = ChatCompletionRequest(
+            model: "m",
+            messages: [
+                .init(
+                    role: "assistant",
+                    content: nil,
+                    toolCalls: [
+                        .init(
+                            id: "call_001",
+                            type: "function",
+                            function: .init(name: "search", arguments: fixtureToolArguments)
+                        ),
+                    ],
+                    toolCallId: nil
+                ),
+            ],
+            temperature: 0.7,
+            maxTokens: 256,
+            stream: false,
+            tools: nil,
+            responseFormat: nil
+        )
+
+        let messages = try #require(try wireObject(request)["messages"]?.arrayValue)
+        let msg = messages[0]
+
+        #expect(msg["content"] == nil)
+        #expect(msg["role"]?.stringValue == "assistant")
+
+        let toolCalls = try #require(msg["tool_calls"]?.arrayValue)
+        #expect(toolCalls.count == 1)
+        #expect(toolCalls[0]["id"]?.stringValue == "call_001")
+        #expect(toolCalls[0]["type"]?.stringValue == "function")
+
+        let fn = try #require(toolCalls[0]["function"]?.objectValue)
+        #expect(fn["name"]?.stringValue == "search")
+        #expect(fn["arguments"]?.stringValue == fixtureToolArguments)
+    }
+
+    @Test("ChatMessage encodes tool result message with tool_call_id")
+    func toolMessageEncodesToolCallId() throws {
+        let request = ChatCompletionRequest(
+            model: "m",
+            messages: [.init(role: "tool", content: "42°C", toolCalls: nil, toolCallId: "call_001")],
+            temperature: 0.7,
+            maxTokens: 256,
+            stream: false,
+            tools: nil,
+            responseFormat: nil
+        )
+
+        let messages = try #require(try wireObject(request)["messages"]?.arrayValue)
+        let msg = messages[0]
+
+        #expect(msg["role"]?.stringValue == "tool")
+        #expect(msg["content"]?.stringValue == "42°C")
+        #expect(msg["tool_call_id"]?.stringValue == "call_001")
+        #expect(msg["tool_calls"] == nil)
+    }
+
+    @Test("ChatMessage omits content when empty and toolCalls present")
+    func assistantMessageOmitsEmptyContent() throws {
+        let request = ChatCompletionRequest(
+            model: "m",
+            messages: [
+                .init(
+                    role: "assistant",
+                    content: nil,
+                    toolCalls: [
+                        .init(
+                            id: "x", type: "function",
+                            function: .init(name: "f", arguments: fixtureEmptyJSONObject)),
+                    ],
+                    toolCallId: nil
+                ),
+            ],
+            temperature: 0.7,
+            maxTokens: 256,
+            stream: false,
+            tools: nil,
+            responseFormat: nil
+        )
+        let messages = try #require(try wireObject(request)["messages"]?.arrayValue)
+        #expect(messages[0]["content"] == nil)
+    }
+
+    @Test("JSONFragment throws on invalid JSON instead of encoding as plain string")
+    func jsonFragmentThrowsOnInvalidJSON() {
+        let fragment = JSONFragment(rawJSON: "not-valid-json{")
+        #expect(throws: (any Error).self) {
+            try JSONCodec().encode(fragment)
         }
-        """
+    }
 
-        let chunk = try JSONDecoder().decode(ChatCompletionChunkDTO.self, from: Data(json.utf8))
-
-        let toolDelta = chunk.choices[0].delta.toolCalls?.first
-        #expect(toolDelta?.id == "call_xyz")
-        #expect(toolDelta?.function?.name == "calc")
-        #expect(toolDelta?.function?.arguments == "{\"x\":1}")
+    @Test("JSONFragment encodes valid JSON as a nested object")
+    func jsonFragmentEncodesValidJSON() throws {
+        let fragment = JSONFragment(rawJSON: fixtureToolSchema)
+        let data = try JSONCodec().encode(fragment)
+        let decoded = try JSONValue(wire: data)
+        #expect(decoded["type"]?.stringValue == "object")
     }
 }

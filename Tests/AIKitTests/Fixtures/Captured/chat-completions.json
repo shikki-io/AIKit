@@ -1,0 +1,27 @@
+{
+  "id": "chatcmpl-khd9f53ms98pkmkg2wo91",
+  "object": "chat.completion",
+  "created": 1793457204,
+  "model": "mistralai_devstral-small-2-24b-instruct-2512-mlx",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "pong",
+        "reasoning_content": "",
+        "tool_calls": []
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 9,
+    "completion_tokens": 3,
+    "total_tokens": 12,
+    "completion_tokens_details": { "reasoning_tokens": 0 }
+  },
+  "stats": {},
+  "system_fingerprint": "mistralai_devstral-small-2-24b-instruct-2512-mlx"
+}
