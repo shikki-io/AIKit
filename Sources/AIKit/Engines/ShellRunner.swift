@@ -1,8 +1,10 @@
 import Foundation
 
 #if os(macOS)
-/// Runs a shell command asynchronously with stdout/stderr capture.
-/// Used by local engine wrappers (MLX, whisper, etc.) to shell-out to Python/CLI tools.
+import ShellKit
+
+/// Runs a command with a hard timeout and stdin on `/dev/null`, through ShellKit's ``ShellExecutorProtocol``.
+/// Used by the local engine wrappers (MLX, whisper) to shell out to Python and CLI tools.
 enum ShellRunner {
 
     /// Result of a shell command execution.
@@ -10,108 +12,87 @@ enum ShellRunner {
         let exitCode: Int32
         let stdout: String
         let stderr: String
+
     }
 
-    /// Run a command and return the result when it completes.
-    static func run(_ command: String, arguments: [String] = []) async throws -> Result {
-        try await withCheckedThrowingContinuation { continuation in
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: command)
-            process.arguments = arguments
+    /// Hard wall-clock limit for one command. Engines that generate media run
+    /// well inside it; a child that exceeds it is SIGKILLed and reported as an error.
+    static let defaultTimeout: TimeInterval = 3600
 
-            let stdoutPipe = Pipe()
-            let stderrPipe = Pipe()
-            process.standardOutput = stdoutPipe
-            process.standardError = stderrPipe
-            process.standardInput = FileHandle.nullDevice
-
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(throwing: AIKitError.requestFailed("Failed to launch \(command): \(error.localizedDescription)"))
-                return
-            }
-
-            process.waitUntilExit()
-
-            let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-            let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-
-            let result = Result(
-                exitCode: process.terminationStatus,
-                stdout: String(data: stdoutData, encoding: .utf8) ?? "",
-                stderr: String(data: stderrData, encoding: .utf8) ?? ""
+    /// Runs a command and returns its result; throws `AIKitError.requestFailed` when it cannot launch or exceeds
+    /// `timeout`.
+    static func run(
+        _ command: String,
+        arguments: [String] = [],
+        timeout: TimeInterval = defaultTimeout,
+        executor: any ShellExecutorProtocol = TimedShellExecutor()
+    ) async throws -> Result {
+        let raw = try await launching(command) {
+            try await executor.run(
+                [command] + arguments, cwd: nil, env: nil, timeout: timeout, stdin: nil
             )
-            continuation.resume(returning: result)
         }
+        return Result(
+            exitCode: raw.exitCode,
+            stdout: String(data: raw.stdout, encoding: .utf8) ?? "",
+            stderr: String(data: raw.stderr, encoding: .utf8) ?? ""
+        )
     }
 
-    /// Run a command and stream stdout lines via callback.
+    /// Runs a command and passes stdout lines to `onLine`; the returned `Result` carries stderr only.
     static func stream(
         _ command: String,
         arguments: [String] = [],
+        timeout: TimeInterval = defaultTimeout,
+        executor: any ShellExecutorProtocol = TimedShellExecutor(),
         onLine: @Sendable @escaping (String) -> Void
     ) async throws -> Result {
-        try await withCheckedThrowingContinuation { continuation in
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: command)
-            process.arguments = arguments
-
-            let stdoutPipe = Pipe()
-            let stderrPipe = Pipe()
-            process.standardOutput = stdoutPipe
-            process.standardError = stderrPipe
-            process.standardInput = FileHandle.nullDevice
-
-            // Stream stdout lines as they arrive.
-            stdoutPipe.fileHandleForReading.readabilityHandler = { handle in
-                let data = handle.availableData
-                guard !data.isEmpty,
-                      let text = String(data: data, encoding: .utf8)
-                else { return }
-                let lines = text.components(separatedBy: "\n")
-                for line in lines where !line.isEmpty {
-                    onLine(line)
-                }
-            }
-
-            do {
-                try process.run()
-            } catch {
-                stdoutPipe.fileHandleForReading.readabilityHandler = nil
-                continuation.resume(throwing: AIKitError.requestFailed("Failed to launch \(command): \(error.localizedDescription)"))
-                return
-            }
-
-            process.waitUntilExit()
-            stdoutPipe.fileHandleForReading.readabilityHandler = nil
-
-            let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-
-            let result = Result(
-                exitCode: process.terminationStatus,
-                stdout: "",
-                stderr: String(data: stderrData, encoding: .utf8) ?? ""
+        let raw = try await launching(command) {
+            try await executor.runStreaming(
+                [command] + arguments,
+                cwd: nil,
+                env: nil,
+                timeout: timeout,
+                stdin: nil,
+                onStdout: { data in
+                    guard let text = String(data: data, encoding: .utf8) else { return }
+                    for line in text.components(separatedBy: "\n") where !line.isEmpty {
+                        onLine(line)
+                    }
+                },
+                onStderr: nil
             )
-            continuation.resume(returning: result)
+        }
+        return Result(
+            exitCode: raw.exitCode,
+            stdout: "",
+            stderr: String(data: raw.stderr, encoding: .utf8) ?? ""
+        )
+    }
+
+    /// Check if a command exists on `PATH`. Resolves without spawning a process.
+    static func commandExists(_ name: String) -> Bool {
+        ExecutableResolver.resolve(name) != nil
+    }
+
+    /// Maps ShellKit's launch and timeout failures onto the AIKit error the callers already handle.
+    private static func launching<T>(
+        _ command: String,
+        _ body: () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await body()
+        } catch let error as ShellError {
+            throw AIKitError.requestFailed(describe(error, command: command))
         }
     }
 
-    /// Check if a command exists in PATH.
-    static func commandExists(_ name: String) -> Bool {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: RoutePath.absolute("usr", "bin", "which"))
-        process.arguments = [name]
-        process.standardOutput = Pipe()
-        process.standardError = Pipe()
-        process.standardInput = FileHandle.nullDevice
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-            return process.terminationStatus == 0
-        } catch {
-            return false
+    private static func describe(_ error: ShellError, command: String) -> String {
+        switch error {
+        case .timeout(_, let limit):
+            return "\(command) exceeded \(Int(limit))s and was killed"
+        case .launchFailed(_, let underlying):
+            return "Failed to launch \(command): \(underlying)"
         }
     }
 }
