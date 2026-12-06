@@ -73,6 +73,20 @@ import Testing
             #expect(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "hello")
         }
 
+        @Test("ShellRunner.run gives the child /dev/null as stdin, not the parent's")
+        func shellRunnerRunChildStdinIsNullDevice() async throws {
+            let probe = "if [ /dev/stdin -ef /dev/null ]; then echo null; else echo inherited; fi"
+            let result = try await ShellRunner.run(HostBinary.sh, arguments: ["-c", probe])
+            #expect(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "null")
+        }
+
+        @Test("ShellRunner.stream gives the child /dev/null as stdin, not the parent's")
+        func shellRunnerStreamChildStdinIsNullDevice() async throws {
+            let probe = "if [ /dev/stdin -ef /dev/null ]; then echo null >&2; else echo inherited >&2; fi"
+            let result = try await ShellRunner.stream(HostBinary.sh, arguments: ["-c", probe]) { _ in }
+            #expect(result.stderr.trimmingCharacters(in: .whitespacesAndNewlines) == "null")
+        }
+
         @Test("Video model catalog has expected entries")
         func videoModelCatalog() {
             #if canImport(Darwin)
