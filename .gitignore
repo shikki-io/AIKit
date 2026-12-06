@@ -1,15 +1,9 @@
 .build/
 .swiftpm/
-# kagami runner scratch — SQLite history is per-machine state, never tracked
-.kagami/*.sqlite
-.kagami/*.sqlite-shm
-.kagami/*.sqlite-wal
-.kagami/*.db
-.kagami/*.db-shm
-.kagami/*.db-wal
-.kagami/*.write-lock
-.kagami/tmp/
-.kagami/runs/
+.kagami/*
+!.kagami/scopes.override.toml
+!.kagami/scopes.toml
+!.kagami/ratchets.toml
 .DS_Store
 
 # Secrets — env files and every backup of them never belong in git.
