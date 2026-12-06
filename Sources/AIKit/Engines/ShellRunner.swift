@@ -40,11 +40,12 @@ enum ShellRunner {
     }
 
     /// Runs a command and passes stdout lines to `onLine`; the returned `Result` carries stderr only.
+    /// The executor is concrete: through `ShellExecutorProtocol`, ShellKit 0.11.0 drops the sinks.
     static func stream(
         _ command: String,
         arguments: [String] = [],
         timeout: TimeInterval = defaultTimeout,
-        executor: any ShellExecutorProtocol = TimedShellExecutor(),
+        executor: TimedShellExecutor = TimedShellExecutor(),
         onLine: @Sendable @escaping (String) -> Void
     ) async throws -> Result {
         let raw = try await launching(command) {
