@@ -19,16 +19,6 @@ enum OpenAIEndPoint: EndPoint {
     /// reason.
     case embeddings(address: AIServerAddress, credential: String?, body: EncodedBody)
 
-    /// Every route this enum declares, with its method — the table above as data, so a test can compare the enum
-    /// against the captured document (T-AIL-39).
-    static let routes: [(path: String, method: RequestMethod)] = [
-        ("/v1/models", .GET),
-        ("/v1/chat/completions", .POST),
-        ("/v1/responses", .POST),
-        ("/v1/completions", .POST),
-        ("/v1/embeddings", .POST),
-    ]
-
     private var address: AIServerAddress {
         switch self {
         case .models(let address, _),
@@ -54,8 +44,6 @@ enum OpenAIEndPoint: EndPoint {
     var scheme: String { address.scheme }
     var host: String { address.host }
     var port: Int? { address.port }
-    var apiPath: String { "" }
-    var apiFilePath: String { "" }
 
     var path: String {
         switch self {

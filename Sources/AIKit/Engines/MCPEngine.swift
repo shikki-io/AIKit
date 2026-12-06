@@ -213,7 +213,6 @@ enum MCPEndPoint: EndPoint {
     /// The server's mount path. The tool routes below hang off it, so a server
     /// at `http://host:9999/mcp` is called at `/mcp/tools/list`.
     var apiPath: String { server.mountPath }
-    var apiFilePath: String { "" }
 
     var path: String {
         switch self {

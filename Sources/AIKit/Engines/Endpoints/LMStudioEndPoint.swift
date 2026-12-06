@@ -18,16 +18,6 @@ enum LMStudioEndPoint: EndPoint {
     /// `GET /api/v1/models/download/status`.
     case downloadStatus(address: AIServerAddress, credential: String?)
 
-    /// Every route this enum declares, with its method (T-AIL-39).
-    static let routes: [(path: String, method: RequestMethod)] = [
-        ("/api/v1/chat", .POST),
-        ("/api/v1/models", .GET),
-        ("/api/v1/models/load", .POST),
-        ("/api/v1/models/unload", .POST),
-        ("/api/v1/models/download", .POST),
-        ("/api/v1/models/download/status", .GET),
-    ]
-
     private var address: AIServerAddress {
         switch self {
         case .chat(let address, _, _),
@@ -55,8 +45,6 @@ enum LMStudioEndPoint: EndPoint {
     var scheme: String { address.scheme }
     var host: String { address.host }
     var port: Int? { address.port }
-    var apiPath: String { "" }
-    var apiFilePath: String { "" }
 
     var path: String {
         switch self {

@@ -12,10 +12,107 @@ struct DocumentedAPI: Sendable, CustomTestStringConvertible {
     let reference: String
     /// Path and method, as documented.
     let routes: [String: RequestMethod]
-    /// What the enum declares, as the enum declares it.
-    let declared: [(path: String, method: RequestMethod)]
+    /// One built case per route the enum declares, read through NetKit's `path` and `method`.
+    let declare: @Sendable () throws -> [(path: String, method: RequestMethod)]
 
     var testDescription: String { name }
+}
+
+private func openAIRoutes() throws -> [(path: String, method: RequestMethod)] {
+    let address = try makeFixtureAddress()
+    let endPoints: [any EndPoint] = [
+        OpenAIEndPoint.models(address: address, credential: nil),
+        OpenAIEndPoint.chatCompletions(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(ChatCompletionRequest(
+                model: "m",
+                messages: [.init(role: "user", content: "hi")],
+                temperature: 0,
+                maxTokens: 1,
+                stream: false,
+                tools: nil,
+                responseFormat: nil
+            ))
+        ),
+        OpenAIEndPoint.responses(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(ResponsesRequest(
+                model: "m",
+                input: [.init(role: "user", content: "hi")],
+                instructions: nil,
+                maxOutputTokens: 1,
+                temperature: 0,
+                stream: false
+            ))
+        ),
+        OpenAIEndPoint.completions(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(CompletionsRequest(model: "m", prompt: "p", maxTokens: 1, temperature: 0, stream: false))
+        ),
+        OpenAIEndPoint.embeddings(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(EmbeddingsRequest(model: "m", input: ["p"]))
+        ),
+    ]
+    return endPoints.map { (path: $0.path, method: $0.method) }
+}
+
+private func anthropicRoutes() throws -> [(path: String, method: RequestMethod)] {
+    let address = try makeFixtureAddress()
+    let messages = [AnthropicMessage(role: "user", content: "hi")]
+    let endPoints: [any EndPoint] = [
+        AnthropicEndPoint.messages(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(AnthropicMessagesRequest(
+                model: "m", messages: messages, system: nil, maxTokens: 1, temperature: 0, stream: false
+            ))
+        ),
+        AnthropicEndPoint.countTokens(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(AnthropicCountTokensRequest(model: "m", messages: messages, system: nil))
+        ),
+        AnthropicEndPoint.models(address: address, credential: nil),
+        AnthropicEndPoint.model(address: address, credential: nil, id: "{model_id}"),
+    ]
+    return endPoints.map { (path: $0.path, method: $0.method) }
+}
+
+private func lmStudioRoutes() throws -> [(path: String, method: RequestMethod)] {
+    let address = try makeFixtureAddress()
+    let endPoints: [any EndPoint] = [
+        LMStudioEndPoint.chat(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(LMStudioNativeRequest(
+                model: "m",
+                input: [.text("hi")],
+                systemPrompt: nil,
+                temperature: 0,
+                maxOutputTokens: 1,
+                stream: false
+            ))
+        ),
+        LMStudioEndPoint.models(address: address, credential: nil),
+        LMStudioEndPoint.loadModel(
+            address: address,
+            credential: nil,
+            body: try EncodedBody(LMStudioModelLoadRequest(model: "m", contextLength: nil, ttl: nil))
+        ),
+        LMStudioEndPoint.unloadModel(
+            address: address, credential: nil, body: try EncodedBody(LMStudioModelUnloadRequest(model: "m"))
+        ),
+        LMStudioEndPoint.downloadModel(
+            address: address, credential: nil, body: try EncodedBody(LMStudioModelDownloadRequest(model: "m"))
+        ),
+        LMStudioEndPoint.downloadStatus(address: address, credential: nil),
+    ]
+    return endPoints.map { (path: $0.path, method: $0.method) }
 }
 
 private let documentedAPIs: [DocumentedAPI] = [
@@ -29,7 +126,7 @@ private let documentedAPIs: [DocumentedAPI] = [
             "/v1/completions": .POST,
             "/v1/embeddings": .POST,
         ],
-        declared: OpenAIEndPoint.routes
+        declare: openAIRoutes
     ),
     DocumentedAPI(
         name: "Anthropic messages",
@@ -40,7 +137,7 @@ private let documentedAPIs: [DocumentedAPI] = [
             "/v1/models": .GET,
             "/v1/models/{model_id}": .GET,
         ],
-        declared: AnthropicEndPoint.routes
+        declare: anthropicRoutes
     ),
     DocumentedAPI(
         name: "LM Studio native",
@@ -53,7 +150,7 @@ private let documentedAPIs: [DocumentedAPI] = [
             "/api/v1/models/download": .POST,
             "/api/v1/models/download/status": .GET,
         ],
-        declared: LMStudioEndPoint.routes
+        declare: lmStudioRoutes
     ),
 ]
 
@@ -62,7 +159,8 @@ struct EndPointRouteTests {
 
     @Test("the enum declares exactly the routes its captured document lists", arguments: documentedAPIs)
     func everyDocumentedRouteIsACase(api: DocumentedAPI) throws {
-        let declaredPaths = Set(api.declared.map(\.path))
+        let declared = try api.declare()
+        let declaredPaths = Set(declared.map(\.path))
         let documentedPaths = Set(api.routes.keys)
 
         #expect(
@@ -77,124 +175,22 @@ struct EndPointRouteTests {
 
     @Test("each case carries the method its document gives it", arguments: documentedAPIs)
     func everyRouteCarriesItsMethod(api: DocumentedAPI) throws {
-        for route in api.declared {
+        for route in try api.declare() {
             let documented = try #require(api.routes[route.path], "\(route.path) is not in \(api.reference)")
             #expect(route.method == documented, "\(api.name) \(route.path)")
         }
     }
 
     @Test("a declared route list has no duplicate", arguments: documentedAPIs)
-    func noDuplicateRoute(api: DocumentedAPI) {
-        #expect(Set(api.declared.map(\.path)).count == api.declared.count, "\(api.name)")
+    func noDuplicateRoute(api: DocumentedAPI) throws {
+        let declared = try api.declare()
+        #expect(Set(declared.map(\.path)).count == declared.count, "\(api.name)")
     }
 
-    @Test("every OpenAI case builds the path and method its table declares")
-    func openAICasesMatchTheTable() throws {
-        let address = try makeFixtureAddress()
-        let built: [(path: String, method: RequestMethod)] = [
-            OpenAIEndPoint.models(address: address, credential: nil),
-            OpenAIEndPoint.chatCompletions(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(ChatCompletionRequest(
-                    model: "m",
-                    messages: [.init(role: "user", content: "hi")],
-                    temperature: 0,
-                    maxTokens: 1,
-                    stream: false,
-                    tools: nil,
-                    responseFormat: nil
-                ))
-            ),
-            OpenAIEndPoint.responses(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(ResponsesRequest(
-                    model: "m",
-                    input: [.init(role: "user", content: "hi")],
-                    instructions: nil,
-                    maxOutputTokens: 1,
-                    temperature: 0,
-                    stream: false
-                ))
-            ),
-            OpenAIEndPoint.completions(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(CompletionsRequest(model: "m", prompt: "p", maxTokens: 1, temperature: 0, stream: false))
-            ),
-            OpenAIEndPoint.embeddings(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(EmbeddingsRequest(model: "m", input: ["p"]))
-            ),
-        ].map { (path: $0.path, method: $0.method) }
-
-        #expect(Set(built.map(\.path)) == Set(OpenAIEndPoint.routes.map(\.path)))
-        for route in built {
-            let declared = try #require(OpenAIEndPoint.routes.first { $0.path == route.path })
-            #expect(route.method == declared.method, "\(route.path)")
-        }
-    }
-
-    @Test("every Anthropic case builds the path and method its table declares")
-    func anthropicCasesMatchTheTable() throws {
-        let address = try makeFixtureAddress()
-        let messages = [AnthropicMessage(role: "user", content: "hi")]
-        let built: [(path: String, method: RequestMethod)] = [
-            AnthropicEndPoint.messages(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(AnthropicMessagesRequest(
-                    model: "m", messages: messages, system: nil, maxTokens: 1, temperature: 0, stream: false
-                ))
-            ),
-            AnthropicEndPoint.countTokens(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(AnthropicCountTokensRequest(model: "m", messages: messages, system: nil))
-            ),
-            AnthropicEndPoint.models(address: address, credential: nil),
-            AnthropicEndPoint.model(address: address, credential: nil, id: "claude-x"),
-        ].map { (path: $0.path, method: $0.method) }
-
-        #expect(built.map(\.path).contains("/v1/models/claude-x"))
-        #expect(built.map(\.method) == AnthropicEndPoint.routes.map(\.method))
-    }
-
-    @Test("every LM Studio case builds the path and method its table declares")
-    func lmStudioCasesMatchTheTable() throws {
-        let address = try makeFixtureAddress()
-        let built: [(path: String, method: RequestMethod)] = [
-            LMStudioEndPoint.chat(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(LMStudioNativeRequest(
-                    model: "m",
-                    input: [.text("hi")],
-                    systemPrompt: nil,
-                    temperature: 0,
-                    maxOutputTokens: 1,
-                    stream: false
-                ))
-            ),
-            LMStudioEndPoint.models(address: address, credential: nil),
-            LMStudioEndPoint.loadModel(
-                address: address,
-                credential: nil,
-                body: try EncodedBody(LMStudioModelLoadRequest(model: "m", contextLength: nil, ttl: nil))
-            ),
-            LMStudioEndPoint.unloadModel(
-                address: address, credential: nil, body: try EncodedBody(LMStudioModelUnloadRequest(model: "m"))
-            ),
-            LMStudioEndPoint.downloadModel(
-                address: address, credential: nil, body: try EncodedBody(LMStudioModelDownloadRequest(model: "m"))
-            ),
-            LMStudioEndPoint.downloadStatus(address: address, credential: nil),
-        ].map { (path: $0.path, method: $0.method) }
-
-        #expect(built.map(\.path) == LMStudioEndPoint.routes.map(\.path))
-        #expect(built.map(\.method) == LMStudioEndPoint.routes.map(\.method))
+    @Test("a model route carries the id it is asked for")
+    func anthropicModelRouteCarriesItsID() throws {
+        let endPoint = AnthropicEndPoint.model(address: try makeFixtureAddress(), credential: nil, id: "claude-x")
+        #expect(endPoint.path == "/v1/models/claude-x")
     }
 
     @Test("the HuggingFace file-resolve route is a case, served from the host root")

@@ -15,15 +15,6 @@ enum AnthropicEndPoint: EndPoint {
     /// `GET /v1/models/{model_id}`.
     case model(address: AIServerAddress, credential: String?, id: String)
 
-    /// Every route this enum declares, with its method (T-AIL-39). The
-    /// templated segment is written as the reference writes it.
-    static let routes: [(path: String, method: RequestMethod)] = [
-        ("/v1/messages", .POST),
-        ("/v1/messages/count_tokens", .POST),
-        ("/v1/models", .GET),
-        ("/v1/models/{model_id}", .GET),
-    ]
-
     private var address: AIServerAddress {
         switch self {
         case .messages(let address, _, _),
@@ -47,8 +38,6 @@ enum AnthropicEndPoint: EndPoint {
     var scheme: String { address.scheme }
     var host: String { address.host }
     var port: Int? { address.port }
-    var apiPath: String { "" }
-    var apiFilePath: String { "" }
 
     var path: String {
         switch self {

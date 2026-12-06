@@ -11,8 +11,6 @@ enum HuggingFaceEndPoint: EndPoint {
     case resolveFile(id: String, revision: String, filename: String)
 
     var host: String { "huggingface.co" }
-    var scheme: String { "https" }
-    var port: Int? { nil }
 
     var apiPath: String {
         switch self {
@@ -21,7 +19,6 @@ enum HuggingFaceEndPoint: EndPoint {
         }
     }
 
-    var apiFilePath: String { "" }
     var method: RequestMethod { .GET }
     var header: [String: String]? { nil }
     var body: [String: Any]? { nil }
