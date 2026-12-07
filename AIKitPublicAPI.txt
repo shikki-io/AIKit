@@ -181,6 +181,8 @@ AIKit  enum  AIProviderOutcome.Verdict
 AIKit  enum  AIProviderStatus
 AIKit  enum  AIRoutingRejection
 AIKit  enum  AIServerAddress.Reach
+AIKit  enum  AgentProcessDriver
+AIKit  enum  AgentProcessError
 AIKit  enum  AnthropicFamily
 AIKit  enum  BudgetLedger.LedgerError
 AIKit  enum  ClaudeSessionIndex
@@ -280,6 +282,7 @@ AIKit  enum.case  AIRoutingRejection.notReady(_:)
 AIKit  enum.case  AIServerAddress.Reach.loopback
 AIKit  enum.case  AIServerAddress.Reach.privateNetwork
 AIKit  enum.case  AIServerAddress.Reach.remote
+AIKit  enum.case  AgentProcessError.exitedWithoutPid
 AIKit  enum.case  AnthropicFamily.fable51
 AIKit  enum.case  AnthropicFamily.haiku45
 AIKit  enum.case  AnthropicFamily.opus5
@@ -408,6 +411,7 @@ AIKit  func.op  AIServerAddress.!=(_:_:)
 AIKit  func.op  AIServerAddress.Reach.!=(_:_:)
 AIKit  func.op  AITool.!=(_:_:)
 AIKit  func.op  AIToolCall.!=(_:_:)
+AIKit  func.op  AgentProcessError.!=(_:_:)
 AIKit  func.op  AgentSessionEntry.!=(_:_:)
 AIKit  func.op  AnthropicFamily.!=(_:_:)
 AIKit  func.op  BudgetLedger.LedgerError.!=(_:_:)
@@ -513,6 +517,7 @@ AIKit  init  AITool.init(from:)
 AIKit  init  AITool.init(name:description:parametersSchema:)
 AIKit  init  AIToolCall.init(from:)
 AIKit  init  AIToolCall.init(id:name:arguments:)
+AIKit  init  AgentProcessLaunch.init(argv:workingDirectory:environment:timeout:label:)
 AIKit  init  AgentSessionEntry.init(sessionID:jsonlPath:projectSlug:cwd:mtime:sizeBytes:firstMessageTopic:)
 AIKit  init  AnthropicFamily.init(from:)
 AIKit  init  AnthropicFamily.init(rawValue:)
@@ -684,6 +689,8 @@ AIKit  method  AITool.compactJSON()
 AIKit  method  AITool.prettyJSON()
 AIKit  method  AIToolCall.compactJSON()
 AIKit  method  AIToolCall.prettyJSON()
+AIKit  method  AgentProcessTracking.didExit(pid:)
+AIKit  method  AgentProcessTracking.didSpawn(pid:label:)
 AIKit  method  AgentSessionEntry.ageSeconds(now:)
 AIKit  method  AgentSessionEntry.ageString(now:)
 AIKit  method  AgentSessionIndexProvider.resumeInvocation(sessionID:)
@@ -840,6 +847,7 @@ AIKit  method  SourceBehavior.compactJSON()
 AIKit  method  SourceBehavior.encode(to:)
 AIKit  method  SourceBehavior.hash(into:)
 AIKit  method  SourceBehavior.prettyJSON()
+AIKit  method  SpawnedAgentProcess.outcome()
 AIKit  method  TokenUsage.compactJSON()
 AIKit  method  TokenUsage.encode(to:)
 AIKit  method  TokenUsage.prettyJSON()
@@ -1016,6 +1024,12 @@ AIKit  property  AIToolCall.id
 AIKit  property  AIToolCall.lessPrettyJson
 AIKit  property  AIToolCall.name
 AIKit  property  AIToolCall.prettyJson
+AIKit  property  AgentProcessError.localizedDescription
+AIKit  property  AgentProcessLaunch.argv
+AIKit  property  AgentProcessLaunch.environment
+AIKit  property  AgentProcessLaunch.label
+AIKit  property  AgentProcessLaunch.timeout
+AIKit  property  AgentProcessLaunch.workingDirectory
 AIKit  property  AgentSessionEntry.cwd
 AIKit  property  AgentSessionEntry.firstMessageTopic
 AIKit  property  AgentSessionEntry.jsonlPath
@@ -1221,6 +1235,9 @@ AIKit  property  SourceBehavior.hashValue
 AIKit  property  SourceBehavior.lessPrettyJson
 AIKit  property  SourceBehavior.prettyJson
 AIKit  property  SourceBehavior.rawAttachmentValueRepresentation
+AIKit  property  SpawnedAgentProcess.completion
+AIKit  property  SpawnedAgentProcess.isRunning
+AIKit  property  SpawnedAgentProcess.pid
 AIKit  property  TokenUsage.completion
 AIKit  property  TokenUsage.lessPrettyJson
 AIKit  property  TokenUsage.prettyJson
@@ -1247,6 +1264,7 @@ AIKit  property  VideoResolution.prettyJson
 AIKit  property  VideoResolution.rawAttachmentValueRepresentation
 AIKit  property  VideoResolution.width
 AIKit  protocol  AIProvider
+AIKit  protocol  AgentProcessTracking
 AIKit  protocol  AgentSessionIndexProvider
 AIKit  protocol  ModelRegistry
 AIKit  protocol  RuntimeEngine
@@ -1274,6 +1292,7 @@ AIKit  struct  AIRoutingPolicy
 AIKit  struct  AIServerAddress
 AIKit  struct  AITool
 AIKit  struct  AIToolCall
+AIKit  struct  AgentProcessLaunch
 AIKit  struct  AgentSessionEntry
 AIKit  struct  BudgetLedger.SlotPermit
 AIKit  struct  ClaudeSessionIndexProvider
@@ -1305,6 +1324,7 @@ AIKit  struct  PerformanceStat
 AIKit  struct  ProviderModelCatalog
 AIKit  struct  ProviderPreferences
 AIKit  struct  ProviderRouter
+AIKit  struct  SpawnedAgentProcess
 AIKit  struct  TokenUsage
 AIKit  struct  UsageContext
 AIKit  type.method  AICapabilities.makeFromRawAttachmentValue(_:)
@@ -1318,6 +1338,7 @@ AIKit  type.method  AIProviderRepository.loading(from:)
 AIKit  type.method  AIProviderSettings.load(from:)
 AIKit  type.method  AIProviderSettings.parse(toml:file:)
 AIKit  type.method  AIServerAddress.Reach.makeFromRawAttachmentValue(_:)
+AIKit  type.method  AgentProcessDriver.launch(_:tracker:)
 AIKit  type.method  AnthropicFamily.makeFromRawAttachmentValue(_:)
 AIKit  type.method  ClaudeSessionIndex.decodeSlug(_:fileManager:)
 AIKit  type.method  ClaudeSessionIndex.makeEntry(jsonlPath:projectSlug:)
