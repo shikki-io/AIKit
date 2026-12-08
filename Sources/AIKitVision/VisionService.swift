@@ -2,7 +2,6 @@
 // Unified vision entry point — routes still images to DINOv2Node and
 // videos to VJEPANode based on input type.
 //
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 deliverable 7,
 // Scenario 7 (extension-based routing) + TDDP steps 27-28.
 
 #if canImport(AVFoundation) && canImport(CoreGraphics)
