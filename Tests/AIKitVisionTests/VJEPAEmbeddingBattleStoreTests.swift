@@ -3,6 +3,7 @@
 // Verifies schema matches spec and metrics round-trip end-to-end.
 
 #if canImport(SQLite3)
+import AIKit
 import Foundation
 import Testing
 @testable import AIKitVision
@@ -113,12 +114,6 @@ struct VJEPAEmbeddingBattleStoreTests {
     }
 
     // MARK: Default path (BR-20 — same file as embeddings)
-
-    @Test("BattleStore.defaultPath aligns with the embedding enclave (BR-20)")
-    func defaultPathMatchesEnclave() {
-        #expect(BattleStore.defaultPath == EmbeddingStore.defaultPath)
-        #expect(BattleStore.defaultPath.hasSuffix(".shikki/vision/embeddings.sqlite"))
-    }
 
     // MARK: Cost telemetry survives the round-trip (BR-22)
 

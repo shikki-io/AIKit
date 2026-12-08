@@ -7,16 +7,16 @@ import Testing
 
 @Suite("MLXSnapshotFootprint")
 struct MLXSnapshotFootprintTests {
-    private func snapshot(weightsBytes: Int, config: [String: Any]) throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private func snapshot(weightsBytes: Int, config: [String: Int]) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try Data(count: weightsBytes).write(to: dir.appendingPathComponent("model.safetensors"))
-        try JSONCodec().encode(JSONValue(untyped: config)).write(to: dir.appendingPathComponent("config.json"))
+        try Data(count: weightsBytes).write(to: dir.appending(path: "model.safetensors"))
+        try JSONCodec().encode(config).write(to: dir.appending(path: "config.json"))
         return dir
     }
 
     private let ipad8 = DeviceCapability(deviceClass: .iPadM2, totalRAMGB: 8, availableRAMGB: 4.8)
-    private let cfg: [String: Any] = [
+    private let cfg: [String: Int] = [
         "num_hidden_layers": 28, "num_attention_heads": 24, "num_key_value_heads": 8, "hidden_size": 3072,
     ]
 

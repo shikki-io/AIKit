@@ -3,6 +3,7 @@
 //
 // See features/shikki-vjepa-mlx-node.md §5 Phase 1 (BR-01, BR-07, BR-08, BR-09).
 
+import AIKit
 import Foundation
 import Testing
 @testable import AIKitVision
@@ -17,9 +18,9 @@ struct ModelWeightLoaderTests {
         fetcher: StubHTTPFetcher
     ) -> (loader: ModelWeightLoader, cacheDir: URL) {
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vjepa-cache-\(UUID().uuidString)")
+            .appending(path: "vjepa-cache-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let loader = ModelWeightLoader(cacheRoot: dir, httpFetcher: fetcher)
+        let loader = ModelWeightLoader(paths: try AIKitPaths.layer(root: dir), httpFetcher: fetcher)
         return (loader, dir)
     }
 
@@ -41,8 +42,8 @@ struct ModelWeightLoaderTests {
 
         // Pre-populate the cache with the exact expected bytes.
         let expectedPath = cacheDir
-            .appendingPathComponent(descriptor.modelId)
-            .appendingPathComponent(descriptor.fileName)
+            .appending(path: descriptor.modelId)
+            .appending(path: descriptor.fileName)
         try FileManager.default.createDirectory(
             at: expectedPath.deletingLastPathComponent(),
             withIntermediateDirectories: true
@@ -121,9 +122,9 @@ struct ModelWeightLoaderTests {
         let (loader, cacheDir) = makeLoader(fetcher: fetcher)
 
         // Pre-populate the partial file.
-        let modelDir = cacheDir.appendingPathComponent(descriptor.modelId)
+        let modelDir = cacheDir.appending(path: descriptor.modelId)
         try FileManager.default.createDirectory(at: modelDir, withIntermediateDirectories: true)
-        let partPath = modelDir.appendingPathComponent(descriptor.fileName + ".part")
+        let partPath = modelDir.appending(path: descriptor.fileName + ".part")
         try Data(partial).write(to: partPath)
 
         let resolved = try await loader.resolve(descriptor)

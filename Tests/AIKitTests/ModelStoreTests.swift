@@ -29,7 +29,6 @@ final class TestPathLayer {
     }
 }
 
-/// W13 of spec ai-layer-aikit-core-2026-10-31: one store answers "do we have this model", reuses a file it can vouch
 /// for without spending the bytes twice, and refuses one it cannot.
 @Suite("ModelStore")
 struct ModelStoreTests {
@@ -213,7 +212,7 @@ struct ModelStoreTests {
             #expect(paths.layer.registry.contains(owner), "\(owner) is not in the tree")
         }
         #expect(
-            paths.layer.registry.entries(on: AIKitNode.models).count == AIKitPaths.owners.count - 2
+            paths.layer.registry.entries(on: AIKitNode.models).count == AIKitPaths.owners.count - 3
         )
         #expect(paths.layer.registry.entries(on: AIKitNode.scratch).count == 1)
     }

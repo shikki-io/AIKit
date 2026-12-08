@@ -64,11 +64,19 @@ public actor BattleStore {
 
     // MARK: Default path (same file as embeddings — BR-20)
 
-    public static let defaultPath: String = EmbeddingStore.defaultPath
-
     // MARK: Init
 
-    public init(path: String = BattleStore.defaultPath) throws {
+    /// Opens the vision database where the host's path layer places it.
+    public init(paths: PathLayer) throws {
+        try self.init(path: paths.url(for: VisionDatabaseFile()).path)
+    }
+
+    /// Opens the vision database in this app's Application Support directory.
+    public init() throws {
+        try self.init(paths: AIKitPaths.applicationSupportLayer())
+    }
+
+    public init(path: String) throws {
         self.path = path
 
         if path != ":memory:" {
