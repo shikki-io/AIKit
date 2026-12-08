@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 (2026-12-08): an agent CLI launches through AIKit
+
+### Added (#31)
+
+- **`AgentProcessDriver`** (macOS and Linux): launches an agent CLI through ShellKit from an `AgentProcessLaunch` (arguments, working directory, environment, timeout, label) and returns a `SpawnedAgentProcess` whose `outcome()` is awaited.
+- **`AgentProcessTracking`:** inject your own ledger; it hears `didSpawn(pid:label:)` and `didExit(pid:)`.
+- **`AgentProcessError`** for a launch that yields no process.
+
+Not in this release: the on-device memory-headroom fix (#22), which is merged into the AIKitVision branch (#20) and is not on `develop`.
+
 ## 0.7.0 (2026-12-06): one AI layer on macOS and iOS, current MLX, a verified model store
 
 Two PRs. The public surface is listed in `AIKitPublicAPI.txt`; a test fails when the build exports something it does not list.
