@@ -1,5 +1,4 @@
 // MARK: - DINOv2Node
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 + §14.3 + BR-06 + BR-16.
 //
 // Companion to VJEPANode: handles still images (no temporal dimension).
 // Wraps a pluggable `DINOv2Backend` (real CoreML once the conversion
@@ -195,7 +194,6 @@ public actor DINOv2Node {
     // MARK: Constants
 
     public static let nodeKind: String = "provider"
-    public static let heartbeatSubject: String = "shikki.arena.nodes.heartbeat"
 
     // MARK: Init
 
@@ -250,7 +248,7 @@ public actor DINOv2Node {
     public func publishHeartbeat(via publisher: VisionNATSPublisher, now: Date = Date()) async throws {
         let hb = makeHeartbeat(now: now)
         let data = try JSONCodec().encode(hb)
-        try await publisher.publish(data, subject: Self.heartbeatSubject)
+        try await publisher.publish(data, as: .nodeHeartbeat)
     }
 
     public func makeMetadata() -> DINOv2NodeMetadata {

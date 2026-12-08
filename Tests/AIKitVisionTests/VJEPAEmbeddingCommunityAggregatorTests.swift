@@ -8,15 +8,15 @@ import Testing
 // MARK: - Recording publisher double
 
 private actor RecordingPublisher: VisionNATSPublisher {
-    private(set) var published: [(Data, String)] = []
+    private(set) var published: [(Data, VisionMessage)] = []
 
-    func publish(_ data: Data, subject: String) async throws {
-        published.append((data, subject))
+    func publish(_ data: Data, as message: VisionMessage) async throws {
+        published.append((data, message))
     }
 
     var isConnected: Bool { true }
 
-    func snapshot() -> [(Data, String)] { published }
+    func snapshot() -> [(Data, VisionMessage)] { published }
 }
 
 @Suite("VJEPAEmbeddingCommunityAggregator")
@@ -138,8 +138,7 @@ struct VJEPAEmbeddingCommunityAggregatorTests {
         try await agg.publish(report, via: publisher)
         let published = await publisher.snapshot()
         #expect(published.count == 1)
-        #expect(published[0].1 == "shikki.community.vision_battles")
-        #expect(published[0].1 == CommunityBattleReport.subject)
+        #expect(published[0].1 == .communityBattles)
         let text = String(data: published[0].0, encoding: .utf8) ?? ""
         #expect(text.contains("\"totalBattles\""))
     }

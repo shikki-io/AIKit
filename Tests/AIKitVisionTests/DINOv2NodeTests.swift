@@ -2,7 +2,6 @@
 // TDDP step 25 (RED) + step 26 (GREEN): DINOv2Node produces a [1, 384]
 // embedding from a test image using a deterministic backend.
 //
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 + §14.3.
 
 #if canImport(CoreGraphics)
 import CoreGraphics
@@ -99,9 +98,8 @@ struct DINOv2NodeTests {
         #expect(hb.metadata.inputFrames == 1)  // single-image model
     }
 
-    @Test("DINOv2Node heartbeat subject matches arena convention")
-    func heartbeatSubject() {
-        #expect(DINOv2Node.heartbeatSubject == "shikki.arena.nodes.heartbeat")
+    @Test("the node registers as a provider")
+    func registersAsProvider() {
         #expect(DINOv2Node.nodeKind == "provider")
     }
 
@@ -112,7 +110,7 @@ struct DINOv2NodeTests {
         try await node.publishHeartbeat(via: recorder)
         let published = await recorder.captured()
         #expect(published.count == 1)
-        #expect(published.first?.subject == "shikki.arena.nodes.heartbeat")
+        #expect(published.first?.message == .nodeHeartbeat)
         #expect(published.first?.payload.isEmpty == false)
     }
 }

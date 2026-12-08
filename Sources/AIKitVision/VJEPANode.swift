@@ -1,5 +1,4 @@
 // MARK: - VJEPANode
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 2 + BR-06 + BR-16.
 //
 // Wraps `VJEPAInference` as a first-class Shikki provider node:
 //   - exposes video/frames → embedding over a stable interface,
@@ -17,13 +16,19 @@ import Foundation
 
 // MARK: - NATS publisher protocol (vision-local)
 
+/// What the vision module publishes. The host maps each case to a subject of its own; AIKit names none.
+public enum VisionMessage: Sendable, Equatable {
+    case nodeHeartbeat
+    case communityBattles
+}
+
 /// Minimal NATS publisher used by vision nodes to emit heartbeats.
 ///
 /// Kept local to the vision module so `ShikkiKit` does not depend on the
 /// quality-server NATS stack. Real builds can wire the same nats.swift
 /// client behind this interface via a thin adapter.
 public protocol VisionNATSPublisher: Sendable {
-    func publish(_ data: Data, subject: String) async throws
+    func publish(_ data: Data, as message: VisionMessage) async throws
     var isConnected: Bool { get async }
 }
 
@@ -118,7 +123,6 @@ public actor VJEPANode {
     // MARK: Constants
 
     public static let nodeKind: String = "provider"
-    public static let heartbeatSubject: String = "shikki.arena.nodes.heartbeat"
 
     // MARK: Init
 
@@ -178,7 +182,7 @@ public actor VJEPANode {
     public func publishHeartbeat(via publisher: VisionNATSPublisher, now: Date = Date()) async throws {
         let hb = makeHeartbeat(now: now)
         let data = try JSONCodec().encode(hb)
-        try await publisher.publish(data, subject: Self.heartbeatSubject)
+        try await publisher.publish(data, as: .nodeHeartbeat)
     }
 
     // MARK: Metadata
