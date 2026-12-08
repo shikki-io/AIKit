@@ -1,5 +1,4 @@
 // MARK: - DINOv2LayoutAnalyzerTests
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 deliverable 6.
 // Scaffolds the document-layout region analyzer — real attention-map
 // decoding lands when the CoreML model ships. For now the analyzer uses
 // a deterministic heuristic over the normalized image tensor so the

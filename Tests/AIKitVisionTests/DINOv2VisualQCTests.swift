@@ -1,5 +1,4 @@
 // MARK: - DINOv2VisualQCTests
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 deliverable 4 +
 // Scenario 6 (Kagami visual QC with DINOv2).
 //
 // Gate: "Kagami visual QC detects intentional UI regression (moved button)

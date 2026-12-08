@@ -1,5 +1,4 @@
 // MARK: - DINOv2VisualQC
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 deliverable 4 +
 // Scenario 6 (Kagami visual QC with DINOv2).
 //
 // Compares two screenshots via DINOv2 cosine similarity and exposes a

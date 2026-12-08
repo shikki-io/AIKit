@@ -1,5 +1,4 @@
 // MARK: - DINOv2LayoutAnalyzer
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 deliverable 6.
 //
 // Scaffold for document-layout analysis via DINOv2 attention maps. The
 // real implementation will extract per-patch attention weights from the
