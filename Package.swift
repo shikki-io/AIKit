@@ -83,6 +83,8 @@ let mlxTargets: [Target] =
         .target(
             name: "AIKitVision",
             dependencies: [
+                "AIKit",
+                .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXNN", package: "mlx-swift"),
                 .product(name: "MLXRandom", package: "mlx-swift"),

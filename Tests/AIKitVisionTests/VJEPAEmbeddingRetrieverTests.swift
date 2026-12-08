@@ -46,9 +46,9 @@ struct VJEPAEmbeddingRetrieverTests {
         let clipA = embedding(frames: 2, dim: dim, base: [1.0, 0.01, 0.01, 0.01])
         let clipB = embedding(frames: 2, dim: dim, base: [0.01, 1.0, 0.01, 0.01])
         let clipC = embedding(frames: 2, dim: dim, base: [0.01, 0.01, 1.0, 0.01])
-        _ = try store.insert(videoId: "A", sourcePath: "/tmp/a.mov", embedding: clipA, modelVersion: "v2.1")
-        _ = try store.insert(videoId: "B", sourcePath: "/tmp/b.mov", embedding: clipB, modelVersion: "v2.1")
-        _ = try store.insert(videoId: "C", sourcePath: "/tmp/c.mov", embedding: clipC, modelVersion: "v2.1")
+        _ = try store.insert(videoId: "A", sourcePath: "a.mov", embedding: clipA, modelVersion: "v2.1")
+        _ = try store.insert(videoId: "B", sourcePath: "b.mov", embedding: clipB, modelVersion: "v2.1")
+        _ = try store.insert(videoId: "C", sourcePath: "c.mov", embedding: clipC, modelVersion: "v2.1")
         return store
     }
 

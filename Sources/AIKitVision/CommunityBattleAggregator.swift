@@ -20,6 +20,7 @@
 // Publishing is delegated to the same `VisionNATSPublisher` interface
 // `VJEPANode` uses, so existing NATS adapters wire in unchanged.
 
+import CoreKit
 import Foundation
 
 // MARK: - Payload
@@ -96,10 +97,7 @@ public struct CommunityBattleAggregator: Sendable {
     /// Encode the report for NATS publishing. Stable, sorted JSON so two
     /// identical aggregations produce byte-identical payloads.
     public func encode(_ report: CommunityBattleReport) throws -> Data {
-        let enc = JSONEncoder()
-        enc.dateEncodingStrategy = .iso8601
-        enc.outputFormatting = [.sortedKeys, .prettyPrinted]
-        return try enc.encode(report)
+        return try JSONCodec(flavour: .pretty).encode(report)
     }
 
     // MARK: Publishing (opt-in)

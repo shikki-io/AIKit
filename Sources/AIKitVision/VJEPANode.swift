@@ -12,6 +12,7 @@
 // tested with a recording double. The heartbeat subject is stable and matches
 // existing arena node convention (`shikki.arena.nodes.heartbeat`).
 
+import CoreKit
 import Foundation
 
 // MARK: - NATS publisher protocol (vision-local)
@@ -176,10 +177,7 @@ public actor VJEPANode {
     /// Serialize + publish the heartbeat to the given NATS publisher.
     public func publishHeartbeat(via publisher: VisionNATSPublisher, now: Date = Date()) async throws {
         let hb = makeHeartbeat(now: now)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(hb)
+        let data = try JSONCodec().encode(hb)
         try await publisher.publish(data, subject: Self.heartbeatSubject)
     }
 

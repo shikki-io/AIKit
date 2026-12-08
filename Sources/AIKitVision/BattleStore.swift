@@ -24,6 +24,7 @@
 // per BR-19) ride along without migrations.
 
 #if canImport(SQLite3)
+import CoreKit
 import Foundation
 import SQLite3
 
@@ -146,10 +147,7 @@ public final class BattleStore: @unchecked Sendable {
 
         let jsonData: Data
         do {
-            let enc = JSONEncoder()
-            enc.dateEncodingStrategy = .iso8601
-            enc.outputFormatting = [.sortedKeys]
-            jsonData = try enc.encode(metrics)
+            jsonData = try JSONCodec().encode(metrics)
         } catch {
             throw BattleStoreError.encodeFailed(String(describing: error))
         }
@@ -262,10 +260,8 @@ public final class BattleStore: @unchecked Sendable {
         guard let data = json.data(using: .utf8) else {
             throw BattleStoreError.decodeFailed("non-utf8 metrics_json")
         }
-        let dec = JSONDecoder()
-        dec.dateDecodingStrategy = .iso8601
         do {
-            return try dec.decode(BattleMetrics.self, from: data)
+            return try JSONCodec().decode(BattleMetrics.self, from: data)
         } catch {
             throw BattleStoreError.decodeFailed(String(describing: error))
         }

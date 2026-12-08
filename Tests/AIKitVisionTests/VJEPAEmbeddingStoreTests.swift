@@ -38,13 +38,13 @@ struct VJEPAEmbeddingStoreTests {
         )
         let id = try store.insert(
             videoId: "debug-session-001",
-            sourcePath: "/Users/jeo/Desktop/debug-session.mov",
+            sourcePath: "debug-session.mov",
             embedding: embedding,
             modelVersion: "vjepa2-vitb16-v2.1"
         )
         let round = try #require(try store.fetch(id: id))
         #expect(round.videoId == "debug-session-001")
-        #expect(round.sourcePath == "/Users/jeo/Desktop/debug-session.mov")
+        #expect(round.sourcePath == "debug-session.mov")
         #expect(round.modelVersion == "vjepa2-vitb16-v2.1")
         #expect(round.embedding.frameCount == 8)
         #expect(round.embedding.featureDim == 768)
@@ -72,7 +72,7 @@ struct VJEPAEmbeddingStoreTests {
             )
             _ = try store.insert(
                 videoId: "clip-\(i)",
-                sourcePath: "/tmp/clip-\(i).mov",
+                sourcePath: "clip-\(i).mov",
                 embedding: emb,
                 modelVersion: "vjepa2-vitb16-v2.1"
             )
@@ -86,8 +86,8 @@ struct VJEPAEmbeddingStoreTests {
         let store = try EmbeddingStore(path: ":memory:")
         #expect(try store.count() == 0)
         let emb = VJEPAEmbedding(frameCount: 1, featureDim: 2, data: [1.0, 2.0])
-        _ = try store.insert(videoId: "v1", sourcePath: "/tmp/a.mov", embedding: emb, modelVersion: "v2.1")
-        _ = try store.insert(videoId: "v2", sourcePath: "/tmp/b.mov", embedding: emb, modelVersion: "v2.1")
+        _ = try store.insert(videoId: "v1", sourcePath: "a.mov", embedding: emb, modelVersion: "v2.1")
+        _ = try store.insert(videoId: "v2", sourcePath: "b.mov", embedding: emb, modelVersion: "v2.1")
         #expect(try store.count() == 2)
     }
 
