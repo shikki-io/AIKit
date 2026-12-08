@@ -331,6 +331,6 @@ package_path = "."
 test_target_name = "AIKitTests"
 type_patterns = ["AIKitPortabilityRatchetTests"]
 test_file_patterns = ["**/AIKitTests/Portability/*.swift"]
-expected_test_min = 3
+expected_test_min = 4
 timeout_seconds = 300
 description = "Every URL-loading file guards for FoundationNetworking; no CoreFoundation or Apple-only framework; latency conversion; T-L-11. Run: kagami test --scope AIKitPortability"

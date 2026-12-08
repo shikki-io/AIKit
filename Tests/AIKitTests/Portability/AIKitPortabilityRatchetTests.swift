@@ -51,7 +51,7 @@ struct AIKitPortabilityRatchetTests {
             let usesURLLoading = lines.contains { line in
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 guard !trimmed.hasPrefix("//") else { return false }
-                return urlTypes.contains { trimmed.contains($0) }
+                return urlTypes.contains { Self.names($0, in: trimmed) }
             }
             guard usesURLLoading else { continue }
             let guarded = lines.contains { $0.contains("canImport(FoundationNetworking)") }
@@ -66,6 +66,40 @@ struct AIKitPortabilityRatchetTests {
         )
     }
 
+    /// `type` as a whole word, so a type of our own that merely starts with it does not count.
+    private static func names(_ type: String, in line: String) -> Bool {
+        line.range(of: "\\b\(type)\\b", options: .regularExpression) != nil
+    }
+
+    /// Imports of `modules` that no `#if canImport(…)` or `#if os(…)` encloses.
+    private static func unguardedImports(of modules: [String], in lines: [String]) -> [String] {
+        var guards: [Bool] = []
+        var found: [String] = []
+        for (index, raw) in lines.enumerated() {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("#if") {
+                guards.append(line.contains("canImport(") || line.contains("os("))
+            } else if line.hasPrefix("#else") || line.hasPrefix("#elseif"), !guards.isEmpty {
+                guards[guards.count - 1] = line.contains("canImport(") || line.contains("os(")
+            } else if line.hasPrefix("#endif") {
+                _ = guards.popLast()
+            } else if line.hasPrefix("import "), !guards.contains(true),
+                modules.contains(line.dropFirst("import ".count).trimmingCharacters(in: .whitespaces)) {
+                found.append("\(index + 1) \(line)")
+            }
+        }
+        return found
+    }
+
+    @Test("the scan flags a real offender and spares a guarded import and a look-alike name")
+    func scanTellsOffendersFromLookAlikes() {
+        #expect(Self.names("URLSession", in: "let session = URLSession.shared"))
+        #expect(!Self.names("URLSession", in: "URLSessionHTTPTransport(timeout: 1)"))
+        #expect(Self.unguardedImports(of: ["os"], in: ["import os"]) == ["1 import os"])
+        #expect(Self.unguardedImports(of: ["os"], in: ["#if os(iOS)", "import os", "#endif"]).isEmpty)
+        #expect(Self.unguardedImports(of: ["os"], in: ["#if os(iOS)", "#else", "import os", "#endif"]).count == 1)
+    }
+
     @Test("no CoreFoundation and no Apple-only framework in AIKit")
     func noCoreFoundationOrAppleFramework() throws {
         // `CFAbsoluteTimeGetCurrent` was the one hit, in a latency measurement.
@@ -76,16 +110,11 @@ struct AIKitPortabilityRatchetTests {
 
         var offenders: [String] = []
         for file in try Self.swiftFiles(under: Self.sourcesRoot()) {
-            for (index, raw) in try Self.lines(of: file).enumerated() {
+            let lines = try Self.lines(of: file)
+            offenders += Self.unguardedImports(of: bannedImports, in: lines).map { "\(file.lastPathComponent):\($0)" }
+            for (index, raw) in lines.enumerated() {
                 let line = raw.trimmingCharacters(in: .whitespaces)
                 guard !line.hasPrefix("//") else { continue }
-                if line.hasPrefix("import ") {
-                    let module = line.dropFirst("import ".count).trimmingCharacters(in: .whitespaces)
-                    if bannedImports.contains(module) {
-                        offenders.append("\(file.lastPathComponent):\(index + 1) import \(module)")
-                    }
-                    continue
-                }
                 for call in bannedCalls where line.contains(call) {
                     offenders.append("\(file.lastPathComponent):\(index + 1) \(call)")
                 }
