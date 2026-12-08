@@ -109,10 +109,36 @@ timeout_seconds = 300
 # + overhead rather than weights alone) and `DeviceCapabilityTests`' new iOS
 # cases (system headroom kept, not only the process ceiling).
 #
+# RE-MEASURED 2026-12-08 at W1 of spec 08782a59
+# (local-provider-in-process-tool-loop-2026-10-29). Two runs of
+# `kagami test --scope AIKitAll --strict` in this worktree, at 926116a:
+#
+#   * 772/772 green with W1's suite REMOVED from the tree
+#     (run E1F80FB2-57E0-4F00-AB06-F01B54AF4922). So 755 was already stale by
+#     17: PRs #34 and #35 landed on develop after the #22 measurement and
+#     added test functions without the floor following. The floor had been
+#     passing with 17 tests it did not know about.
+#   * 784/784 green with it in
+#     (run 7E597848-8707-4902-8669-19D2E820796C): +12, and the 12 are exactly
+#     the `@Test` functions the one new file declares
+#     (`grep -c '^    @Test' Tests/AIKitTests/ToolLoopBindingTests.swift` = 12),
+#     which is the cross-check that 772 was not itself stale — had the base
+#     been anything else, the arithmetic would not close.
+#
+# The 12 are `ToolLoopBindingTests`: T-TL-01 (a loop over three registered MCP
+# clients caches every tool they export, and the same over two real
+# `MCPEngine`s), T-TL-02 (no client, a toolless client set, a client that does
+# not answer, two clients exporting one name, two clients claiming one id, and
+# a tool nobody exports — six refusals, none of them a silent continue) and
+# T-TL-03 (the native OpenAI `tools` array renders with its schema as a JSON
+# object, a `tool_calls` reply decodes and routes back to its client, the tool
+# result re-encodes carrying `tool_call_id`, and a schemaless tool still
+# renders a valid object schema).
+#
 # The floor is the number that actually executes, so a scope that silently
 # stops discovering its suites exits 2 instead of reporting success forever.
 # Raise this only with a measurement, never to make a red test pass.
-expected_test_min = 755
+expected_test_min = 784
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]
