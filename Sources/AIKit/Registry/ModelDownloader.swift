@@ -159,9 +159,13 @@ struct ModelDownloader: Sendable {
         }
     }
 
-    /// The resume token a failed download carries, if any.
+    /// The resume token a failed download carries, if any. Linux's Foundation provides none.
     static func resumeToken(from error: any Error) -> Data? {
-        (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+        #if canImport(FoundationNetworking)
+            return nil
+        #else
+            return (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+        #endif
     }
 
     /// The production transfer: one `URLSession` download, resumed when a token
@@ -179,11 +183,15 @@ struct ModelDownloader: Sendable {
 
         let tempURL: URL
         let response: URLResponse
-        if let resumeToken {
-            (tempURL, response) = try await session.download(resumeFrom: resumeToken)
-        } else {
+        #if canImport(FoundationNetworking)
             (tempURL, response) = try await session.download(from: url)
-        }
+        #else
+            if let resumeToken {
+                (tempURL, response) = try await session.download(resumeFrom: resumeToken)
+            } else {
+                (tempURL, response) = try await session.download(from: url)
+            }
+        #endif
 
         guard let httpResponse = response as? HTTPURLResponse,
             200..<400 ~= httpResponse.statusCode
