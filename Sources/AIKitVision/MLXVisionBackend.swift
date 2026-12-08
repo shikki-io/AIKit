@@ -76,18 +76,17 @@ public actor MLXVisionBackend: VisionBackend {
     /// the metallib reachable at runtime, every MLX C call aborts the
     /// process — uncatchable. So we MUST decide before any C call.
     ///
-    /// Heuristic: opt-in via `SHIKKI_MLX_TESTS=1` (matching MLXBenchmarkTests
-    /// posture) OR a custom path via `SHIKKI_MLX_METALLIB_PATH` pointing at
+    /// Heuristic: opt-in via `AIKIT_MLX_TESTS=1` (matching MLXBenchmarkTests
+    /// posture) OR a custom path via `AIKIT_MLX_METALLIB_PATH` pointing at
     /// a built `mlx.metallib`. Production callers under Xcode (where the
     /// Metal build rule packages the metallib) rely on the standard
     /// mlx-swift bundle layout — we let MLX try. The `swift test` path
     /// (sandboxed, no metallib) returns false here unless the env knob
     /// is set explicitly.
-    private static func mlxRuntimeAvailable() -> Bool {
-        let env = ProcessInfo.processInfo.environment
-        if env["SHIKKI_MLX_FORCE_DISABLE"] == "1" { return false }
-        if env["SHIKKI_MLX_TESTS"] == "1" { return true }
-        if env["SHIKKI_MLX_METALLIB_PATH"] != nil { return true }
+    private static func mlxRuntimeAvailable(_ settings: MLXRuntimeSettings = MLXRuntimeSettings()) -> Bool {
+        if settings.isForceDisabled { return false }
+        if settings.isOptedIn { return true }
+        if settings.metallibPath != nil { return true }
         // Under `swift test` the env knob is the only safe path — the C
         // side aborts on metallib miss. The most reliable test-host signal
         // across SwiftPM/XCTest/Swift Testing is `NSClassFromString` of
@@ -106,9 +105,7 @@ public actor MLXVisionBackend: VisionBackend {
             || argv0.contains(".xctest")
             || argv0.contains("PackageTests")
             || argv0.contains("swiftpm-testing-helper")
-            || env["XCTestConfigurationFilePath"] != nil
-            || env["XCTestSessionIdentifier"] != nil
-            || env["SWIFTPM_TEST_RUNNER"] != nil
+            || settings.runsUnderTestHost
         return !underTestHost
     }
 
@@ -134,7 +131,7 @@ public actor MLXVisionBackend: VisionBackend {
             throw Error.runtimeUnavailable(
                 "mlx-swift metallib not reachable — VJEPAInference.makeDefault "
                 + "routes to ReferenceVisionBackend (BR-17). Set "
-                + "SHIKKI_MLX_TESTS=1 or SHIKKI_MLX_METALLIB_PATH to opt in."
+                + "AIKIT_MLX_TESTS=1 or AIKIT_MLX_METALLIB_PATH to opt in."
             )
         }
         try self.init(encoder: encoder, seed: 0, device: .cpu)
@@ -154,7 +151,7 @@ public actor MLXVisionBackend: VisionBackend {
         guard Self.mlxRuntimeAvailable() else {
             throw Error.runtimeUnavailable(
                 "mlx-swift metallib not reachable under `swift test` — set "
-                + "SHIKKI_MLX_TESTS=1 or SHIKKI_MLX_METALLIB_PATH to opt in. "
+                + "AIKIT_MLX_TESTS=1 or AIKIT_MLX_METALLIB_PATH to opt in. "
                 + "VJEPAInference.makeDefault routes to ReferenceVisionBackend "
                 + "in this case (BR-17)."
             )

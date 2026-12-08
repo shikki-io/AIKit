@@ -13,7 +13,7 @@
 // without converted V-JEPA 2 safetensors weights (env-gated developer
 // task, called out in PR #8's body and inherited here). The benchmark
 // path that PR claimed lives in `MLXBenchmarkTests` and stays gated
-// behind `SHIKKI_MLX_TESTS=1` — running a real-shape forward pass with
+// behind `AIKIT_MLX_TESTS=1` — running a real-shape forward pass with
 // random-init weights still produces a meaningful wall-clock figure
 // (commit body records the measured number).
 
@@ -34,7 +34,7 @@ private let isAppleSilicon: Bool = {
 /// Tests that touch MLX runtime ops (MLXRandom.seed, Conv3d, etc.) abort
 /// the process when the metallib isn't on disk. The metallib subset shipped
 /// with mlx-swift's SPM target does not cover all kernels, so under
-/// `swift test` we gate these behind `SHIKKI_MLX_TESTS=1` (same env knob
+/// `swift test` we gate these behind `AIKIT_MLX_TESTS=1` (same env knob
 /// used by `MLXBenchmarkTests`) — set it locally after running
 /// `scripts/build-mlx-metallib.sh` (TODO: spec §5 deliverable 8b — script
 /// not yet ported from PR #8's branch). Until that lands, the
@@ -42,7 +42,7 @@ private let isAppleSilicon: Bool = {
 /// tests run in CI under the Phase 3 arena harness with the metallib
 /// pre-shipped.
 private let mlxRuntimeEnabled: Bool =
-    ProcessInfo.processInfo.environment["SHIKKI_MLX_TESTS"] == "1"
+    MLXRuntimeSettings().isOptedIn
 
 @Suite("MLXVisionBackend")
 struct MLXVisionBackendTests {
@@ -51,7 +51,7 @@ struct MLXVisionBackendTests {
 
     @Test(
         "MLXVisionBackend init succeeds on M-series host",
-        .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + SHIKKI_MLX_TESTS=1 (metallib)")
+        .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + AIKIT_MLX_TESTS=1 (metallib)")
     )
     func test_initSucceedsOnAppleSilicon() throws {
         MLXVisionBackend.bootstrap()
@@ -79,7 +79,7 @@ struct MLXVisionBackendTests {
 
     @Test(
         "MLX forward produces [T * 768] for T = 4 frames",
-        .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + SHIKKI_MLX_TESTS=1 (metallib)")
+        .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + AIKIT_MLX_TESTS=1 (metallib)")
     )
     func test_forwardShapeContract() async throws {
         MLXVisionBackend.bootstrap()
@@ -98,7 +98,7 @@ struct MLXVisionBackendTests {
 
     @Test(
         "MLX forward is deterministic for fixed seed",
-        .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + SHIKKI_MLX_TESTS=1 (metallib)")
+        .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + AIKIT_MLX_TESTS=1 (metallib)")
     )
     func test_forwardIsDeterministic() async throws {
         MLXVisionBackend.bootstrap()
