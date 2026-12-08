@@ -293,3 +293,14 @@ timeout_seconds = 600
 # reason to move into this target's expensive lane.
 expected_test_min = 4
 description = "BR-AIL-21: the exported symbol graph equals AIKitPublicAPI.txt, no provider API is public, AIKitMLX exports one registration. Run: kagami test --scope AIKitPublicSurface"
+
+[[scopes]]
+name = "AgentProcessDriver"
+language = "swift"
+package_path = "."
+test_target_name = "AIKitTests"
+type_patterns = ["AgentProcessDriverTests"]
+test_file_patterns = ["**/AIKitTests/AgentProcessDriverTests.swift"]
+timeout_seconds = 300
+expected_test_min = 5
+description = "Launching an agent CLI: null stdin, one pid, one completion, tracker spawn and exit. Run: kagami test --scope AgentProcessDriver --strict"
