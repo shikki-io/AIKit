@@ -16,12 +16,12 @@ struct ModelWeightLoaderTests {
     /// Build a loader pointing at a temp cache directory + a stubbed HTTP fetcher.
     private func makeLoader(
         fetcher: StubHTTPFetcher
-    ) -> (loader: ModelWeightLoader, cacheDir: URL) {
+    ) throws -> (loader: ModelWeightLoader, cacheDir: URL) {
         let dir = FileManager.default.temporaryDirectory
             .appending(path: "vjepa-cache-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let loader = ModelWeightLoader(paths: try AIKitPaths.layer(root: dir), httpFetcher: fetcher)
-        return (loader, dir)
+        return (loader, loader.cacheRoot)
     }
 
     // MARK: Cached path
@@ -38,7 +38,7 @@ struct ModelWeightLoaderTests {
             expectedBytes: Int64(payload.count)
         )
         let fetcher = StubHTTPFetcher(body: payload)
-        let (loader, cacheDir) = makeLoader(fetcher: fetcher)
+        let (loader, cacheDir) = try makeLoader(fetcher: fetcher)
 
         // Pre-populate the cache with the exact expected bytes.
         let expectedPath = cacheDir
@@ -69,7 +69,7 @@ struct ModelWeightLoaderTests {
             expectedBytes: Int64(payload.count)
         )
         let fetcher = StubHTTPFetcher(body: payload)
-        let (loader, cacheDir) = makeLoader(fetcher: fetcher)
+        let (loader, cacheDir) = try makeLoader(fetcher: fetcher)
         let resolved = try await loader.resolve(descriptor)
 
         #expect(await fetcher.calls == 1)
@@ -93,7 +93,7 @@ struct ModelWeightLoaderTests {
             expectedBytes: Int64(payload.count)
         )
         let fetcher = StubHTTPFetcher(body: payload)
-        let (loader, _) = makeLoader(fetcher: fetcher)
+        let (loader, _) = try makeLoader(fetcher: fetcher)
         do {
             _ = try await loader.resolve(descriptor)
             Issue.record("Expected checksum mismatch")
@@ -119,7 +119,7 @@ struct ModelWeightLoaderTests {
 
         // Fetcher returns only the suffix when asked with Range: bytes=2048-.
         let fetcher = StubHTTPFetcher(body: full.suffix(from: 2048), respectsRange: true)
-        let (loader, cacheDir) = makeLoader(fetcher: fetcher)
+        let (loader, cacheDir) = try makeLoader(fetcher: fetcher)
 
         // Pre-populate the partial file.
         let modelDir = cacheDir.appending(path: descriptor.modelId)
