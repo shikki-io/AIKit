@@ -24,6 +24,7 @@
 // per BR-19) ride along without migrations.
 
 #if canImport(SQLite3)
+import AIKit
 import CoreKit
 import Foundation
 import SQLite3

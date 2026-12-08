@@ -596,6 +596,7 @@ AIKit  init  VideoFrameRate.init(from:)
 AIKit  init  VideoFrameRate.init(rawValue:)
 AIKit  init  VideoResolution.init(from:)
 AIKit  init  VideoResolution.init(rawValue:)
+AIKit  init  VisionDatabaseFile.init()
 AIKit  method  AICLISubprocessOptions.compactJSON()
 AIKit  method  AICLISubprocessOptions.prettyJSON()
 AIKit  method  AICapabilities.compactJSON()
@@ -862,6 +863,7 @@ AIKit  method  VideoResolution.compactJSON()
 AIKit  method  VideoResolution.encode(to:)
 AIKit  method  VideoResolution.hash(into:)
 AIKit  method  VideoResolution.prettyJSON()
+AIKit  method  VisionDatabaseFile.location()
 AIKit  property  AICLISubprocessOptions.argsTemplate
 AIKit  property  AICLISubprocessOptions.binary
 AIKit  property  AICLISubprocessOptions.environment
@@ -1327,8 +1329,10 @@ AIKit  struct  ProviderRouter
 AIKit  struct  SpawnedAgentProcess
 AIKit  struct  TokenUsage
 AIKit  struct  UsageContext
+AIKit  struct  VisionDatabaseFile
 AIKit  type.method  AICapabilities.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIKitNode.makeFromRawAttachmentValue(_:)
+AIKit  type.method  AIKitPaths.applicationSupportLayer(application:)
 AIKit  type.method  AIKitPaths.layer(root:nodeRoots:)
 AIKit  type.method  AIMediaKind.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIMessage.Role.makeFromRawAttachmentValue(_:)
@@ -1416,6 +1420,7 @@ AIKit  type.property  PerformanceHistoryDocument.placement
 AIKit  type.property  ProviderModelCapability.codeCapablePrefixes
 AIKit  type.property  ProviderModelCapability.frontierPrefixes
 AIKit  type.property  ProviderModelCatalog.default
+AIKit  type.property  VisionDatabaseFile.placement
 AIKit  typealias  AIProviderEntry.EntryID
 AIKit  typealias  AIProviderFactory.Builder
 AIKit  typealias  AIProviderRepository.ModelType
