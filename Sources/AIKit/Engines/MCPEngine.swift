@@ -76,6 +76,31 @@ final class MCPEngine: RuntimeEngine, Sendable {
     }
 }
 
+// MARK: - The loop's view of an MCP server
+
+/// One MCP server, as the in-process tool loop sees it: what to call it, the tools it exposes, and a way to run one.
+///
+/// W1 of spec 08782a59 (BR-TL-05). Extracted from ``MCPEngine`` rather than invented beside it: all four members
+/// below are ones the engine already had, so the conformance adds no code and there is still ONE MCP client in this
+/// package. What it buys is a loop that can be bound over N servers — and tested — without a socket.
+protocol MCPToolClient: Sendable {
+
+    /// The client's id. It qualifies every tool this server owns, so a failure names the server and not just the
+    /// tool.
+    var id: String { get }
+
+    /// What to call this server in a message a human reads.
+    var displayName: String { get }
+
+    /// The tools this server exposes, as the server reports them.
+    func discoverTools() async throws -> [MCPTool]
+
+    /// Runs one tool and answers with what it returned.
+    func callTool(name: String, arguments: [String: String]) async throws -> MCPToolResult
+}
+
+extension MCPEngine: MCPToolClient {}
+
 // MARK: - MCP DTOs
 
 /// A tool exposed by an MCP server.
