@@ -23,6 +23,8 @@
 // ":memory:" for hermetic runs.
 
 #if canImport(SQLite3)
+import AIKit
+import CoreKit
 import Foundation
 import SQLite3
 
@@ -85,19 +87,23 @@ public actor EmbeddingStore {
     private var db: OpaquePointer { connection.pointer }
     nonisolated public let path: String
 
-    // MARK: Default path (BR-20)
-
-    public static let defaultPath: String = {
-        (NSHomeDirectory() as NSString).appendingPathComponent(".shikki/vision/embeddings.sqlite") // resolver-exempt: AIKit package cannot import ShiKit; ~/.shikki/vision/ canonical per BR-20
-    }()
-
     // MARK: Init
+
+    /// Opens the vision database where the host's path layer places it.
+    public init(paths: PathLayer) throws {
+        try self.init(path: paths.url(for: VisionDatabaseFile()).path)
+    }
+
+    /// Opens the vision database in this app's Application Support directory.
+    public init() throws {
+        try self.init(paths: AIKitPaths.applicationSupportLayer())
+    }
 
     /// Open or create the embedding store at the given path.
     ///
     /// - Parameter path: filesystem path, or `:memory:` for a hermetic
     ///   in-memory store (used in tests).
-    public init(path: String = EmbeddingStore.defaultPath) throws {
+    public init(path: String) throws {
         self.path = path
 
         // Ensure parent directory exists for non-memory paths.

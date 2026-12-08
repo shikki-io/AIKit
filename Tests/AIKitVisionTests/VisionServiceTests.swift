@@ -2,7 +2,6 @@
 // TDDP step 27 (RED) + step 28 (GREEN): VisionService routes images to
 // DINOv2 and videos to V-JEPA based on input type.
 //
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 4 deliverable 7 +
 // Scenario 7 (§ acceptance criteria — file extension routing).
 
 #if canImport(AVFoundation) && canImport(CoreGraphics)
@@ -154,7 +153,7 @@ enum DINOv2NodeTestsCompanion {
         }
 
         let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("dinov2-test-\(UUID().uuidString).png")
+            .appending(path: "dinov2-test-\(UUID().uuidString).png")
         guard let dest = CGImageDestinationCreateWithURL(tmp as CFURL, "public.png" as CFString, 1, nil) else {
             throw VisionServiceError.unsupportedInput("could not create image destination")
         }

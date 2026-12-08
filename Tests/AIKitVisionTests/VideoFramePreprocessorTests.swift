@@ -20,13 +20,14 @@ struct VideoFramePreprocessorTests {
     /// Each frame is a deterministic gradient — luminance varies with frame index.
     static func renderFixtureVideo(frameCount: Int = 60, size: Int = 240) async throws -> URL {
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vjepa-fixture-\(UUID().uuidString)")
+            .appending(path: "vjepa-fixture-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("fixture.mov")
+        let url = dir.appending(path: "fixture.mov")
 
         let width = size
         let height = size
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        // swiftlint:disable:next untyped_wire_dictionary - AVFoundation takes this dictionary
         let settings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: width,
@@ -34,6 +35,7 @@ struct VideoFramePreprocessorTests {
         ]
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
+        // swiftlint:disable:next untyped_wire_dictionary - AVFoundation takes this dictionary
         let attrs: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width,

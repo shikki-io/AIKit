@@ -4,8 +4,7 @@
 //
 // Spec §5 Phase 1 deliverable 4 + BR-01, BR-07, BR-08, BR-09.
 //
-//   • Weights live at `~/.shikki/models/<modelId>/<fileName>` by default
-//     (configurable via `cacheRoot` for tests).
+//   • Weights live under the host's models node, in `vision/<modelId>/<fileName>`.
 //   • If the file exists and its SHA-256 matches, return the path — no I/O.
 //   • If a `.part` file exists, resume via HTTP Range: bytes=<offset>-.
 //   • Stream the response to disk in chunks to keep memory bounded.
@@ -14,6 +13,8 @@
 // The HTTP fetcher is injected so tests can stub the network without
 // touching the real HuggingFace endpoint.
 
+import AIKit
+import CoreKit
 import CryptoKit
 import Foundation
 
@@ -119,18 +120,15 @@ public struct ModelWeightLoader: Sendable {
 
     // MARK: Init
 
-    /// Default cacheRoot: `~/.shikki/models/` (BR-07).
-    public init(
-        cacheRoot: URL? = nil,
-        httpFetcher: ModelWeightHTTPFetcher = URLSessionWeightFetcher()
-    ) {
-        if let cacheRoot {
-            self.cacheRoot = cacheRoot
-        } else {
-            let shikkiRoot = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".shikki")
-            self.cacheRoot = shikkiRoot.appendingPathComponent("models")
-        }
+    /// Weights live under the models node the host's path layer mounts, in `vision/<modelId>/<fileName>`.
+    public init(paths: PathLayer, httpFetcher: ModelWeightHTTPFetcher = URLSessionWeightFetcher()) {
+        self.cacheRoot = paths.base(of: AIKitNode.models).appending(path: "vision")
         self.httpFetcher = httpFetcher
+    }
+
+    /// Weights live in this app's Application Support directory.
+    public init(httpFetcher: ModelWeightHTTPFetcher = URLSessionWeightFetcher()) throws {
+        self.init(paths: try AIKitPaths.applicationSupportLayer(), httpFetcher: httpFetcher)
     }
 
     // MARK: Resolve
@@ -138,9 +136,9 @@ public struct ModelWeightLoader: Sendable {
     /// Return a local path to the weights, downloading if necessary.
     @discardableResult
     public func resolve(_ descriptor: ModelDescriptor) async throws -> URL {
-        let modelDir = cacheRoot.appendingPathComponent(descriptor.modelId)
-        let finalPath = modelDir.appendingPathComponent(descriptor.fileName)
-        let partPath = modelDir.appendingPathComponent(descriptor.fileName + ".part")
+        let modelDir = cacheRoot.appending(path: descriptor.modelId)
+        let finalPath = modelDir.appending(path: descriptor.fileName)
+        let partPath = modelDir.appending(path: descriptor.fileName + ".part")
 
         try FileManager.default.createDirectory(at: modelDir, withIntermediateDirectories: true)
 

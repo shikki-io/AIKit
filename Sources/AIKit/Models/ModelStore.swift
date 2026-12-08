@@ -140,6 +140,15 @@ public struct PerformanceHistoryDocument: VirtualDocumentOwning {
     public init() {}
 }
 
+/// The database the vision module keeps embeddings and battle records in.
+public struct VisionDatabaseFile: VirtualPathOwning {
+    public static let placement = VirtualPlacement(node: AIKitNode.history, name: "vision.sqlite")
+
+    public init() {}
+
+    public func location() throws(VirtualPathError) -> VirtualPath { .empty }
+}
+
 /// What a host registers to let AIKit resolve its own locations.
 public enum AIKitPaths {
 
@@ -153,10 +162,20 @@ public enum AIKitPaths {
         ModelVerificationReceipt.self,
         AIKitScratchDirectory.self,
         PerformanceHistoryDocument.self,
+        VisionDatabaseFile.self,
     ]
 
     /// The node vocabulary AIKit declares, for a host composing the whole tree through `VirtualNodeRegistry`.
     public static var nodes: [any VirtualNodeNaming.Type] { [AIKitNode.self] }
+
+    /// A layer in the platform's Application Support directory for this app, for a host that mounts nothing itself.
+    public static func applicationSupportLayer(
+        application: String = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+    ) throws -> PathLayer {
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+        return try layer(root: support.appending(path: application))
+    }
 
     /// A `PathLayer` over `root` with AIKit's owners registered.
     public static func layer(

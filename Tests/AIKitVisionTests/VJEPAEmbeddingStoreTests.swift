@@ -7,6 +7,7 @@
 // to stay hermetic and CI-stable.
 
 #if canImport(SQLite3)
+import AIKit
 import Foundation
 import Testing
 @testable import AIKitVision
@@ -91,11 +92,16 @@ struct VJEPAEmbeddingStoreTests {
         #expect(try await store.count() == 2)
     }
 
-    @Test("EmbeddingStore defaults to ~/.shikki/vision/embeddings.sqlite (BR-20)") // resolver-exempt: test description string
-    func defaultPath() {
-        let shikkiRoot = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".shikki")
-        let expected = shikkiRoot.appendingPathComponent("vision/embeddings.sqlite").path
-        #expect(EmbeddingStore.defaultPath == expected)
+    @Test("the store opens where the host's path layer places the vision database")
+    func opensWhereTheLayerSaysSo() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "vision-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paths = try AIKitPaths.layer(root: root)
+        let store = try EmbeddingStore(paths: paths)
+        let battles = try BattleStore(paths: paths)
+        #expect(store.path == battles.path)
+        #expect(store.path.hasPrefix(root.path))
+        #expect(!store.path.contains(".shikki"))
     }
 }
 
