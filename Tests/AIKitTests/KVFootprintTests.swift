@@ -1,3 +1,4 @@
+import CoreKit
 import Foundation
 import Testing
 
@@ -7,7 +8,7 @@ import Testing
 struct KVFootprintTests {
     /// Minted, never a raw literal: the keys are the ones a Hugging Face config carries.
     static func config(_ fields: [String: Any]) -> Data {
-        (try? JSONSerialization.data(withJSONObject: fields)) ?? Data()
+        (try? JSONCodec().encode(JSONValue(untyped: fields))) ?? Data()
     }
 
     private let llama8B = config(

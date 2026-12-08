@@ -1,3 +1,4 @@
+import CoreKit
 import Foundation
 
 /// The shape of a transformer's key/value cache, read from the model's own
@@ -28,22 +29,51 @@ package struct KVCacheGeometry: Sendable, Equatable {
     /// language model under `text_config`. Nil when a field is missing: an
     /// unknown geometry is "unmeasured", never "free".
     package init?(configJSON: Data) {
-        guard let root = try? JSONSerialization.jsonObject(with: configJSON) as? [String: Any] else {
+        let config: ModelConfig
+        do {
+            let codec = JSONCodec()
+            config = try codec.decode(NestedModelConfig.self, from: configJSON).textConfig
+                ?? codec.decode(ModelConfig.self, from: configJSON)
+        } catch {
             return nil
         }
-        let config = (root["text_config"] as? [String: Any]) ?? root
-        guard let layers = config["num_hidden_layers"] as? Int else { return nil }
-        let heads = config["num_attention_heads"] as? Int
-        guard let kvHeads = (config["num_key_value_heads"] as? Int) ?? heads else { return nil }
+        guard let layers = config.numHiddenLayers else { return nil }
+        let heads = config.numAttentionHeads
+        guard let kvHeads = config.numKeyValueHeads ?? heads else { return nil }
         let headDim: Int
-        if let declared = config["head_dim"] as? Int {
+        if let declared = config.headDim {
             headDim = declared
-        } else if let hidden = config["hidden_size"] as? Int, let heads, heads > 0 {
+        } else if let hidden = config.hiddenSize, let heads, heads > 0 {
             headDim = hidden / heads
         } else {
             return nil
         }
         guard layers > 0, kvHeads > 0, headDim > 0 else { return nil }
         self.init(layers: layers, kvHeads: kvHeads, headDim: headDim)
+    }
+}
+
+/// The fields of a model's `config.json` the KV-cache geometry reads.
+private struct ModelConfig: Decodable {
+    let numHiddenLayers: Int?
+    let numAttentionHeads: Int?
+    let numKeyValueHeads: Int?
+    let headDim: Int?
+    let hiddenSize: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case numHiddenLayers = "num_hidden_layers"
+        case numAttentionHeads = "num_attention_heads"
+        case numKeyValueHeads = "num_key_value_heads"
+        case headDim = "head_dim"
+        case hiddenSize = "hidden_size"
+    }
+}
+
+private struct NestedModelConfig: Decodable {
+    let textConfig: ModelConfig?
+
+    enum CodingKeys: String, CodingKey {
+        case textConfig = "text_config"
     }
 }

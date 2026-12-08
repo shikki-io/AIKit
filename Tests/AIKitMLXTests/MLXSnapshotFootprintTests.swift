@@ -1,3 +1,4 @@
+import CoreKit
 import Foundation
 import Testing
 
@@ -10,7 +11,7 @@ struct MLXSnapshotFootprintTests {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try Data(count: weightsBytes).write(to: dir.appendingPathComponent("model.safetensors"))
-        try JSONSerialization.data(withJSONObject: config).write(to: dir.appendingPathComponent("config.json"))
+        try JSONCodec().encode(JSONValue(untyped: config)).write(to: dir.appendingPathComponent("config.json"))
         return dir
     }
 
