@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 (2026-12-08): an on-device model must fit with its KV cache and system headroom
+
+### Fixed (#22, brought to `develop` by #34)
+
+- **iOS memory budget:** the free memory a model may use now keeps headroom for the system, not only the process ceiling. An 8 GB iPad with an 8 GB process ceiling refused nothing and was killed for `vm-pageshortage`; it now refuses an 8B model and still takes a 3B.
+- **KV cache counted:** a model's footprint is its weights plus the KV cache for its context plus overhead, read from `config.json`.
+- **MLX:** a local or downloaded snapshot is measured before any of it is mapped.
+
 ## 0.8.0 (2026-12-08): an agent CLI launches through AIKit
 
 ### Added (#31)
