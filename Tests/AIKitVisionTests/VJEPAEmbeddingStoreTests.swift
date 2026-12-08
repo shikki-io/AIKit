@@ -17,9 +17,9 @@ struct VJEPAEmbeddingStoreTests {
     // MARK: - Schema
 
     @Test("EmbeddingStore creates video_embeddings table with correct schema")
-    func schema() throws {
+    func schema() async throws {
         let store = try EmbeddingStore(path: ":memory:")
-        let cols = try store.dumpSchema()
+        let cols = try await store.dumpSchema()
         // Required columns per spec §5 Phase 2 deliverable 3.
         for column in ["id", "video_id", "source_path", "embedding", "frame_count", "model_version", "created_at"] {
             #expect(cols.contains(column), "missing column: \(column)")
@@ -29,20 +29,20 @@ struct VJEPAEmbeddingStoreTests {
     // MARK: - Round-trip
 
     @Test("EmbeddingStore persists and retrieves a video embedding round-trip")
-    func roundTrip() throws {
+    func roundTrip() async throws {
         let store = try EmbeddingStore(path: ":memory:")
         let embedding = VJEPAEmbedding(
             frameCount: 8,
             featureDim: 768,
             data: (0..<(8 * 768)).map { Float($0) * 1e-3 }
         )
-        let id = try store.insert(
+        let id = try await store.insert(
             videoId: "debug-session-001",
             sourcePath: "debug-session.mov",
             embedding: embedding,
             modelVersion: "vjepa2-vitb16-v2.1"
         )
-        let round = try #require(try store.fetch(id: id))
+        let round = try await #require(try await store.fetch(id: id))
         #expect(round.videoId == "debug-session-001")
         #expect(round.sourcePath == "debug-session.mov")
         #expect(round.modelVersion == "vjepa2-vitb16-v2.1")
@@ -56,39 +56,39 @@ struct VJEPAEmbeddingStoreTests {
     }
 
     @Test("EmbeddingStore fetch returns nil when id is absent")
-    func fetchMissing() throws {
+    func fetchMissing() async throws {
         let store = try EmbeddingStore(path: ":memory:")
-        let result = try store.fetch(id: 99_999)
+        let result = try await store.fetch(id: 99_999)
         #expect(result == nil)
     }
 
     @Test("EmbeddingStore.all returns every inserted row")
-    func allRows() throws {
+    func allRows() async throws {
         let store = try EmbeddingStore(path: ":memory:")
         for i in 0..<5 {
             let emb = VJEPAEmbedding(
                 frameCount: 2, featureDim: 4,
                 data: [Float(i), 0.5, -0.25, 1.0, 2.0, 3.0, 4.0, 5.0]
             )
-            _ = try store.insert(
+            _ = try await store.insert(
                 videoId: "clip-\(i)",
                 sourcePath: "clip-\(i).mov",
                 embedding: emb,
                 modelVersion: "vjepa2-vitb16-v2.1"
             )
         }
-        let all = try store.all()
+        let all = try await store.all()
         #expect(all.count == 5)
     }
 
     @Test("EmbeddingStore.count reflects row count")
-    func count() throws {
+    func count() async throws {
         let store = try EmbeddingStore(path: ":memory:")
-        #expect(try store.count() == 0)
+        #expect(try await store.count() == 0)
         let emb = VJEPAEmbedding(frameCount: 1, featureDim: 2, data: [1.0, 2.0])
-        _ = try store.insert(videoId: "v1", sourcePath: "a.mov", embedding: emb, modelVersion: "v2.1")
-        _ = try store.insert(videoId: "v2", sourcePath: "b.mov", embedding: emb, modelVersion: "v2.1")
-        #expect(try store.count() == 2)
+        _ = try await store.insert(videoId: "v1", sourcePath: "a.mov", embedding: emb, modelVersion: "v2.1")
+        _ = try await store.insert(videoId: "v2", sourcePath: "b.mov", embedding: emb, modelVersion: "v2.1")
+        #expect(try await store.count() == 2)
     }
 
     @Test("EmbeddingStore defaults to ~/.shikki/vision/embeddings.sqlite (BR-20)") // resolver-exempt: test description string

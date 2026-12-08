@@ -38,7 +38,7 @@ struct VJEPAEmbeddingRetrieverTests {
         return VJEPAEmbedding(frameCount: frames, featureDim: dim, data: flat)
     }
 
-    private static func seededStore() throws -> EmbeddingStore {
+    private static func seededStore() async throws -> EmbeddingStore {
         let store = try EmbeddingStore(path: ":memory:")
         // Three embeddings with distinct principal direction:
         // A lies along e0, B along e1, C along e2.
@@ -46,9 +46,9 @@ struct VJEPAEmbeddingRetrieverTests {
         let clipA = embedding(frames: 2, dim: dim, base: [1.0, 0.01, 0.01, 0.01])
         let clipB = embedding(frames: 2, dim: dim, base: [0.01, 1.0, 0.01, 0.01])
         let clipC = embedding(frames: 2, dim: dim, base: [0.01, 0.01, 1.0, 0.01])
-        _ = try store.insert(videoId: "A", sourcePath: "a.mov", embedding: clipA, modelVersion: "v2.1")
-        _ = try store.insert(videoId: "B", sourcePath: "b.mov", embedding: clipB, modelVersion: "v2.1")
-        _ = try store.insert(videoId: "C", sourcePath: "c.mov", embedding: clipC, modelVersion: "v2.1")
+        _ = try await store.insert(videoId: "A", sourcePath: "a.mov", embedding: clipA, modelVersion: "v2.1")
+        _ = try await store.insert(videoId: "B", sourcePath: "b.mov", embedding: clipB, modelVersion: "v2.1")
+        _ = try await store.insert(videoId: "C", sourcePath: "c.mov", embedding: clipC, modelVersion: "v2.1")
         return store
     }
 
@@ -80,12 +80,12 @@ struct VJEPAEmbeddingRetrieverTests {
     // MARK: - Top-K retrieval
 
     @Test("EmbeddingRetriever returns clip A as nearest for an A-like query (BR: top-K ranking)")
-    func topKNearestA() throws {
-        let store = try Self.seededStore()
+    func topKNearestA() async throws {
+        let store = try await Self.seededStore()
         let retriever = EmbeddingRetriever(store: store)
         // Query close to clip A's direction.
         let query = Self.embedding(frames: 1, dim: 4, base: [0.9, 0.02, 0.02, 0.0])
-        let results = try retriever.topK(query: query, k: 3)
+        let results = try await retriever.topK(query: query, k: 3)
         #expect(results.count == 3)
         #expect(results[0].record.videoId == "A")
         #expect(results[0].similarity > results[1].similarity)
@@ -93,38 +93,38 @@ struct VJEPAEmbeddingRetrieverTests {
     }
 
     @Test("EmbeddingRetriever nearest neighbor picks B when query lies along e1")
-    func nearestB() throws {
-        let store = try Self.seededStore()
+    func nearestB() async throws {
+        let store = try await Self.seededStore()
         let retriever = EmbeddingRetriever(store: store)
         let query = Self.embedding(frames: 1, dim: 4, base: [0.01, 1.0, 0.05, 0.0])
-        let nearest = try #require(try retriever.nearest(query: query))
+        let nearest = try await #require(try await retriever.nearest(query: query))
         #expect(nearest.record.videoId == "B")
     }
 
     @Test("EmbeddingRetriever nearest returns nil on empty store")
-    func emptyStore() throws {
+    func emptyStore() async throws {
         let store = try EmbeddingStore(path: ":memory:")
         let retriever = EmbeddingRetriever(store: store)
         let query = Self.embedding(frames: 1, dim: 4, base: [1, 0, 0, 0])
-        #expect(try retriever.nearest(query: query) == nil)
+        #expect(try await retriever.nearest(query: query) == nil)
     }
 
     @Test("EmbeddingRetriever.topK truncates to requested k")
-    func topKTruncates() throws {
-        let store = try Self.seededStore()
+    func topKTruncates() async throws {
+        let store = try await Self.seededStore()
         let retriever = EmbeddingRetriever(store: store)
         let query = Self.embedding(frames: 1, dim: 4, base: [1, 0, 0, 0])
-        let results = try retriever.topK(query: query, k: 2)
+        let results = try await retriever.topK(query: query, k: 2)
         #expect(results.count == 2)
     }
 
     @Test("EmbeddingRetriever mean-pools frame-level embeddings before comparison")
-    func meanPoolContract() throws {
-        let store = try Self.seededStore()
+    func meanPoolContract() async throws {
+        let store = try await Self.seededStore()
         let retriever = EmbeddingRetriever(store: store)
         let queryFlat = Self.meanPool(Self.embedding(frames: 8, dim: 4, base: [1.0, 0.01, 0.01, 0.01]))
         #expect(queryFlat.count == 4)
-        let nearest = try #require(try retriever.nearestByVector(query: queryFlat))
+        let nearest = try await #require(try await retriever.nearestByVector(query: queryFlat))
         #expect(nearest.record.videoId == "A")
     }
 }

@@ -144,9 +144,9 @@ public actor VJEPANode {
 
     /// Embed already-preprocessed frames. Synchronous because the backend is
     /// pure CPU/GPU compute. Latency is recorded for heartbeat P50.
-    nonisolated public func embed(frames: VideoFrameTensor) throws -> VJEPAEmbedding {
+    nonisolated public func embed(frames: VideoFrameTensor) async throws -> VJEPAEmbedding {
         let start = Date()
-        let embedding = try inference.embed(frames: frames)
+        let embedding = try await inference.embed(frames: frames)
         let ms = Int(Date().timeIntervalSince(start) * 1000)
         Task { await self.recordLatency(ms) }
         return embedding

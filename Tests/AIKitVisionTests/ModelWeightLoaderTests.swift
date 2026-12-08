@@ -51,7 +51,7 @@ struct ModelWeightLoaderTests {
 
         let resolved = try await loader.resolve(descriptor)
         #expect(resolved == expectedPath)
-        #expect(fetcher.calls == 0)  // no download — cache hit
+        #expect(await fetcher.calls == 0)  // no download — cache hit
     }
 
     // MARK: Download when missing
@@ -71,7 +71,7 @@ struct ModelWeightLoaderTests {
         let (loader, cacheDir) = makeLoader(fetcher: fetcher)
         let resolved = try await loader.resolve(descriptor)
 
-        #expect(fetcher.calls == 1)
+        #expect(await fetcher.calls == 1)
         #expect(FileManager.default.fileExists(atPath: resolved.path))
         let written = try Data(contentsOf: resolved)
         #expect(written == payload)
@@ -129,14 +129,14 @@ struct ModelWeightLoaderTests {
         let resolved = try await loader.resolve(descriptor)
         let written = try Data(contentsOf: resolved)
         #expect(written == full)
-        #expect(fetcher.calls == 1)
-        #expect(fetcher.lastRangeStart == 2048)
+        #expect(await fetcher.calls == 1)
+        #expect(await fetcher.lastRangeStart == 2048)
     }
 }
 
 // MARK: - Stub HTTP fetcher
 
-final class StubHTTPFetcher: ModelWeightHTTPFetcher, @unchecked Sendable {
+actor StubHTTPFetcher: ModelWeightHTTPFetcher {
     let body: Data
     let respectsRange: Bool
     private(set) var calls: Int = 0

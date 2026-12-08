@@ -54,66 +54,66 @@ struct VJEPAEmbeddingAdaptiveRouterTests {
     // MARK: Step 23 — router is undecided before threshold
 
     @Test("router returns undecided when fewer battles than minBattlesForDecision")
-    func undecidedBelowThreshold() {
+    func undecidedBelowThreshold() async {
         let router = AdaptiveVisionRouter(minBattlesForDecision: 3, decisionThreshold: 0.3)
-        router.record(makeMetrics(taskId: "t1", category: "error-detection", winner: .providerA))
-        router.record(makeMetrics(taskId: "t2", category: "error-detection", winner: .providerA))
-        #expect(router.route(for: "error-detection") == .undecided)
+        await router.record(makeMetrics(taskId: "t1", category: "error-detection", winner: .providerA))
+        await router.record(makeMetrics(taskId: "t2", category: "error-detection", winner: .providerA))
+        #expect(await router.route(for: "error-detection") == .undecided)
     }
 
     // MARK: Step 24 — router switches after N clear wins
 
     @Test("router switches to provider A after N battles show clear winner")
-    func switchesToA() {
+    func switchesToA() async {
         let router = AdaptiveVisionRouter(minBattlesForDecision: 3, decisionThreshold: 0.3)
         for i in 0..<5 {
-            router.record(makeMetrics(taskId: "t\(i)", category: "error-detection", winner: .providerA))
+            await router.record(makeMetrics(taskId: "t\(i)", category: "error-detection", winner: .providerA))
         }
-        #expect(router.route(for: "error-detection") == .providerA)
+        #expect(await router.route(for: "error-detection") == .providerA)
     }
 
     @Test("router switches to provider B after N battles show clear winner")
-    func switchesToB() {
+    func switchesToB() async {
         let router = AdaptiveVisionRouter(minBattlesForDecision: 3, decisionThreshold: 0.3)
         for i in 0..<5 {
-            router.record(makeMetrics(taskId: "t\(i)", category: "ui-identification", winner: .providerB))
+            await router.record(makeMetrics(taskId: "t\(i)", category: "ui-identification", winner: .providerB))
         }
-        #expect(router.route(for: "ui-identification") == .providerB)
+        #expect(await router.route(for: "ui-identification") == .providerB)
     }
 
     @Test("router stays undecided when wins are split close to 50/50")
-    func undecidedOnSplit() {
+    func undecidedOnSplit() async {
         let router = AdaptiveVisionRouter(minBattlesForDecision: 3, decisionThreshold: 0.3)
-        router.record(makeMetrics(taskId: "t1", category: "split", winner: .providerA))
-        router.record(makeMetrics(taskId: "t2", category: "split", winner: .providerB))
-        router.record(makeMetrics(taskId: "t3", category: "split", winner: .providerA))
-        router.record(makeMetrics(taskId: "t4", category: "split", winner: .providerB))
-        #expect(router.route(for: "split") == .undecided)
+        await router.record(makeMetrics(taskId: "t1", category: "split", winner: .providerA))
+        await router.record(makeMetrics(taskId: "t2", category: "split", winner: .providerB))
+        await router.record(makeMetrics(taskId: "t3", category: "split", winner: .providerA))
+        await router.record(makeMetrics(taskId: "t4", category: "split", winner: .providerB))
+        #expect(await router.route(for: "split") == .undecided)
     }
 
     // MARK: Per-category isolation
 
     @Test("router tracks win rate per category independently")
-    func perCategoryIsolation() {
+    func perCategoryIsolation() async {
         let router = AdaptiveVisionRouter(minBattlesForDecision: 3, decisionThreshold: 0.3)
         for i in 0..<5 {
-            router.record(makeMetrics(taskId: "a\(i)", category: "error-detection", winner: .providerA))
+            await router.record(makeMetrics(taskId: "a\(i)", category: "error-detection", winner: .providerA))
         }
         for i in 0..<5 {
-            router.record(makeMetrics(taskId: "b\(i)", category: "ui-identification", winner: .providerB))
+            await router.record(makeMetrics(taskId: "b\(i)", category: "ui-identification", winner: .providerB))
         }
-        #expect(router.route(for: "error-detection") == .providerA)
-        #expect(router.route(for: "ui-identification") == .providerB)
-        #expect(router.route(for: "unseen-category") == .undecided)
+        #expect(await router.route(for: "error-detection") == .providerA)
+        #expect(await router.route(for: "ui-identification") == .providerB)
+        #expect(await router.route(for: "unseen-category") == .undecided)
     }
 
     // MARK: Snapshot API
 
     @Test("winRates returns per-category summary")
-    func winRatesSnapshot() throws {
+    func winRatesSnapshot() async throws {
         let router = AdaptiveVisionRouter()
         for i in 0..<3 {
-            router.record(makeMetrics(
+            await router.record(makeMetrics(
                 taskId: "t\(i)",
                 category: "error-detection",
                 winner: .providerA,
@@ -121,9 +121,9 @@ struct VJEPAEmbeddingAdaptiveRouterTests {
                 scoreB: 0.2
             ))
         }
-        router.record(makeMetrics(taskId: "d1", category: "error-detection", winner: .draw))
+        await router.record(makeMetrics(taskId: "d1", category: "error-detection", winner: .draw))
 
-        let rates = router.winRates()
+        let rates = await router.winRates()
         #expect(rates.count == 1)
         let rate = try #require(rates.first)
         #expect(rate.category == "error-detection")
@@ -137,7 +137,7 @@ struct VJEPAEmbeddingAdaptiveRouterTests {
     // MARK: Threshold config
 
     @Test("custom decisionThreshold makes router more conservative")
-    func conservativeThreshold() {
+    func conservativeThreshold() async {
         // 60/40 split with threshold 0.3 → undecided; with threshold 0.15 → A.
         let batch: [BattleMetrics] = (0..<10).map { i in
             makeMetrics(
@@ -147,25 +147,29 @@ struct VJEPAEmbeddingAdaptiveRouterTests {
             )
         }
         let strict = AdaptiveVisionRouter(minBattlesForDecision: 3, decisionThreshold: 0.3)
-        strict.recordAll(batch)
-        #expect(strict.route(for: "c") == .undecided)
+        await strict.recordAll(batch)
+        #expect(await strict.route(for: "c") == .undecided)
 
         let lax = AdaptiveVisionRouter(minBattlesForDecision: 3, decisionThreshold: 0.15)
-        lax.recordAll(batch)
-        #expect(lax.route(for: "c") == .providerA)
+        await lax.recordAll(batch)
+        #expect(await lax.route(for: "c") == .providerA)
     }
 
     // MARK: Regression — recordAll order is irrelevant
 
     @Test("recordAll produces the same route as sequential record")
-    func batchAndSequentialAgree() {
+    func batchAndSequentialAgree() async {
         let batch: [BattleMetrics] = (0..<5).map { i in
             makeMetrics(taskId: "t\(i)", category: "x", winner: .providerA)
         }
         let r1 = AdaptiveVisionRouter()
-        batch.forEach { r1.record($0) }
+        for metrics in batch {
+            await r1.record(metrics)
+        }
         let r2 = AdaptiveVisionRouter()
-        r2.recordAll(batch)
-        #expect(r1.route(for: "x") == r2.route(for: "x"))
+        await r2.recordAll(batch)
+        let sequential = await r1.route(for: "x")
+        let batched = await r2.route(for: "x")
+        #expect(sequential == batched)
     }
 }

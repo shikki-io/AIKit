@@ -90,9 +90,9 @@ struct VJEPAEmbeddingCommunityAggregatorTests {
     // MARK: Aggregation shape
 
     @Test("aggregation rolls per-category win rates + totals")
-    func aggregationRollsUp() {
+    func aggregationRollsUp() async {
         let agg = CommunityBattleAggregator()
-        let report = agg.aggregate(
+        let report = await agg.aggregate(
             battles: Self.sampleBatch(),
             nodeId: "node-xyz",
             now: Date(timeIntervalSince1970: 1_700_000_100)
@@ -110,9 +110,9 @@ struct VJEPAEmbeddingCommunityAggregatorTests {
     // MARK: Payload strips raw embeddings + per-task answers
 
     @Test("community payload does not leak per-battle metrics or answers")
-    func payloadStripsRawBattles() throws {
+    func payloadStripsRawBattles() async throws {
         let agg = CommunityBattleAggregator()
-        let report = agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz")
+        let report = await agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz")
         let data = try agg.encode(report)
         let json = String(data: data, encoding: .utf8) ?? ""
         // No battle_id or taskId leakage — raw BattleMetrics records must not
@@ -133,7 +133,7 @@ struct VJEPAEmbeddingCommunityAggregatorTests {
     @Test("publish emits bytes on the shikki.community.vision_battles subject")
     func publishEmitsOnSubject() async throws {
         let agg = CommunityBattleAggregator()
-        let report = agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz")
+        let report = await agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz")
         let publisher = RecordingPublisher()
         try await agg.publish(report, via: publisher)
         let published = await publisher.snapshot()
@@ -147,11 +147,11 @@ struct VJEPAEmbeddingCommunityAggregatorTests {
     // MARK: Determinism
 
     @Test("two aggregations over the same batch encode to identical bytes")
-    func encodeDeterministic() throws {
+    func encodeDeterministic() async throws {
         let agg = CommunityBattleAggregator()
         let now = Date(timeIntervalSince1970: 1_700_000_100)
-        let a = agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz", now: now)
-        let b = agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz", now: now)
+        let a = await agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz", now: now)
+        let b = await agg.aggregate(battles: Self.sampleBatch(), nodeId: "node-xyz", now: now)
         let da = try agg.encode(a)
         let db = try agg.encode(b)
         #expect(da == db)

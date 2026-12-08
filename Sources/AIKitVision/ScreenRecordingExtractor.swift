@@ -36,13 +36,13 @@ public struct ScreenRecordingExtractor: Sendable {
     ) async throws -> VideoEmbeddingRecord {
         let embedding = try await node.embed(videoAt: url)
         let vid = videoId ?? Self.defaultVideoId(for: url)
-        let id = try store.insert(
+        let id = try await store.insert(
             videoId: vid,
             sourcePath: url.path,
             embedding: embedding,
             modelVersion: node.modelVersion
         )
-        guard let record = try store.fetch(id: id) else {
+        guard let record = try await store.fetch(id: id) else {
             throw EmbeddingStoreError.corrupt("insert succeeded but fetch returned nil for id=\(id)")
         }
         return record

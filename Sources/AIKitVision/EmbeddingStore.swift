@@ -79,11 +79,11 @@ public struct VideoEmbeddingRecord: Sendable, Equatable {
 /// an internal lock. Not an actor for the same reason as `SQLiteStore` in
 /// ShikkiTestRunner — synchronous init + throwing mutators are simpler and
 /// match the existing workspace pattern.
-public final class EmbeddingStore: @unchecked Sendable {
+public actor EmbeddingStore {
 
-    private let db: OpaquePointer
-    private let lock = NSLock()
-    public let path: String
+    private let connection: SQLiteConnection
+    private var db: OpaquePointer { connection.pointer }
+    nonisolated public let path: String
 
     // MARK: Default path (BR-20)
 
@@ -119,18 +119,14 @@ public final class EmbeddingStore: @unchecked Sendable {
             if let h = handle { sqlite3_close(h) }
             throw EmbeddingStoreError.openFailed(msg)
         }
-        db = opened
-        try executeRaw("PRAGMA journal_mode=WAL")
-        try createSchema()
-    }
-
-    deinit {
-        sqlite3_close(db)
+        connection = SQLiteConnection(opened)
+        try Self.executeRaw("PRAGMA journal_mode=WAL", on: opened)
+        try Self.createSchema(on: opened)
     }
 
     // MARK: Schema
 
-    private func createSchema() throws {
+    private static func createSchema(on db: OpaquePointer) throws {
         let ddl = """
         CREATE TABLE IF NOT EXISTS video_embeddings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -147,13 +143,12 @@ public final class EmbeddingStore: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS idx_video_embeddings_created_at
             ON video_embeddings(created_at);
         """
-        try executeRaw(ddl)
+        try executeRaw(ddl, on: db)
     }
 
     /// Returns the list of column names in `video_embeddings`. Used by the
     /// schema test; also handy for `shi vision status`.
     public func dumpSchema() throws -> [String] {
-        lock.lock(); defer { lock.unlock() }
         var cols: [String] = []
         var stmt: OpaquePointer?
         let sql = "PRAGMA table_info(video_embeddings)"
@@ -180,8 +175,6 @@ public final class EmbeddingStore: @unchecked Sendable {
         embedding: VJEPAEmbedding,
         modelVersion: String
     ) throws -> Int64 {
-        lock.lock(); defer { lock.unlock() }
-
         let sql = """
         INSERT INTO video_embeddings
           (video_id, source_path, embedding, frame_count, feature_dim, model_version)
@@ -217,8 +210,6 @@ public final class EmbeddingStore: @unchecked Sendable {
     // MARK: Fetch one
 
     public func fetch(id: Int64) throws -> VideoEmbeddingRecord? {
-        lock.lock(); defer { lock.unlock() }
-
         let sql = """
         SELECT id, video_id, source_path, embedding, frame_count, feature_dim,
                model_version, created_at
@@ -243,8 +234,6 @@ public final class EmbeddingStore: @unchecked Sendable {
     // MARK: Fetch all
 
     public func all() throws -> [VideoEmbeddingRecord] {
-        lock.lock(); defer { lock.unlock() }
-
         let sql = """
         SELECT id, video_id, source_path, embedding, frame_count, feature_dim,
                model_version, created_at
@@ -267,7 +256,6 @@ public final class EmbeddingStore: @unchecked Sendable {
     // MARK: Count
 
     public func count() throws -> Int {
-        lock.lock(); defer { lock.unlock() }
         var stmt: OpaquePointer?
         let sql = "SELECT COUNT(*) FROM video_embeddings"
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
@@ -282,7 +270,7 @@ public final class EmbeddingStore: @unchecked Sendable {
 
     // MARK: Execute raw (schema DDL)
 
-    private func executeRaw(_ sql: String) throws {
+    private static func executeRaw(_ sql: String, on db: OpaquePointer) throws {
         var err: UnsafeMutablePointer<CChar>?
         if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
             let msg = err.map { String(cString: $0) } ?? "unknown"

@@ -73,12 +73,12 @@ public struct CommunityBattleAggregator: Sendable {
         battles: [BattleMetrics],
         nodeId: String,
         now: Date = Date()
-    ) -> CommunityBattleReport {
+    ) async -> CommunityBattleReport {
         // Per-category roll-up via a private router. Cheaper than reaching
         // into `AdaptiveVisionRouter`'s internals.
         let router = AdaptiveVisionRouter(minBattlesForDecision: 1, decisionThreshold: 0)
-        router.recordAll(battles)
-        let categories = router.winRates()
+        await router.recordAll(battles)
+        let categories = await router.winRates()
 
         let energy = battles.reduce(0.0) { $0 + $1.providerA.energyWh + $1.providerB.energyWh }
         let tokens = battles.reduce(0.0) { $0 + $1.providerA.tokenCostUSD + $1.providerB.tokenCostUSD }

@@ -65,8 +65,8 @@ struct DINOv2ModelCacheTests {
         #expect(readBack == payload)
 
         // Second resolve is a cache hit — no extra fetch.
-        let callsAfterFirst = fetcher.calls
+        let callsAfterFirst = await fetcher.calls
         _ = try await loader.resolve(descriptor)
-        #expect(fetcher.calls == callsAfterFirst, "second resolve should hit the cache")
+        #expect(await fetcher.calls == callsAfterFirst, "second resolve should hit the cache")
     }
 }

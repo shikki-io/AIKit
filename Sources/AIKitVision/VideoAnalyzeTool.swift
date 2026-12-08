@@ -98,7 +98,7 @@ public struct VideoAnalyzeTool: Sendable {
             videoId: input.videoId
         )
         // Nearest neighbours, excluding the record we just inserted.
-        let all = try retriever.topK(query: record.embedding, k: input.topK + 1)
+        let all = try await retriever.topK(query: record.embedding, k: input.topK + 1)
         let neighbors = all
             .filter { $0.record.id != record.id }
             .prefix(input.topK)

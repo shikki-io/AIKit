@@ -41,7 +41,7 @@ struct VJEPAInferenceNodeTests {
     }
 
     @Test("VJEPANode.embed returns [T, 768] embedding for preprocessed frames")
-    func embedFramesReturnsShape() throws {
+    func embedFramesReturnsShape() async throws {
         let node = Self.makeNode()
         let frames = VideoFrameTensor(
             frameCount: 4,
@@ -50,7 +50,7 @@ struct VJEPAInferenceNodeTests {
             width: 224,
             data: [Float](repeating: 0.1, count: 4 * 3 * 224 * 224)
         )
-        let embedding = try node.embed(frames: frames)
+        let embedding = try await node.embed(frames: frames)
         #expect(embedding.frameCount == 4)
         #expect(embedding.featureDim == 768)
         #expect(embedding.data.count == 4 * 768)

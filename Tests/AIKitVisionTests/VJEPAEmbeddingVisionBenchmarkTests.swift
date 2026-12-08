@@ -91,10 +91,10 @@ struct VJEPAEmbeddingVisionBenchmarkTests {
 
         let tasks = VisionBenchmark.starterCorpus().map(\.task)
         let results = try await arena.runAll(tasks)
-        try store.insertAll(results)
+        try await store.insertAll(results)
 
-        #expect(try store.count() == 10)
-        let fetched = try store.all()
+        #expect(try await store.count() == 10)
+        let fetched = try await store.all()
         #expect(Set(fetched.map(\.taskId)) == Set(results.map(\.taskId)))
     }
 
@@ -111,12 +111,12 @@ struct VJEPAEmbeddingVisionBenchmarkTests {
 
         let tasks = VisionBenchmark.starterCorpus().map(\.task)
         let results = try await arena.runAll(tasks)
-        router.recordAll(results)
+        await router.recordAll(results)
 
-        #expect(router.route(for: "ui-identification") == .providerA)
-        #expect(router.route(for: "error-detection") == .providerA)
-        #expect(router.route(for: "action-performed") == .providerA)
-        #expect(router.route(for: "never-seen") == .undecided)
+        #expect(await router.route(for: "ui-identification") == .providerA)
+        #expect(await router.route(for: "error-detection") == .providerA)
+        #expect(await router.route(for: "action-performed") == .providerA)
+        #expect(await router.route(for: "never-seen") == .undecided)
     }
 
     @Test("router flips to provider B when LLM dominates raw accuracy without cost")
@@ -148,10 +148,10 @@ struct VJEPAEmbeddingVisionBenchmarkTests {
 
         let tasks = VisionBenchmark.starterCorpus().map(\.task)
         let results = try await arena.runAll(tasks)
-        router.recordAll(results)
+        await router.recordAll(results)
 
-        #expect(router.route(for: "ui-identification") == .providerB)
-        #expect(router.route(for: "error-detection") == .providerB)
+        #expect(await router.route(for: "ui-identification") == .providerB)
+        #expect(await router.route(for: "error-detection") == .providerB)
     }
 
     // MARK: Cost telemetry emitted per task (BR-22)
