@@ -5,7 +5,6 @@ import Testing
 
 // MARK: - ClaudeSessionIndexTests
 //
-// Spec: shi-crash-resilience-db-ssot-session-index-auto-recovery-2026-07-17.md
 // Wave W1 — "Global session picker (kill the CWD trap)".
 //
 // Covers:

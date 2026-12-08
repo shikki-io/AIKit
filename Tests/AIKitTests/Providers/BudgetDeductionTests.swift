@@ -1,10 +1,9 @@
 import Foundation
-@testable import AIKit
 import Testing
+@testable import AIKit
 
 // MARK: - BudgetDeductionTests
 //
-// W4 tests for `BudgetLedger` — the per-provider token-deduction half.
 //
 // Covers:
 //   - Deductions accumulate across calls.
