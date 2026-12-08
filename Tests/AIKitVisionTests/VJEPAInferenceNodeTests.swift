@@ -3,7 +3,6 @@
 // semantics and returns embeddings.
 // TDDP step 15 (RED) + step 16 (GREEN): heartbeat payload with model metadata.
 //
-// Spec: features/shikki-vjepa-mlx-node.md §5 Phase 2 + BR-06 + BR-16.
 
 #if canImport(AVFoundation)
 import AVFoundation
@@ -79,9 +78,8 @@ struct VJEPAInferenceNodeTests {
         #expect(hb.metadata.memoryPeakMB >= 0)
     }
 
-    @Test("VJEPANode heartbeat registers as provider NodeKind on correct subject")
-    func heartbeatSubject() {
-        #expect(VJEPANode.heartbeatSubject == "shikki.arena.nodes.heartbeat")
+    @Test("the node registers as a provider")
+    func registersAsProvider() {
         #expect(VJEPANode.nodeKind == "provider")
     }
 
@@ -92,7 +90,7 @@ struct VJEPAInferenceNodeTests {
         try await node.publishHeartbeat(via: recorder)
         let published = await recorder.captured()
         #expect(published.count == 1)
-        #expect(published.first?.subject == "shikki.arena.nodes.heartbeat")
+        #expect(published.first?.message == .nodeHeartbeat)
         #expect(published.first?.payload.isEmpty == false)
     }
 }
@@ -101,14 +99,14 @@ struct VJEPAInferenceNodeTests {
 
 final actor RecordingVisionNATSClient: VisionNATSPublisher {
     struct Published: Sendable, Equatable {
-        let subject: String
+        let message: VisionMessage
         let payload: Data
     }
 
     private var messages: [Published] = []
 
-    func publish(_ data: Data, subject: String) async throws {
-        messages.append(Published(subject: subject, payload: data))
+    func publish(_ data: Data, as message: VisionMessage) async throws {
+        messages.append(Published(message: message, payload: data))
     }
 
     var isConnected: Bool { true }

@@ -27,8 +27,6 @@ import Foundation
 
 public struct CommunityBattleReport: Codable, Sendable, Equatable {
 
-    public static let subject: String = "shikki.community.vision_battles"
-
     public let corpusVersion: String
     public let anonymousNodeId: String
     public let totalBattles: Int
@@ -110,7 +108,7 @@ public struct CommunityBattleAggregator: Sendable {
         via publisher: VisionNATSPublisher
     ) async throws {
         let data = try encode(report)
-        try await publisher.publish(data, subject: CommunityBattleReport.subject)
+        try await publisher.publish(data, as: .communityBattles)
     }
 
     // MARK: Anonymisation
