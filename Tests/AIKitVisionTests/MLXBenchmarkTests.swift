@@ -4,7 +4,7 @@
 // See features/shikki-vjepa-mlx-node.md §5 Phase 1 deliverable 8 + §10
 // (target <500ms for 16 frames on M1; M2 Max roughly 2-3x faster).
 //
-// Gated behind SHIKKI_MLX_TESTS=1 so the regular fast suite stays inside
+// Gated behind AIKIT_MLX_TESTS=1 so the regular fast suite stays inside
 // the 2-minute kagami budget. The number is recorded in the commit body.
 
 #if canImport(AVFoundation) && canImport(MLX)
@@ -15,14 +15,14 @@ import Testing
 @testable import AIKitVision
 
 private let mlxBenchEnabled: Bool =
-    ProcessInfo.processInfo.environment["SHIKKI_MLX_TESTS"] == "1"
+    MLXRuntimeSettings().isOptedIn
 
 @Suite("MLXBenchmark")
 struct MLXBenchmarkTests {
 
     @Test(
         "16-frame MLX forward pass completes under the per-chip budget",
-        .enabled(if: mlxBenchEnabled, "gated behind SHIKKI_MLX_TESTS=1")
+        .enabled(if: mlxBenchEnabled, "gated behind AIKIT_MLX_TESTS=1")
     )
     func test_mlxSixteenFrameLatency() async throws {
         MLXVisionBackend.bootstrap()
