@@ -36,10 +36,10 @@ struct MLXBenchmarkTests {
         let backend = try MLXVisionBackend(encoder: encoder, seed: 7, device: .cpu)
 
         // Warm-up — materialise params + JIT-compile metal kernels.
-        _ = try backend.forward(frames: frames, encoder: encoder, mode: .dense)
+        _ = try await backend.forward(frames: frames, encoder: encoder, mode: .dense)
 
         let start = DispatchTime.now()
-        let out = try backend.forward(frames: frames, encoder: encoder, mode: .dense)
+        let out = try await backend.forward(frames: frames, encoder: encoder, mode: .dense)
         let elapsedMs = Double(
             DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds
         ) / 1_000_000.0

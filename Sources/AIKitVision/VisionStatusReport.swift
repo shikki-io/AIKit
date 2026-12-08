@@ -65,7 +65,7 @@ public struct VisionStatusReport: Codable, Sendable, Equatable {
     /// Compose a report from a live node + store.
     public static func make(node: VJEPANode, store: EmbeddingStore) async throws -> VisionStatusReport {
         let metadata = await node.makeMetadata()
-        let count = try store.count()
+        let count = try await store.count()
         return VisionStatusReport(
             modelLoaded: true,
             modelName: metadata.modelName,

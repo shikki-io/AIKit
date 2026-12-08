@@ -53,9 +53,9 @@ struct VJEPAEmbeddingBattleStoreTests {
     // MARK: Schema gate (BR-18)
 
     @Test("BattleStore creates vision_battles table with BR-18 schema")
-    func schemaMatchesBR18() throws {
+    func schemaMatchesBR18() async throws {
         let store = try BattleStore(path: ":memory:")
-        let cols = try store.dumpSchema()
+        let cols = try await store.dumpSchema()
         let expected = [
             "battle_id", "task_id", "task_category",
             "provider_a", "provider_b", "winner",
@@ -67,37 +67,37 @@ struct VJEPAEmbeddingBattleStoreTests {
     // MARK: Round-trip
 
     @Test("insert + fetch round-trips the full BattleMetrics payload")
-    func roundTripFetch() throws {
+    func roundTripFetch() async throws {
         let store = try BattleStore(path: ":memory:")
         let metrics = Self.sampleMetrics()
-        try store.insert(metrics)
-        let fetched = try #require(try store.fetch(battleId: metrics.battleId))
+        try await store.insert(metrics)
+        let fetched = try await #require(try await store.fetch(battleId: metrics.battleId))
         #expect(fetched == metrics)
     }
 
     @Test("all returns every inserted row in timestamp order")
-    func allReturnsInserted() throws {
+    func allReturnsInserted() async throws {
         let store = try BattleStore(path: ":memory:")
         let m1 = Self.sampleMetrics(battleId: "b-1")
         let m2 = Self.sampleMetrics(battleId: "b-2", category: "ui", winner: .providerB)
-        try store.insertAll([m1, m2])
-        let rows = try store.all()
+        try await store.insertAll([m1, m2])
+        let rows = try await store.all()
         #expect(rows.count == 2)
         #expect(rows.map(\.battleId).sorted() == ["b-1", "b-2"])
     }
 
     @Test("count reflects row count")
-    func countMatchesInserts() throws {
+    func countMatchesInserts() async throws {
         let store = try BattleStore(path: ":memory:")
-        try store.insert(Self.sampleMetrics(battleId: "b-1"))
-        try store.insert(Self.sampleMetrics(battleId: "b-2"))
-        #expect(try store.count() == 2)
+        try await store.insert(Self.sampleMetrics(battleId: "b-1"))
+        try await store.insert(Self.sampleMetrics(battleId: "b-2"))
+        #expect(try await store.count() == 2)
     }
 
     // MARK: BR-20 shared enclave — embeddings + battles coexist in one file
 
     @Test("BattleStore shares the enclave file with EmbeddingStore (BR-20)")
-    func sharedEnclave() throws {
+    func sharedEnclave() async throws {
         let tmp = NSTemporaryDirectory() + "shikki-vision-enclave-\(UUID().uuidString).sqlite"
         defer { try? FileManager.default.removeItem(atPath: tmp) }
         // Open the embedding store first, then the battle store against
@@ -105,11 +105,11 @@ struct VJEPAEmbeddingBattleStoreTests {
         let emb = try EmbeddingStore(path: tmp)
         let battles = try BattleStore(path: tmp)
         let m = Self.sampleMetrics()
-        try battles.insert(m)
-        let fetched = try #require(try battles.fetch(battleId: m.battleId))
+        try await battles.insert(m)
+        let fetched = try await #require(try await battles.fetch(battleId: m.battleId))
         #expect(fetched.battleId == m.battleId)
         // Embedding store is still usable.
-        #expect(try emb.count() == 0)
+        #expect(try await emb.count() == 0)
     }
 
     // MARK: Default path (BR-20 — same file as embeddings)
@@ -123,11 +123,11 @@ struct VJEPAEmbeddingBattleStoreTests {
     // MARK: Cost telemetry survives the round-trip (BR-22)
 
     @Test("cost telemetry (token USD + energy Wh) round-trips via SQLite")
-    func costTelemetryRoundTrip() throws {
+    func costTelemetryRoundTrip() async throws {
         let store = try BattleStore(path: ":memory:")
         let m = Self.sampleMetrics()
-        try store.insert(m)
-        let fetched = try #require(try store.fetch(battleId: m.battleId))
+        try await store.insert(m)
+        let fetched = try await #require(try await store.fetch(battleId: m.battleId))
         #expect(fetched.providerA.energyWh == 0.0021)
         #expect(fetched.providerB.tokenCostUSD == 0.0031)
     }

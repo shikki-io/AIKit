@@ -64,7 +64,7 @@ public protocol VisionBackend: Sendable {
         frames: VideoFrameTensor,
         encoder: VJEPAEncoder,
         mode: VJEPAInferenceMode
-    ) throws -> [Float]
+    ) async throws -> [Float]
 }
 
 // MARK: - Reference backend (deterministic, no MLX)
@@ -203,13 +203,13 @@ public struct VJEPAInference: Sendable {
     /// Embed a video file at `url` into a `[T, 768]` latent tensor.
     public func embed(videoAt url: URL) async throws -> VJEPAEmbedding {
         let frames = try await preprocessor.process(videoAt: url)
-        return try embed(frames: frames)
+        return try await embed(frames: frames)
     }
 
     /// Embed already-preprocessed frames — useful for tests and for the node
     /// path where frames come from a screen-capture callback (spec Phase 2).
-    public func embed(frames: VideoFrameTensor) throws -> VJEPAEmbedding {
-        let flat = try backend.forward(frames: frames, encoder: encoder, mode: mode)
+    public func embed(frames: VideoFrameTensor) async throws -> VJEPAEmbedding {
+        let flat = try await backend.forward(frames: frames, encoder: encoder, mode: mode)
         return VJEPAEmbedding(
             frameCount: frames.frameCount,
             featureDim: encoder.config.hiddenDim,

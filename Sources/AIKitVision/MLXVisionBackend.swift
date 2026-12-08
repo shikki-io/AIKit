@@ -50,7 +50,7 @@ import MLXRandom
 ///
 /// Conforms to `VisionBackend`. Produces a deterministic `[T * D]` output
 /// for fixed `(seed, frames)` on a given device.
-public final class MLXVisionBackend: VisionBackend, @unchecked Sendable {
+public actor MLXVisionBackend: VisionBackend {
 
     // MARK: Errors
 
@@ -129,7 +129,7 @@ public final class MLXVisionBackend: VisionBackend, @unchecked Sendable {
     /// best available device. CRITICAL: the capability gate runs BEFORE
     /// any reference to `Device.cpu` / `Device.gpu` because those static-let
     /// initializers call into mlx-c which aborts on metallib miss.
-    public convenience init(encoder: VJEPAEncoder) throws {
+    public init(encoder: VJEPAEncoder) throws {
         guard Self.mlxRuntimeAvailable() else {
             throw Error.runtimeUnavailable(
                 "mlx-swift metallib not reachable — VJEPAInference.makeDefault "
@@ -222,61 +222,38 @@ public final class MLXVisionBackend: VisionBackend, @unchecked Sendable {
         let H = frames.height
         let W = frames.width
 
-        // --- Step 1: CHW frames `[T, 3, H, W]` → NDHWC `[1, T, H, W, 3]`.
+        // CHW frames `[T, 3, H, W]` → NDHWC `[1, T, H, W, 3]`.
         // The Swift-side tensor is row-major `[T, C, H, W]` = `[T*C*H*W]`.
         // We pre-transpose on the host (cheap for 8-16 frames @ 224²) so the
         // MLXArray we hand to Conv3d is already in NDHWC.
         let transposed = transposeCHWtoHWC(
             data: frames.data, T: T, C: frames.channels, H: H, W: W
         )
-        let input = MLXArray(transposed, [1, T, H, W, frames.channels])
+        // One device scope: every MLXArray lives and dies inside it, only host floats leave.
+        var result: [Float] = try Device.withDefaultDevice(device) {
+            let x = patchEmbed(MLXArray(transposed, [1, T, H, W, frames.channels]))
+            let outShape = x.shape
+            guard outShape.count == 5 else {
+                throw Error.shapeMismatch(expected: [1, -1, -1, -1, D], actual: outShape)
+            }
+            let TPrime = outShape[1]
+            let HPrime = outShape[2]
+            let WPrime = outShape[3]
 
-        // --- Step 2: Conv3d patch embed → `[1, T', H', W', D]`.
-        // With stride == kernel and padding 0, T' = T / tps, H' = H / ps, W' = W / ps.
-        var x: MLXArray = input
-        Device.withDefaultDevice(device) {
-            x = patchEmbed(input)
-        }
-
-        let outShape = x.shape
-        guard outShape.count == 5 else {
-            throw Error.shapeMismatch(expected: [1, -1, -1, -1, D], actual: outShape)
-        }
-        let TPrime = outShape[1]
-        let HPrime = outShape[2]
-        let WPrime = outShape[3]
-
-        // --- Step 3: flatten patches → `[1, N, D]` token sequence.
-        let N = TPrime * HPrime * WPrime
-        var tokens = x.reshaped([1, N, D])
-
-        // --- Step 4: 12 transformer blocks (pre-LN).
-        Device.withDefaultDevice(device) {
+            var tokens = x.reshaped([1, TPrime * HPrime * WPrime, D])
             for block in blocks {
                 tokens = block.callAsFunction(tokens)
             }
             tokens = finalNorm(tokens)
-        }
 
-        // --- Step 5+6: spatial mean-pool → `[T', D]`.
-        // Reshape to `[T', H'*W', D]`, mean over axis 1.
-        var perFrame = tokens
-            .reshaped([TPrime, HPrime * WPrime, D])
-            .mean(axis: 1)  // → `[T', D]`
-
-        // --- Step 7: upsample temporal axis from T' to T via nearest-neighbour
-        // so the caller's `[T, D]` contract holds for any input frame count.
-        // (V-JEPA 2 ViT-B/16 with tps=2 collapses the temporal axis by 2; we
-        // restore the original frame count without re-running the encoder.)
-        if TPrime != T {
-            perFrame = upsampleNearest(perFrame, fromCount: TPrime, toCount: T)
-        }
-
-        // Materialise + copy back to host.
-        var result: [Float] = []
-        Device.withDefaultDevice(device) {
+            var perFrame = tokens
+                .reshaped([TPrime, HPrime * WPrime, D])
+                .mean(axis: 1)
+            if TPrime != T {
+                perFrame = upsampleNearest(perFrame, fromCount: TPrime, toCount: T)
+            }
             eval(perFrame)
-            result = perFrame.asArray(Float.self)
+            return perFrame.asArray(Float.self)
         }
 
         // `.maskedEnsemble` — average `k` deterministic perturbations. Mirrors
@@ -345,7 +322,7 @@ public final class MLXVisionBackend: VisionBackend, @unchecked Sendable {
 /// and porting its cos/sin tables to MLXArrays is a Wave 13+ follow-up
 /// scheduled to land alongside real safetensors weights. This file
 /// satisfies the shape + determinism contract today.
-private final class TransformerBlockMLX: Module, @unchecked Sendable {
+private final class TransformerBlockMLX: Module {
 
     let norm1: LayerNorm
     let attnQKV: Linear

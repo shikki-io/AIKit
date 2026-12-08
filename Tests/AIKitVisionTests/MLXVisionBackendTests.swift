@@ -81,7 +81,7 @@ struct MLXVisionBackendTests {
         "MLX forward produces [T * 768] for T = 4 frames",
         .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + SHIKKI_MLX_TESTS=1 (metallib)")
     )
-    func test_forwardShapeContract() throws {
+    func test_forwardShapeContract() async throws {
         MLXVisionBackend.bootstrap()
         let encoder = VJEPAEncoder(config: .vitB16)
         let backend = try MLXVisionBackend(encoder: encoder, seed: 42, device: .cpu)
@@ -90,7 +90,7 @@ struct MLXVisionBackendTests {
         // pipeline so the test stays fast and offline.
         let frames = makeSyntheticFrames(count: 4, channels: 3, size: 224)
 
-        let out = try backend.forward(frames: frames, encoder: encoder, mode: .dense)
+        let out = try await backend.forward(frames: frames, encoder: encoder, mode: .dense)
         #expect(out.count == 4 * 768)
     }
 
@@ -100,15 +100,15 @@ struct MLXVisionBackendTests {
         "MLX forward is deterministic for fixed seed",
         .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + SHIKKI_MLX_TESTS=1 (metallib)")
     )
-    func test_forwardIsDeterministic() throws {
+    func test_forwardIsDeterministic() async throws {
         MLXVisionBackend.bootstrap()
         let encoder = VJEPAEncoder(config: .vitB16)
         let frames = makeSyntheticFrames(count: 2, channels: 3, size: 224)
 
         let backendA = try MLXVisionBackend(encoder: encoder, seed: 7, device: .cpu)
         let backendB = try MLXVisionBackend(encoder: encoder, seed: 7, device: .cpu)
-        let outA = try backendA.forward(frames: frames, encoder: encoder, mode: .dense)
-        let outB = try backendB.forward(frames: frames, encoder: encoder, mode: .dense)
+        let outA = try await backendA.forward(frames: frames, encoder: encoder, mode: .dense)
+        let outB = try await backendB.forward(frames: frames, encoder: encoder, mode: .dense)
 
         #expect(outA.count == outB.count)
         // Strict byte parity — same seed, same device, same input must

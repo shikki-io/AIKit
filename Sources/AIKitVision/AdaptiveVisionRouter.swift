@@ -71,7 +71,7 @@ public struct CategoryWinRate: Sendable, Equatable, Codable {
 /// state. The router is `@unchecked Sendable` for the same reason as
 /// `EmbeddingStore`: synchronous locking keeps call sites straightforward
 /// and matches the existing workspace pattern.
-public final class AdaptiveVisionRouter: @unchecked Sendable {
+public actor AdaptiveVisionRouter {
 
     // MARK: Config
 
@@ -79,16 +79,15 @@ public final class AdaptiveVisionRouter: @unchecked Sendable {
     /// hand down a verdict. Defaults to 3 — low enough to stay responsive
     /// in unit tests and the Phase 3 gate; production tuning lives on the
     /// caller.
-    public let minBattlesForDecision: Int
+    nonisolated public let minBattlesForDecision: Int
 
     /// Minimum win-rate delta (A minus B, or B minus A) for the router to
     /// emit a non-`undecided` route. Default 0.3 — 65% vs 35%. Lower values
     /// make the router more eager, higher values more conservative.
-    public let decisionThreshold: Double
+    nonisolated public let decisionThreshold: Double
 
     // MARK: State
 
-    private let lock = NSLock()
     private var perCategory: [String: CategoryAccumulator] = [:]
 
     // MARK: Init
@@ -102,7 +101,6 @@ public final class AdaptiveVisionRouter: @unchecked Sendable {
 
     /// Record a single battle outcome into the per-category accumulator.
     public func record(_ metrics: BattleMetrics) {
-        lock.lock(); defer { lock.unlock() }
         var acc = perCategory[metrics.taskCategory, default: CategoryAccumulator()]
         acc.add(metrics)
         perCategory[metrics.taskCategory] = acc
@@ -118,7 +116,6 @@ public final class AdaptiveVisionRouter: @unchecked Sendable {
 
     /// Current route for the given task category.
     public func route(for category: String) -> VisionRoute {
-        lock.lock(); defer { lock.unlock() }
         guard let acc = perCategory[category],
               acc.totalBattles >= minBattlesForDecision
         else {
@@ -133,14 +130,12 @@ public final class AdaptiveVisionRouter: @unchecked Sendable {
     /// Snapshot of the per-category win rates. Useful for `shi vision battles`
     /// summary output and the Phase 3 gate assertion.
     public func winRates() -> [CategoryWinRate] {
-        lock.lock(); defer { lock.unlock() }
         return perCategory
             .map { $0.value.snapshot(category: $0.key) }
             .sorted { $0.category < $1.category }
     }
 
     public func winRate(for category: String) -> CategoryWinRate? {
-        lock.lock(); defer { lock.unlock() }
         guard let acc = perCategory[category] else { return nil }
         return acc.snapshot(category: category)
     }

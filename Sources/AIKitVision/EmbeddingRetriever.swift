@@ -40,23 +40,23 @@ public struct EmbeddingRetriever: Sendable {
 
     /// Return the top-K stored embeddings ranked by cosine similarity
     /// against the (mean-pooled) query.
-    public func topK(query: VJEPAEmbedding, k: Int) throws -> [EmbeddingRetrievalResult] {
+    public func topK(query: VJEPAEmbedding, k: Int) async throws -> [EmbeddingRetrievalResult] {
         let queryVector = Self.meanPool(query)
-        return try topKByVector(query: queryVector, k: k)
+        return try await topKByVector(query: queryVector, k: k)
     }
 
     /// Return the single nearest stored embedding, or nil if the store is
     /// empty.
-    public func nearest(query: VJEPAEmbedding) throws -> EmbeddingRetrievalResult? {
-        try topK(query: query, k: 1).first
+    public func nearest(query: VJEPAEmbedding) async throws -> EmbeddingRetrievalResult? {
+        try await topK(query: query, k: 1).first
     }
 
     /// Retrieval by a pre-pooled vector. Useful when the caller has already
     /// pooled frames (e.g. the agent tool) or wants to query with a
     /// hand-authored vector for testing.
-    public func topKByVector(query: [Float], k: Int) throws -> [EmbeddingRetrievalResult] {
+    public func topKByVector(query: [Float], k: Int) async throws -> [EmbeddingRetrievalResult] {
         guard k > 0 else { return [] }
-        let rows = try store.all()
+        let rows = try await store.all()
         var scored: [EmbeddingRetrievalResult] = []
         scored.reserveCapacity(rows.count)
         for row in rows {
@@ -71,8 +71,8 @@ public struct EmbeddingRetriever: Sendable {
         return Array(scored.prefix(k))
     }
 
-    public func nearestByVector(query: [Float]) throws -> EmbeddingRetrievalResult? {
-        try topKByVector(query: query, k: 1).first
+    public func nearestByVector(query: [Float]) async throws -> EmbeddingRetrievalResult? {
+        try await topKByVector(query: query, k: 1).first
     }
 
     // MARK: - Math

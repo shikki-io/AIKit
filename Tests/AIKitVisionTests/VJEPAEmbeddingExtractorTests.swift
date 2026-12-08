@@ -41,7 +41,7 @@ struct VJEPAEmbeddingExtractorTests {
         #expect(record.embedding.featureDim == 768)
 
         // The row is actually in the store.
-        let all = try store.all()
+        let all = try await store.all()
         #expect(all.count == 1)
         #expect(all.first?.id == record.id)
     }

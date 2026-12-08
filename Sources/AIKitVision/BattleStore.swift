@@ -56,11 +56,11 @@ public enum BattleStoreError: Error, Sendable, CustomStringConvertible {
 /// the same local enclave (BR-20). Safe to open both concurrently because
 /// sqlite3 is built with `SQLITE_OPEN_FULLMUTEX` and the connection is
 /// serialised under an internal `NSLock`.
-public final class BattleStore: @unchecked Sendable {
+public actor BattleStore {
 
-    private let db: OpaquePointer
-    private let lock = NSLock()
-    public let path: String
+    private let connection: SQLiteConnection
+    private var db: OpaquePointer { connection.pointer }
+    nonisolated public let path: String
 
     // MARK: Default path (same file as embeddings — BR-20)
 
@@ -89,18 +89,14 @@ public final class BattleStore: @unchecked Sendable {
             if let h = handle { sqlite3_close(h) }
             throw BattleStoreError.openFailed(msg)
         }
-        db = opened
-        try executeRaw("PRAGMA journal_mode=WAL")
-        try createSchema()
-    }
-
-    deinit {
-        sqlite3_close(db)
+        connection = SQLiteConnection(opened)
+        try Self.executeRaw("PRAGMA journal_mode=WAL", on: opened)
+        try Self.createSchema(on: opened)
     }
 
     // MARK: Schema (BR-18)
 
-    private func createSchema() throws {
+    private static func createSchema(on db: OpaquePointer) throws {
         let ddl = """
         CREATE TABLE IF NOT EXISTS vision_battles (
             battle_id TEXT PRIMARY KEY,
@@ -117,13 +113,12 @@ public final class BattleStore: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS idx_vision_battles_timestamp
             ON vision_battles(timestamp);
         """
-        try executeRaw(ddl)
+        try executeRaw(ddl, on: db)
     }
 
     /// Returns the list of column names in `vision_battles`. Backs the
     /// Phase 3 schema-gate test.
     public func dumpSchema() throws -> [String] {
-        lock.lock(); defer { lock.unlock() }
         var cols: [String] = []
         var stmt: OpaquePointer?
         let sql = "PRAGMA table_info(vision_battles)"
@@ -143,8 +138,6 @@ public final class BattleStore: @unchecked Sendable {
 
     /// Insert one battle record. Idempotent on `battle_id` (REPLACE).
     public func insert(_ metrics: BattleMetrics) throws {
-        lock.lock(); defer { lock.unlock() }
-
         let jsonData: Data
         do {
             jsonData = try JSONCodec().encode(metrics)
@@ -193,7 +186,6 @@ public final class BattleStore: @unchecked Sendable {
     // MARK: Fetch
 
     public func fetch(battleId: String) throws -> BattleMetrics? {
-        lock.lock(); defer { lock.unlock() }
         let sql = "SELECT metrics_json FROM vision_battles WHERE battle_id = ? LIMIT 1"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
@@ -211,7 +203,6 @@ public final class BattleStore: @unchecked Sendable {
     }
 
     public func all() throws -> [BattleMetrics] {
-        lock.lock(); defer { lock.unlock() }
         let sql = "SELECT metrics_json FROM vision_battles ORDER BY timestamp ASC"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
@@ -226,7 +217,6 @@ public final class BattleStore: @unchecked Sendable {
     }
 
     public func count() throws -> Int {
-        lock.lock(); defer { lock.unlock() }
         var stmt: OpaquePointer?
         let sql = "SELECT COUNT(*) FROM vision_battles"
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
@@ -241,7 +231,7 @@ public final class BattleStore: @unchecked Sendable {
 
     // MARK: - Execute raw
 
-    private func executeRaw(_ sql: String) throws {
+    private static func executeRaw(_ sql: String, on db: OpaquePointer) throws {
         var err: UnsafeMutablePointer<CChar>?
         if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
             let msg = err.map { String(cString: $0) } ?? "unknown"
