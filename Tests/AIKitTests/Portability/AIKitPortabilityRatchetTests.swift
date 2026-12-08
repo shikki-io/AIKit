@@ -1,3 +1,4 @@
+import AIKitTestSupport
 import Foundation
 import Testing
 @testable import AIKit
@@ -27,9 +28,9 @@ import Testing
 struct AIKitPortabilityRatchetTests {
     private static func sourcesRoot() -> URL {
         var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        while dir.path != "/" {
+        while dir.pathComponents.count > 1 {
             if FileManager.default.fileExists(atPath: dir.appending(path: "Package.swift").path) {
-                return dir.appending(path: "Sources/AIKit", directoryHint: .isDirectory)
+                return dir.appending(components: "Sources", "AIKit", directoryHint: .isDirectory)
             }
             dir = dir.deletingLastPathComponent()
         }
