@@ -32,6 +32,7 @@
 //
 // If `AIKitVision` ever does depend on `AIKit`, this file is what to delete.
 
+import AIKit
 import Foundation
 
 /// The HuggingFace Hub routes AIKitVision reaches.
@@ -50,14 +51,11 @@ public enum DINOv2HubEndPoint: Sendable {
     private static let scheme = "https"
     private static let host = "huggingface.co"
 
-    /// The path components of this route, already split — never a string with
-    /// separators in it, so no call site constructs a path by interpolation.
-    private var pathComponents: [String] {
+    /// The route's path; a repo id (`owner/name`) carries its own separator and joins whole.
+    private var path: String {
         switch self {
         case .resolveFile(let id, let revision, let filename):
-            // `id` is a repo id and carries its own separator (`owner/name`),
-            // which is why it is split rather than appended whole.
-            id.split(separator: "/").map(String.init) + ["resolve", revision, filename]
+            RoutePath.absolute(id, "resolve", revision, filename)
         }
     }
 
@@ -71,9 +69,7 @@ public enum DINOv2HubEndPoint: Sendable {
         var components = URLComponents()
         components.scheme = Self.scheme
         components.host = Self.host
-        // `URLComponents.path` wants a single leading-slash string; building it
-        // from an array is what keeps the separator out of the call sites.
-        components.path = "/" + pathComponents.joined(separator: "/")
+        components.path = path
         return components.url
     }
 }

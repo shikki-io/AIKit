@@ -48,7 +48,7 @@ struct VJEPAEmbeddingExtractorTests {
 
     @Test("ScreenRecordingExtractor derives stable videoId from filename")
     func defaultVideoIdDerivation() {
-        let url = URL(fileURLWithPath: "/tmp/Debug Session.mov")
+        let url = URL(fileURLWithPath: "Debug Session.mov")
         let id = ScreenRecordingExtractor.defaultVideoId(for: url)
         #expect(id == "debug-session")
     }

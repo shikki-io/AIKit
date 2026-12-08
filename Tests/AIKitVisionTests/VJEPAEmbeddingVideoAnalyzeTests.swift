@@ -3,6 +3,7 @@
 
 #if canImport(AVFoundation) && canImport(SQLite3)
 import AVFoundation
+import CoreKit
 import Foundation
 import Testing
 @testable import AIKitVision
@@ -65,9 +66,9 @@ struct VJEPAEmbeddingVideoAnalyzeTests {
 
     @Test("VideoAnalyze input encodes/decodes via JSONEncoder")
     func inputCodable() throws {
-        let input = VideoAnalyzeInput(videoPath: "/tmp/x.mov", videoId: "x", topK: 5)
-        let data = try JSONEncoder().encode(input)
-        let round = try JSONDecoder().decode(VideoAnalyzeInput.self, from: data)
+        let input = VideoAnalyzeInput(videoPath: "x.mov", videoId: "x", topK: 5)
+        let data = try JSONCodec().encode(input)
+        let round = try JSONCodec().decode(VideoAnalyzeInput.self, from: data)
         #expect(round == input)
     }
 }

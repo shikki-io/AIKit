@@ -28,27 +28,27 @@ struct VisionServiceTests {
 
     @Test("classify .png → .image")
     func classifyPng() {
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.png")) == .image)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.png")) == .image)
     }
 
     @Test("classify .jpg / .jpeg / .heic / .gif → .image")
     func classifyImageExtensions() {
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.jpg")) == .image)
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.jpeg")) == .image)
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.HEIC")) == .image)
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.gif")) == .image)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.jpg")) == .image)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.jpeg")) == .image)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.HEIC")) == .image)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.gif")) == .image)
     }
 
     @Test("classify .mov / .mp4 / .m4v → .video")
     func classifyVideoExtensions() {
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.mov")) == .video)
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.mp4")) == .video)
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.M4V")) == .video)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.mov")) == .video)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.mp4")) == .video)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.M4V")) == .video)
     }
 
     @Test("classify unknown extension → .unknown")
     func classifyUnknown() {
-        #expect(VisionService.classify(url: URL(fileURLWithPath: "/tmp/a.txt")) == .unknown)
+        #expect(VisionService.classify(url: URL(fileURLWithPath: "a.txt")) == .unknown)
     }
 
     // MARK: - Routing
@@ -84,7 +84,7 @@ struct VisionServiceTests {
     @Test("VisionService rejects unknown extension")
     func rejectsUnknown() async {
         let service = Self.makeService()
-        let txtURL = URL(fileURLWithPath: "/tmp/not-a-valid-input.txt")
+        let txtURL = URL(fileURLWithPath: "not-a-valid-input.txt")
         await #expect(throws: VisionServiceError.self) {
             _ = try await service.embed(fileAt: txtURL)
         }

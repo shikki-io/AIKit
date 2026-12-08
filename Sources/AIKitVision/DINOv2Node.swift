@@ -19,6 +19,7 @@
 
 #if canImport(CoreGraphics)
 import CoreGraphics
+import CoreKit
 import Foundation
 
 // MARK: - Embedding value type
@@ -248,10 +249,7 @@ public actor DINOv2Node {
 
     public func publishHeartbeat(via publisher: VisionNATSPublisher, now: Date = Date()) async throws {
         let hb = makeHeartbeat(now: now)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(hb)
+        let data = try JSONCodec().encode(hb)
         try await publisher.publish(data, subject: Self.heartbeatSubject)
     }
 
