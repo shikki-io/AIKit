@@ -12,10 +12,10 @@ import Testing
 
         @Test("A spoken phrase comes back through WhisperCLIProvider")
         func spokenPhraseIsTranscribed() async throws {
-            let wav = try Self.environment.require(LiveTestEnvKey.voiceWAV)
-            let binary = try Self.environment.require(LiveTestEnvKey.whisperCLI)
-            let weights = try Self.environment.require(LiveTestEnvKey.whisperModel)
-            let expected = try Self.environment.require(LiveTestEnvKey.voiceExpected)
+            let wav = try Self.environment.require(AIKitEnvKey.voiceWAV)
+            let binary = try Self.environment.require(AIKitEnvKey.whisperCLI)
+            let weights = try Self.environment.require(AIKitEnvKey.whisperModel)
+            let expected = try Self.environment.require(AIKitEnvKey.voiceExpected)
                 .lowercased().split(separator: " ").map(String.init)
 
             let provider = WhisperCLIProvider(binaryPath: binary, weightsPath: weights, scratchDirectory: TestScratch.forPackage().scratchRoot(scope: "aikit-live"))
