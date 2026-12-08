@@ -4,6 +4,22 @@
     import CoreML
     import Foundation
 
+    /// Owns one loaded `MLModel` and runs every prediction on its own queue, off the cooperative pool.
+    actor CoreMLModelRunner {
+        private let model: MLModel
+        private let queue = DispatchSerialQueue(label: "aikit.coreml.model")
+
+        nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+        init(model: sending MLModel) {
+            self.model = model
+        }
+
+        func withModel<Output: Sendable>(_ body: @Sendable (MLModel) throws -> Output) rethrows -> Output {
+            try body(model)
+        }
+    }
+
     /// Runtime engine for CoreML compiled models (.mlmodel/.mlpackage). Best for vision tasks on Neural Engine (ANE):
     /// OCR, layout detection, inpainting.
     final class CoreMLEngine: RuntimeEngine, Sendable {
@@ -128,14 +144,13 @@
         let displayName: String
         let capabilities: AICapabilities
 
-        /// `MLModel` carries no `Sendable` annotation; the reference is immutable and only used to predict.
-        nonisolated(unsafe) private let model: MLModel
+        private let runner: CoreMLModelRunner
 
-        init(id: String, displayName: String, capabilities: AICapabilities, model: MLModel) {
+        init(id: String, displayName: String, capabilities: AICapabilities, model: sending MLModel) {
             self.id = id
             self.displayName = displayName
             self.capabilities = capabilities
-            self.model = model
+            self.runner = CoreMLModelRunner(model: model)
         }
 
         var status: AIProviderStatus {
@@ -151,15 +166,10 @@
                 throw AIKitError.requestFailed("No user message found for CoreML inference")
             }
 
-            let input = try MLDictionaryFeatureProvider(dictionary: ["text": prompt])
-            let output = try await model.prediction(from: input)
-
-            var resultText = ""
-            for name in output.featureNames {
-                if let value = output.featureValue(for: name)?.stringValue {
-                    resultText = value
-                    break
-                }
+            let resultText = try await runner.withModel { model in
+                let input = try MLDictionaryFeatureProvider(dictionary: ["text": prompt])
+                let output = try model.prediction(from: input)
+                return output.featureNames.lazy.compactMap { output.featureValue(for: $0)?.stringValue }.first ?? ""
             }
 
             let elapsed = startTime.duration(to: .now)
@@ -185,8 +195,7 @@
         static let sampleRate: Double = 16_000
 
         private let modelName: String
-        /// `MLModel` carries no `Sendable` annotation; the reference is immutable and only used to predict.
-        nonisolated(unsafe) private let model: MLModel
+        private let runner: CoreMLModelRunner
         private let scratchDirectory: URL
 
         init(
@@ -194,14 +203,14 @@
             displayName: String,
             capabilities: AICapabilities,
             modelName: String,
-            model: MLModel,
+            model: sending MLModel,
             scratchDirectory: URL
         ) {
             self.id = id
             self.displayName = displayName
             self.capabilities = capabilities
             self.modelName = modelName
-            self.model = model
+            self.runner = CoreMLModelRunner(model: model)
             self.scratchDirectory = scratchDirectory
         }
 
@@ -214,16 +223,19 @@
             let startTime = ContinuousClock.now
 
             let url = try Self.fileURL(for: audio, stagingIn: scratchDirectory)
-            let input = try Self.featureProvider(
-                for: model.modelDescription.inputDescriptionsByName,
-                audioURL: url
-            )
-            let output = try await model.prediction(from: input)
+            let (found, outputNames) = try await runner.withModel { model in
+                let input = try Self.featureProvider(
+                    for: model.modelDescription.inputDescriptionsByName,
+                    audioURL: url
+                )
+                let output = try model.prediction(from: input)
+                return (Self.transcript(in: output), output.featureNames.sorted())
+            }
 
-            guard let transcript = Self.transcript(in: output) else {
+            guard let transcript = found else {
                 throw AIKitError.requestFailed(
                     "\(modelName) produced no transcript for \(url.lastPathComponent). "
-                        + "Outputs: [\(output.featureNames.sorted().joined(separator: ", "))]"
+                        + "Outputs: [\(outputNames.joined(separator: ", "))]"
                 )
             }
 

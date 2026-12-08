@@ -30,7 +30,7 @@ struct MLXEngineLiveSmokeTests {
         func liveSynthesisOutputNonEmpty() async throws {
             let engine = MLXEngine(
                 serverAddress: try AIServerAddress(
-                    validating: try TypedEnvironment.current().require(LiveTestEnvKey.mlxServerBaseURL)
+                    validating: try TypedEnvironment.current().require(AIKitEnvKey.mlxServerBaseURL)
                 ),
                 scratchDirectory: TestScratch.forPackage().scratchRoot(scope: "aikit-live")
             )

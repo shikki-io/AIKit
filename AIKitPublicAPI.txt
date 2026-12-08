@@ -168,6 +168,7 @@ AIKit  class  BudgetLedger
 AIKit  class  DefaultModelRegistry
 AIKit  class  LocalModelStore
 AIKit  class  PerformanceStore
+AIKit  enum  AIKitEnvKey
 AIKit  enum  AIKitError
 AIKit  enum  AIKitNode
 AIKit  enum  AIKitPaths
@@ -212,6 +213,17 @@ AIKit  enum  TranslationDecision
 AIKit  enum  VideoFrameRate
 AIKit  enum  VideoPresetRefusal
 AIKit  enum  VideoResolution
+AIKit  enum.case  AIKitEnvKey.mlxForceDisable
+AIKit  enum.case  AIKitEnvKey.mlxMetallibPath
+AIKit  enum.case  AIKitEnvKey.mlxServerBaseURL
+AIKit  enum.case  AIKitEnvKey.mlxTests
+AIKit  enum.case  AIKitEnvKey.swiftPMTestRunner
+AIKit  enum.case  AIKitEnvKey.voiceExpected
+AIKit  enum.case  AIKitEnvKey.voiceWAV
+AIKit  enum.case  AIKitEnvKey.whisperCLI
+AIKit  enum.case  AIKitEnvKey.whisperModel
+AIKit  enum.case  AIKitEnvKey.xcTestConfiguration
+AIKit  enum.case  AIKitEnvKey.xcTestSession
 AIKit  enum.case  AIKitError.allProvidersFailed(_:)
 AIKit  enum.case  AIKitError.downloadFailed(_:)
 AIKit  enum.case  AIKitError.downloadNeedsConsent(model:reason:network:)
@@ -384,6 +396,7 @@ AIKit  enum.case  VideoResolution.uhd4K
 AIKit  func.op  AICLISubprocessOptions.!=(_:_:)
 AIKit  func.op  AICapabilities.!=(_:_:)
 AIKit  func.op  AIInput.!=(_:_:)
+AIKit  func.op  AIKitEnvKey.!=(_:_:)
 AIKit  func.op  AIKitError.!=(_:_:)
 AIKit  func.op  AIKitNode.!=(_:_:)
 AIKit  func.op  AILocalModelPlacement.!=(_:_:)
@@ -471,6 +484,7 @@ AIKit  init  AIInput.init(kind:data:mimeType:)
 AIKit  init  AIInput.init(kind:source:mimeType:)
 AIKit  init  AIInput.init(kind:url:mimeType:)
 AIKit  init  AIKitAssembly.init(settings:factory:source:mockProvider:)
+AIKit  init  AIKitEnvKey.init(rawValue:)
 AIKit  init  AIKitNode.init(rawValue:)
 AIKit  init  AIKitScratchDirectory.init()
 AIKit  init  AILocalModelPlacement.init(model:device:)
@@ -624,6 +638,7 @@ AIKit  method  AICapabilities.update(with:)
 AIKit  method  AIInput.compactJSON()
 AIKit  method  AIInput.prettyJSON()
 AIKit  method  AIKitAssembly.assemble(container:environment:)
+AIKit  method  AIKitEnvKey.hash(into:)
 AIKit  method  AIKitNode.hash(into:)
 AIKit  method  AIKitScratchDirectory.location()
 AIKit  method  AIMediaKind.compactJSON()
@@ -888,6 +903,8 @@ AIKit  property  AIInput.source
 AIKit  property  AIInput.url
 AIKit  property  AIKitAssembly.factory
 AIKit  property  AIKitAssembly.settings
+AIKit  property  AIKitEnvKey.hashValue
+AIKit  property  AIKitEnvKey.rawAttachmentValueRepresentation
 AIKit  property  AIKitError.errorDescription
 AIKit  property  AIKitError.failureReason
 AIKit  property  AIKitError.helpAnchor
@@ -1331,6 +1348,7 @@ AIKit  struct  TokenUsage
 AIKit  struct  UsageContext
 AIKit  struct  VisionDatabaseFile
 AIKit  type.method  AICapabilities.makeFromRawAttachmentValue(_:)
+AIKit  type.method  AIKitEnvKey.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIKitNode.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIKitPaths.applicationSupportLayer(application:)
 AIKit  type.method  AIKitPaths.layer(root:nodeRoots:)
