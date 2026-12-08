@@ -101,7 +101,7 @@ steps:
     image: bash
     commands:
       - export PATH="${CI_WORKSPACE}/bin:$PATH"
-      - kagami test --scope AIKitAll,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress --strict
+      - kagami test --scope AIKitAll,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
     depends_on: [kagami-cli]
 
   # The MLX half and the public-surface ratchet, after the cheap scopes: both
