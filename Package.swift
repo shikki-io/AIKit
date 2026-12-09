@@ -1,6 +1,29 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 
 import PackageDescription
+
+// BR-62-01/02/04 of spec 4179a346 (the fleet moves to Swift 6.2).
+//
+// ONE list, applied to EVERY target in this package, so "approachable
+// concurrency is on" is a property of the manifest rather than something each
+// target remembers. `Swift62ManifestRatchetTests` reads this file and fails if
+// a target is declared without it.
+//
+//  * NonisolatedNonsendingByDefault (SE-0461) — a nonisolated async function
+//    runs on its CALLER's actor instead of hopping to the generic executor.
+//    Under 6.0 semantics every such function hopped, which is why BR-62-03
+//    exists: a function that MUST leave the caller now has to say so with
+//    @concurrent.
+//  * InferIsolatedConformances (SE-0470) — a global-actor-isolated type's
+//    protocol conformances are inferred isolated to that actor.
+//
+// No `defaultIsolation` here, and that is BR-62-04, not an omission: AIKit is a
+// KIT, so it stays nonisolated by default. Only app UI modules take
+// `.defaultIsolation(MainActor.self)`.
+let swift62Settings: [SwiftSetting] = [
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    .enableUpcomingFeature("InferIsolatedConformances"),
+]
 
 #if canImport(Darwin)
     let mlxIsAvailableOnThisHost = true
@@ -38,7 +61,8 @@ let mlxTargets: [Target] =
                 .product(name: "MLXLLM", package: "mlx-swift-lm"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "Tokenizers", package: "swift-transformers"),
-            ]
+            ],
+            swiftSettings: swift62Settings
         ),
         .testTarget(
             name: "AIKitMLXTests",
@@ -48,7 +72,8 @@ let mlxTargets: [Target] =
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "CoreKitTestSupport", package: "CoreKit"),
                 .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
-            ]
+            ],
+            swiftSettings: swift62Settings
         ),
     ]
     : []
@@ -92,7 +117,8 @@ let package = Package(
                     package: "swift-crypto",
                     condition: .when(platforms: [.linux, .android, .windows, .wasi])
                 ),
-            ]
+            ],
+            swiftSettings: swift62Settings
         ),
         .target(
             name: "AIKitTestSupport",
@@ -100,11 +126,13 @@ let package = Package(
                 "AIKit",
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "Logging", package: "swift-log"),
-            ]
+            ],
+            swiftSettings: swift62Settings
         ),
         .executableTarget(
             name: "public-api-render",
-            dependencies: [.product(name: "CoreKit", package: "CoreKit")]
+            dependencies: [.product(name: "CoreKit", package: "CoreKit")],
+            swiftSettings: swift62Settings
         ),
         .testTarget(
             name: "AIKitLiveTests",
@@ -112,7 +140,8 @@ let package = Package(
                 "AIKit",
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "CoreKitTestSupport", package: "CoreKit"),
-            ]
+            ],
+            swiftSettings: swift62Settings
         ),
         .testTarget(
             name: "AIKitTests",
@@ -131,7 +160,8 @@ let package = Package(
                     condition: .when(platforms: [.linux, .android, .windows, .wasi])
                 ),
             ],
-            resources: [.copy("Fixtures")]
+            resources: [.copy("Fixtures")],
+            swiftSettings: swift62Settings
         ),
         .testTarget(
             name: "AIKitPublicSurfaceTests",
@@ -141,7 +171,8 @@ let package = Package(
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "CoreKitTestSupport", package: "CoreKit"),
                 .product(name: "ShellKit", package: "ShellKit", condition: .when(platforms: [.macOS, .linux])),
-            ]
+            ],
+            swiftSettings: swift62Settings
         ),
     ] + mlxTargets
 )

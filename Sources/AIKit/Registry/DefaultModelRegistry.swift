@@ -45,6 +45,7 @@ public final class DefaultModelRegistry: ModelRegistry, Sendable {
         self.downloader = downloader
     }
 
+    @concurrent
     public func listModels(filter: ModelFilter?) async throws -> [ModelDescriptor] {
         let localModels = try localStore.listLocal().map { $0.descriptor }
 
@@ -52,6 +53,7 @@ public final class DefaultModelRegistry: ModelRegistry, Sendable {
         return localModels.filter { filter.matches($0) }
     }
 
+    @concurrent
     public func getModel(id: ModelIdentifier) async throws -> ModelDescriptor {
         // Check local first
         if let local = try localStore.listLocal().first(where: { $0.descriptor.id == id }) {
@@ -68,6 +70,7 @@ public final class DefaultModelRegistry: ModelRegistry, Sendable {
     }
 
     /// Download a model, after planning the transfer (BR-AIL-23).
+    @concurrent
     public func download(
         id: ModelIdentifier,
         onProgress: @Sendable @escaping (Double) -> Void
@@ -109,10 +112,12 @@ public final class DefaultModelRegistry: ModelRegistry, Sendable {
         onProgress(1.0)
     }
 
+    @concurrent
     public func deleteLocal(id: ModelIdentifier) async throws {
         try localStore.delete(id)
     }
 
+    @concurrent
     public func search(query: String, format: ModelFormat?) async throws -> [ModelDescriptor] {
         let filter: HFSearchFilter?
         if let format {
