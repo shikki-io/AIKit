@@ -2,27 +2,12 @@ import Foundation
 import Testing
 @testable import AIKit
 
-/// Spec 4179a346 W4 — *"AIKit and shikki-plugin-api to 6.2"* — and the two
-/// tests it declares: **T-62-04** (*no deployment target changed in any
-/// migrated `Package.swift`*) and the manifest half of **T-62-03**.
+/// Pins the Swift 6.2 manifest: the tools version, both approachable-concurrency features on every target, no
+/// default isolation for a kit, no deployment target moved, and `@concurrent` on every heavy async boundary.
 ///
-/// WHY A TEST AND NOT A REVIEWER'S EYE. T-62-04 is written in the spec as a
-/// *diff check*, which is a thing a human does once, at the moment of the
-/// migration PR, and never again. The values it protects are the ones most
-/// likely to be moved by accident later: a dependency asks for a newer floor,
-/// somebody raises `.macOS(.v14)` to silence it, and iOS 17 devices quietly
-/// leave the support matrix. Pinning the numbers is strictly stronger than
-/// diffing them, because it keeps holding after the PR merges.
-///
-/// MEASURED AT THE BASE, so these are the spec's "unchanged" and not a number
-/// invented here: `Package.swift` at 74b8afa — the commit this wave branched
-/// from — declared `platforms: [.macOS(.v14), .iOS(.v17)]` under
-/// `swift-tools-version: 6.0`. Only the tools version moved.
-///
-/// The fleet census (BR-62-06, W7 of the same spec, in `shi-archi`) checks the
-/// tools version across all 68 packages. This suite is AIKit's own copy of the
-/// rule, so the repo fails *its own* gate rather than only a fleet-wide script
-/// that lands last and lives in another repository.
+/// The values it protects are the ones most likely to be moved by accident later: a dependency asks for a newer
+/// floor, somebody raises `.macOS(.v14)` to silence it, and iOS 17 devices quietly leave the support matrix.
+/// Pinning the numbers keeps holding after the migration merges, which a one-time diff check does not.
 @Suite("Swift 6.2 manifest ratchet")
 struct Swift62ManifestRatchetTests {
 
@@ -57,9 +42,9 @@ struct Swift62ManifestRatchetTests {
         text.filter { $0 == "(" }.count > text.filter { $0 == ")" }.count
     }
 
-    // MARK: - BR-62-01
+    // MARK: - Tools version
 
-    @Test("the manifest declares swift-tools-version 6.2 (BR-62-01)")
+    @Test("the manifest declares swift-tools-version 6.2")
     func theManifestDeclaresToolsVersion62() throws {
         let first = try Self.manifestLines().first ?? ""
         let declared = first
@@ -70,13 +55,12 @@ struct Swift62ManifestRatchetTests {
             declared == "6.2",
             """
             Package.swift line 1 declares tools-version '\(declared)', not 6.2.
-            BR-62-01: every fleet package declares 6.2, and the fleet census \
-            (BR-62-06) refuses anything below it.
+            Every fleet package declares 6.2.
             """
         )
     }
 
-    // MARK: - BR-62-02
+    // MARK: - Approachable concurrency
 
     /// Both upcoming features, by the exact spelling the compiler accepts.
     ///
@@ -85,7 +69,7 @@ struct Swift62ManifestRatchetTests {
     /// name through and the feature is simply never enabled. A manifest can
     /// therefore claim approachable concurrency, build green, and have none of
     /// it. That is why this reads the names rather than trusting them.
-    @Test("the shared settings list enables both upcoming features (BR-62-02)")
+    @Test("the shared settings list enables both upcoming features")
     func theSharedSettingsListDeclaresBothUpcomingFeatures() throws {
         let manifest = try Self.manifestLines().map(Self.code).joined(separator: "\n")
         for feature in ["NonisolatedNonsendingByDefault", "InferIsolatedConformances"] {
@@ -93,7 +77,7 @@ struct Swift62ManifestRatchetTests {
                 manifest.contains(".enableUpcomingFeature(\"\(feature)\")"),
                 """
                 Package.swift does not enable the upcoming feature '\(feature)'.
-                BR-62-02: approachable concurrency is on in every target. A \
+                approachable concurrency is on in every target. A \
                 misspelt feature name is accepted silently by SwiftPM, so this \
                 is checked by text and not by the build going green.
                 """
@@ -103,12 +87,12 @@ struct Swift62ManifestRatchetTests {
 
     /// Every target declaration carries the shared settings list.
     ///
-    /// BR-62-02 says "in every target", and SwiftPM has no package-wide
+    /// The rule says "in every target", and SwiftPM has no package-wide
     /// `swiftSettings`, so the only way to honour it is one attachment per
     /// target. A target added later without it would inherit 6.0 concurrency
     /// semantics inside a 6.2 package, which is the silent half of this
     /// migration.
-    @Test("every target attaches swift62Settings (BR-62-02)")
+    @Test("every target attaches swift62Settings")
     func everyTargetCarriesTheApproachableConcurrencySettings() throws {
         let lines = try Self.manifestLines().map(Self.code)
         var declared = 0
@@ -122,10 +106,6 @@ struct Swift62ManifestRatchetTests {
             else { continue }
             declared += 1
 
-            // The declaration runs to the line that closes it at the same
-            // indentation — `),` or `)`. Read the name and the settings out of
-            // that span, so one target's settings cannot be credited to the
-            // target above it.
             let indent = line.prefix(while: { $0 == " " }).count
             var body: [String] = []
             var cursor = index + 1
@@ -165,59 +145,53 @@ struct Swift62ManifestRatchetTests {
             missing.isEmpty,
             """
             Targets declared without `swiftSettings: swift62Settings`: \(missing).
-            BR-62-02: approachable concurrency is on in EVERY target, and \
+            approachable concurrency is on in EVERY target, and \
             SwiftPM has no package-wide setting to inherit it from.
             """
         )
     }
 
-    // MARK: - BR-62-04
+    // MARK: - Default isolation
 
     /// AIKit is a kit, so it has no `defaultIsolation`.
     ///
-    /// BR-62-04 splits the fleet: app UI modules take
+    /// The rule splits the fleet: app UI modules take
     /// `.defaultIsolation(MainActor.self)`, kits and the CLI stay nonisolated
     /// by default. Nonisolated IS the default, so the rule is kept by the
     /// ABSENCE of a setting — which is exactly the kind of thing that gets
     /// "fixed" by someone copying an app's manifest. This states the absence
     /// out loud.
-    @Test("a kit declares no default isolation (BR-62-04)")
+    @Test("a kit declares no default isolation")
     func aKitDeclaresNoDefaultIsolation() throws {
         let manifest = try Self.manifestLines().map(Self.code).joined(separator: "\n")
         #expect(
             !manifest.contains("defaultIsolation"),
             """
-            Package.swift declares `defaultIsolation`. BR-62-04: AIKit is a KIT \
+            Package.swift declares `defaultIsolation`. AIKit is a KIT \
             and stays nonisolated by default; only app UI modules \
             (WabiSabi, Maya, shikki-client) take .defaultIsolation(MainActor.self).
             """
         )
     }
 
-    // MARK: - T-62-04
+    // MARK: - Deployment floors
 
-    /// The tools version is a COMPILER requirement, not an OS one — §1 of the
-    /// spec says so, and this is the test that holds it.
-    @Test("no deployment target moved with the tools version (T-62-04)")
+    /// The tools version is a compiler requirement, not an OS one: moving it must not move a deployment floor.
+    @Test("no deployment target moved with the tools version")
     func noDeploymentTargetMoved() throws {
         let manifest = try Self.manifestLines().map(Self.code).joined(separator: "\n")
 
-        // Measured at 74b8afa, this wave's base.
         for platform in [".macOS(.v14)", ".iOS(.v17)"] {
             #expect(
                 manifest.contains(platform),
                 """
                 Package.swift no longer declares \(platform).
-                T-62-04: moving to tools-version 6.2 must change NO deployment \
-                target. The operator's reason for the migration was "our tools \
-                work on our previous iOS versions" — raising a floor here \
-                drops the devices that sentence was about.
+                Moving to tools-version 6.2 must change no deployment target: \
+                raising a floor here drops the devices the package supports today.
                 """
             )
         }
 
-        // And nothing was ADDED either: two platforms at the base, two now. A
-        // test that only checks presence would miss a third platform appearing.
         let declaredPlatforms = manifest
             .components(separatedBy: .newlines)
             .filter { line in
@@ -232,7 +206,7 @@ struct Swift62ManifestRatchetTests {
         )
     }
 
-    // MARK: - BR-62-03
+    // MARK: - Concurrent boundaries
 
 /// One async requirement, as the scanner read it off the page.
     private struct AsyncRequirement {
@@ -345,7 +319,7 @@ struct Swift62ManifestRatchetTests {
     /// Scanned rather than asserted on types, because the failure mode is a
     /// requirement ADDED later without the attribute. The exemptions are
     /// listed, with reasons, in `callerInheritingByDesign`.
-    @Test("every heavy async requirement on a boundary protocol is @concurrent (BR-62-03)")
+    @Test("every heavy async requirement on a boundary protocol is @concurrent")
     func heavyAsyncBoundariesAreMarkedConcurrent() throws {
         var checked = 0
         var unmarked: [String] = []
@@ -379,7 +353,7 @@ struct Swift62ManifestRatchetTests {
             unmarked.isEmpty,
             """
             Async requirements on a boundary protocol with no `@concurrent`: \(unmarked).
-            BR-62-03: network, decoding, file and CPU-heavy work must leave the \
+            network, decoding, file and CPU-heavy work must leave the \
             caller's actor. If one of these is genuinely cheap, add it to \
             `callerInheritingByDesign` WITH the reason — do not delete this test.
             """

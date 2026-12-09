@@ -2,24 +2,12 @@
 
 import PackageDescription
 
-// BR-62-01/02/04 of spec 4179a346 (the fleet moves to Swift 6.2).
-//
-// ONE list, applied to EVERY target in this package, so "approachable
-// concurrency is on" is a property of the manifest rather than something each
-// target remembers. `Swift62ManifestRatchetTests` reads this file and fails if
-// a target is declared without it.
-//
-//  * NonisolatedNonsendingByDefault (SE-0461) — a nonisolated async function
-//    runs on its CALLER's actor instead of hopping to the generic executor.
-//    Under 6.0 semantics every such function hopped, which is why BR-62-03
-//    exists: a function that MUST leave the caller now has to say so with
-//    @concurrent.
-//  * InferIsolatedConformances (SE-0470) — a global-actor-isolated type's
-//    protocol conformances are inferred isolated to that actor.
-//
-// No `defaultIsolation` here, and that is BR-62-04, not an omission: AIKit is a
-// KIT, so it stays nonisolated by default. Only app UI modules take
-// `.defaultIsolation(MainActor.self)`.
+/// Approachable concurrency, applied to every target.
+///
+/// - `NonisolatedNonsendingByDefault`: a nonisolated async function runs on its caller's actor instead of hopping to the generic executor, so anything that must leave the caller says `@concurrent`.
+/// - `InferIsolatedConformances`: a global-actor-isolated type's protocol conformances are inferred isolated to that actor.
+///
+/// AIKit is a kit, so it sets no `defaultIsolation`; only app UI modules do.
 let swift62Settings: [SwiftSetting] = [
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
     .enableUpcomingFeature("InferIsolatedConformances"),
