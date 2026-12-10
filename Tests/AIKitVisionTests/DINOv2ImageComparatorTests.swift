@@ -26,12 +26,12 @@ struct DINOv2ImageComparatorTests {
             }
         }
         let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
-        let image = try #require(
-            CGImage(
-                width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: info),
-                provider: try #require(CGDataProvider(data: Data(buffer) as CFData)),
-                decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let provider = try #require(CGDataProvider(data: Data(buffer) as CFData))
+        let made = CGImage(
+            width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: info),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        let image = try #require(made)
         let output = NSMutableData()
         let destination = try #require(
             CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil))
