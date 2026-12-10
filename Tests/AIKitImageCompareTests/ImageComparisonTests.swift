@@ -23,7 +23,7 @@ struct ImageComparisonTests {
     @Test("the difference percentage is what a pixel-diff gate already speaks")
     func differencePercentage() {
         #expect(ImageComparison(similarity: 1, method: .structural).differencePercentage == 0)
-        #expect(ImageComparison(similarity: 0.9, method: .structural).differencePercentage == 10)
+        #expect(abs(ImageComparison(similarity: 0.9, method: .structural).differencePercentage - 10) < 1e-9)
         #expect(ImageComparison(similarity: 0, method: .structural).differencePercentage == 100)
     }
 

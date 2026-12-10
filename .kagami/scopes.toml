@@ -1,7 +1,19 @@
-generated_at = "2026-12-10T11:11:26Z"
+generated_at = "2026-12-10T11:21:15Z"
 generated_by = "kagami auto-discover --write-cache"
-source_mtime_iso = "2026-12-10T09:59:21Z"
-source_sha = "ae46dce"
+source_mtime_iso = "2026-12-10T11:15:48Z"
+source_sha = "48052e1"
+
+[[scopes]]
+discovered_via = "swift-package-ast"
+language = "swift"
+module_patterns = ["AIKitImageCompareTests"]
+name = "AIKitImageCompareTests"
+package_path = "."
+source_paths = ["Tests/AIKitImageCompareTests/"]
+test_command = ["swift", "test", "--filter", "AIKitImageCompareTests"]
+test_file_patterns = ["**/ImageComparisonTests.swift"]
+test_target_name = "AIKitImageCompareTests"
+type_patterns = ["ImageComparisonTests"]
 
 [[scopes]]
 discovered_via = "swift-package-ast"
@@ -59,6 +71,6 @@ name = "AIKitVisionTests"
 package_path = "."
 source_paths = ["Tests/AIKitVisionTests/"]
 test_command = ["swift", "test", "--filter", "AIKitVisionTests"]
-test_file_patterns = ["**/DINOv2LayoutAnalyzerTests.swift", "**/DINOv2ModelCacheTests.swift", "**/DINOv2NodeTests.swift", "**/DINOv2VisualQCTests.swift", "**/MLXBenchmarkTests.swift", "**/MLXVisionBackendTests.swift", "**/ModelWeightLoaderTests.swift", "**/RoPE3DTests.swift", "**/VJEPABenchmarkTests.swift", "**/VJEPAEmbeddingAdaptiveRouterTests.swift", "**/VJEPAEmbeddingBattleArenaTests.swift", "**/VJEPAEmbeddingBattleStoreTests.swift", "**/VJEPAEmbeddingCommunityAggregatorTests.swift", "**/VJEPAEmbeddingExtractorTests.swift", "**/VJEPAEmbeddingRetrieverTests.swift", "**/VJEPAEmbeddingStatusReportTests.swift", "**/VJEPAEmbeddingStoreTests.swift", "**/VJEPAEmbeddingVideoAnalyzeTests.swift", "**/VJEPAEmbeddingVisionBenchmarkTests.swift", "**/VJEPAEncoderTests.swift", "**/VJEPAInferenceNodeTests.swift", "**/VJEPAInferenceTests.swift", "**/VideoFramePreprocessorTests.swift", "**/VisionServiceTests.swift"]
+test_file_patterns = ["**/DINOv2ImageComparatorTests.swift", "**/DINOv2LayoutAnalyzerTests.swift", "**/DINOv2ModelCacheTests.swift", "**/DINOv2NodeTests.swift", "**/DINOv2VisualQCTests.swift", "**/MLXBenchmarkTests.swift", "**/MLXVisionBackendTests.swift", "**/ModelWeightLoaderTests.swift", "**/RoPE3DTests.swift", "**/VJEPABenchmarkTests.swift", "**/VJEPAEmbeddingAdaptiveRouterTests.swift", "**/VJEPAEmbeddingBattleArenaTests.swift", "**/VJEPAEmbeddingBattleStoreTests.swift", "**/VJEPAEmbeddingCommunityAggregatorTests.swift", "**/VJEPAEmbeddingExtractorTests.swift", "**/VJEPAEmbeddingRetrieverTests.swift", "**/VJEPAEmbeddingStatusReportTests.swift", "**/VJEPAEmbeddingStoreTests.swift", "**/VJEPAEmbeddingVideoAnalyzeTests.swift", "**/VJEPAEmbeddingVisionBenchmarkTests.swift", "**/VJEPAEncoderTests.swift", "**/VJEPAInferenceNodeTests.swift", "**/VJEPAInferenceTests.swift", "**/VideoFramePreprocessorTests.swift", "**/VisionServiceTests.swift"]
 test_target_name = "AIKitVisionTests"
-type_patterns = ["DINOv2LayoutAnalyzerTests", "DINOv2ModelCacheTests", "DINOv2NodeTests", "DINOv2VisualQCTests", "MLXBenchmarkTests", "MLXVisionBackendFallbackTests", "MLXVisionBackendTests", "ModelWeightLoaderTests", "RoPE3DTests", "VJEPABenchmarkTests", "VJEPAEmbeddingAdaptiveRouterTests", "VJEPAEmbeddingBattleArenaTests", "VJEPAEmbeddingBattleStoreTests", "VJEPAEmbeddingCommunityAggregatorTests", "VJEPAEmbeddingExtractorTests", "VJEPAEmbeddingRetrieverTests", "VJEPAEmbeddingStatusReportTests", "VJEPAEmbeddingStoreTests", "VJEPAEmbeddingVideoAnalyzeTests", "VJEPAEmbeddingVisionBenchmarkTests", "VJEPAEncoderTests", "VJEPAInferenceNodeTests", "VJEPAInferenceTests", "VideoFramePreprocessorTests", "VisionServiceTests"]
+type_patterns = ["DINOv2ImageComparatorTests", "DINOv2LayoutAnalyzerTests", "DINOv2ModelCacheTests", "DINOv2NodeTests", "DINOv2VisualQCTests", "MLXBenchmarkTests", "MLXVisionBackendFallbackTests", "MLXVisionBackendTests", "ModelWeightLoaderTests", "RoPE3DTests", "VJEPABenchmarkTests", "VJEPAEmbeddingAdaptiveRouterTests", "VJEPAEmbeddingBattleArenaTests", "VJEPAEmbeddingBattleStoreTests", "VJEPAEmbeddingCommunityAggregatorTests", "VJEPAEmbeddingExtractorTests", "VJEPAEmbeddingRetrieverTests", "VJEPAEmbeddingStatusReportTests", "VJEPAEmbeddingStoreTests", "VJEPAEmbeddingVideoAnalyzeTests", "VJEPAEmbeddingVisionBenchmarkTests", "VJEPAEncoderTests", "VJEPAInferenceNodeTests", "VJEPAInferenceTests", "VideoFramePreprocessorTests", "VisionServiceTests"]
