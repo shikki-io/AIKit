@@ -103,6 +103,10 @@ struct ModelDownloader: Sendable {
     }
 
     /// Download a file from URL to the resolved location, with progress.
+    ///
+    /// `@concurrent` (BR-62-03): this is where the bytes actually move —
+    /// `FileManager` work and a transfer that can run for minutes.
+    @concurrent
     func download(
         from url: URL,
         to destination: ModelFileDestination,

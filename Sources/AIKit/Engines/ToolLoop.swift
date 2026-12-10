@@ -16,9 +16,17 @@ protocol MCPToolClient: Sendable {
     var id: String { get }
 
     /// The tools this server exports.
+    ///
+    /// `@concurrent` (BR-62-03): a JSON-RPC round trip to the server, and the
+    /// decode of a tool list that can be large.
+    @concurrent
     func discoverTools() async throws -> [MCPTool]
 
     /// Runs one of them.
+    ///
+    /// `@concurrent`: the round trip plus whatever the tool itself does, which
+    /// this package cannot bound.
+    @concurrent
     func callTool(name: String, arguments: [String: String]) async throws -> MCPToolResult
 }
 
