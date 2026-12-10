@@ -370,7 +370,7 @@ description = "Every URL-loading file guards for FoundationNetworking; no CoreFo
 [[scopes]]
 name = "AIKitVision"
 # Measured 2026-11-09: 111/115 executed (4 skipped by their own guards).
-expected_test_min = 111
+expected_test_min = 115
 language = "swift"
 package_path = "."
 test_target_name = "AIKitVisionTests"
@@ -383,3 +383,15 @@ module_patterns = ["AIKitVisionTests"]
 pre_pr_default = false
 timeout_seconds = 600
 description = "Vision embeddings (DINOv2, V-JEPA 2, embedding store, battle arena), moved from Irori. Run: kagami test --scope AIKitVision"
+
+[[scopes]]
+# The neutral image-comparison protocol AIKit owns (spec: perceptual diff as an AIKit capability).
+# No MLX, no CoreGraphics: shi-qa's visual QC and shi-design's snapshot engine adapt it on their side.
+name = "AIKitImageCompare"
+language = "swift"
+package_path = "."
+test_target_name = "AIKitImageCompareTests"
+module_patterns = ["AIKitImageCompareTests"]
+expected_test_min = 4
+timeout_seconds = 300
+description = "ImageComparing, ImageComparison and ImageComparisonError. Run: kagami test --scope AIKitImageCompare"

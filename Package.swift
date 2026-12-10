@@ -84,6 +84,7 @@ let mlxTargets: [Target] =
             name: "AIKitVision",
             dependencies: [
                 "AIKit",
+                "AIKitImageCompare",
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXNN", package: "mlx-swift"),
@@ -112,6 +113,10 @@ let package = Package(
             name: "AIKitTestSupport",
             targets: ["AIKitTestSupport"]
         ),
+        .library(
+            name: "AIKitImageCompare",
+            targets: ["AIKitImageCompare"]
+        ),
     ] + mlxProducts,
     dependencies: [
         .package(url: "https://github.com/obyw-one/NetKit.git", from: "3.2.0"),
@@ -123,6 +128,11 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", from: "4.5.2"),
     ] + mlxDependencies,
     targets: [
+        .target(name: "AIKitImageCompare"),
+        .testTarget(
+            name: "AIKitImageCompareTests",
+            dependencies: ["AIKitImageCompare"]
+        ),
         .target(
             name: "AIKit",
             dependencies: [
