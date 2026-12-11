@@ -34,7 +34,7 @@ struct VJEPAEmbeddingVideoAnalyzeTests {
 
     @Test("VideoAnalyze returns stored record metadata + neighbours from local history")
     func endToEnd() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         let node = Self.makeNode()
         let tool = VideoAnalyzeTool(node: node, store: store)
 

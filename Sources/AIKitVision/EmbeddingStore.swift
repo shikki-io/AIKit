@@ -15,18 +15,18 @@
 //       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 //   );
 //
-// Raw SQL only (no ORM per workspace rule). BLOB stores little-endian
+// Stored through BackendKit's `SQLRepository` (CoreKit `RepositoryProtocol`) on the SQLite
+// engine: no hand-rolled SQLite3 calls. BLOB stores little-endian
 // float32 row-major embedding data — the same memory layout the MLX /
 // Reference backends already produce.
 //
-// Default path is ~/.shikki/vision/embeddings.sqlite. Tests pass
+// The default path comes from the injected path layer (`VisionDatabaseFile`). Tests pass
 // ":memory:" for hermetic runs.
 
-#if canImport(SQLite3)
 import AIKit
+import BackendKitSQLite
 import CoreKit
 import Foundation
-import SQLite3
 
 // MARK: - Errors
 
@@ -48,6 +48,7 @@ public enum EmbeddingStoreError: Error, Sendable, CustomStringConvertible {
 
 // MARK: - Record
 
+/// One stored embedding row.
 public struct VideoEmbeddingRecord: Sendable, Equatable {
     public let id: Int64
     public let videoId: String
@@ -73,220 +74,190 @@ public struct VideoEmbeddingRecord: Sendable, Equatable {
     }
 }
 
-// MARK: - Store
+/// The `video_embeddings` table's row, one coding key per column.
+struct VideoEmbeddingRow: Codable, Sendable {
+    var id: Int64
+    var videoId: String
+    var sourcePath: String
+    var embedding: Data
+    var frameCount: Int
+    var featureDim: Int
+    var modelVersion: String
+    var createdAt: String
 
-/// Thread-safe SQLite-backed store for V-JEPA embeddings (BR-20).
-///
-/// Uses the C sqlite3 API directly, one connection per instance, guarded by
-/// an internal lock. Not an actor for the same reason as `SQLiteStore` in
-/// ShikkiTestRunner — synchronous init + throwing mutators are simpler and
-/// match the existing workspace pattern.
+    enum CodingKeys: String, CodingKey {
+        case id
+        case videoId = "video_id"
+        case sourcePath = "source_path"
+        case embedding
+        case frameCount = "frame_count"
+        case featureDim = "feature_dim"
+        case modelVersion = "model_version"
+        case createdAt = "created_at"
+    }
+}
+
+// MARK: - EmbeddingStore
+
+/// Local SQLite enclave for V-JEPA embeddings, as a `SQLRepository` over `SQLiteSQLHost`.
 public actor EmbeddingStore {
 
-    private let connection: SQLiteConnection
-    private var db: OpaquePointer { connection.pointer }
+    static let table = "video_embeddings"
+
+    private let host: SQLiteSQLHost
+    private let repository: SQLRepository<Int64, VideoEmbeddingRow>
+    private let lastID: LockedState<Int64>
     nonisolated public let path: String
 
-    // MARK: Init
+    // MARK: - Init
 
-    /// Opens the vision database where the host's path layer places it.
-    public init(paths: PathLayer) throws {
-        try self.init(path: paths.url(for: VisionDatabaseFile()).path)
+    /// Open the enclave at the path the injected layer resolves for the vision database.
+    public init(paths: PathLayer) async throws {
+        try await self.init(path: paths.url(for: VisionDatabaseFile()).path)
     }
 
-    /// Opens the vision database in this app's Application Support directory.
-    public init() throws {
-        try self.init(paths: AIKitPaths.applicationSupportLayer())
+    /// Open the enclave at the default application-support location.
+    public init() async throws {
+        try await self.init(paths: AIKitPaths.applicationSupportLayer())
     }
 
-    /// Open or create the embedding store at the given path.
-    ///
-    /// - Parameter path: filesystem path, or `:memory:` for a hermetic
-    ///   in-memory store (used in tests).
-    public init(path: String) throws {
+    /// Open (and create) the database at `path`. `":memory:"` is a private in-memory database.
+    public init(path: String) async throws {
         self.path = path
-
-        // Ensure parent directory exists for non-memory paths.
-        if path != ":memory:" {
+        let storage: SQLiteSQLHost.Storage
+        if path == ":memory:" {
+            storage = .memory
+        } else {
             let parent = (path as NSString).deletingLastPathComponent
             if !FileManager.default.fileExists(atPath: parent) {
-                try FileManager.default.createDirectory(
-                    atPath: parent,
-                    withIntermediateDirectories: true
-                )
+                try FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
             }
+            storage = .file(path: path)
         }
-
-        var handle: OpaquePointer?
-        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
-        let result = sqlite3_open_v2(path, &handle, flags, nil)
-        guard result == SQLITE_OK, let opened = handle else {
-            let msg = handle.flatMap { String(cString: sqlite3_errmsg($0)) } ?? "unknown"
-            if let h = handle { sqlite3_close(h) }
-            throw EmbeddingStoreError.openFailed(msg)
+        let opened: SQLiteSQLHost
+        do {
+            opened = try await SQLiteSQLHost.open(storage: storage, journalMode: path == ":memory:" ? nil : .wal)
+        } catch {
+            throw EmbeddingStoreError.openFailed("\(error)")
         }
-        connection = SQLiteConnection(opened)
-        try Self.executeRaw("PRAGMA journal_mode=WAL", on: opened)
-        try Self.createSchema(on: opened)
+        let rows = SQLRepository<Int64, VideoEmbeddingRow>(database: opened.database, table: Self.table)
+        let highest: Int64
+        do {
+            try await Self.createSchema(on: opened)
+            highest = try await rows.list().map(\.id).max() ?? 0
+        } catch {
+            throw EmbeddingStoreError.queryFailed("\(error)")
+        }
+        host = opened
+        repository = rows
+        lastID = LockedState(highest)
     }
 
-    // MARK: Schema
-
-    private static func createSchema(on db: OpaquePointer) throws {
-        let ddl = """
-        CREATE TABLE IF NOT EXISTS video_embeddings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            video_id TEXT NOT NULL,
-            source_path TEXT NOT NULL,
-            embedding BLOB NOT NULL,
-            frame_count INTEGER NOT NULL,
-            feature_dim INTEGER NOT NULL,
-            model_version TEXT NOT NULL,
-            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE INDEX IF NOT EXISTS idx_video_embeddings_video_id
-            ON video_embeddings(video_id);
-        CREATE INDEX IF NOT EXISTS idx_video_embeddings_created_at
-            ON video_embeddings(created_at);
-        """
-        try executeRaw(ddl, on: db)
+    private static func createSchema(on host: SQLiteSQLHost) async throws {
+        try await host.database.create(table: table)
+            .ifNotExists()
+            .column("id", type: .int, .primaryKey(autoIncrement: false))
+            .column("video_id", type: .text, .notNull)
+            .column("source_path", type: .text, .notNull)
+            .column("embedding", type: .blob, .notNull)
+            .column("frame_count", type: .int, .notNull)
+            .column("feature_dim", type: .int, .notNull)
+            .column("model_version", type: .text, .notNull)
+            .column("created_at", type: .text, .notNull)
+            .run()
+        try await host.createIndexIfNotExists("idx_video_embeddings_video_id", on: table, columns: ["video_id"])
+        try await host.createIndexIfNotExists("idx_video_embeddings_created_at", on: table, columns: ["created_at"])
     }
 
-    /// Returns the list of column names in `video_embeddings`. Used by the
-    /// schema test; also handy for `shi vision status`.
-    public func dumpSchema() throws -> [String] {
-        var cols: [String] = []
-        var stmt: OpaquePointer?
-        let sql = "PRAGMA table_info(video_embeddings)"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
-            throw EmbeddingStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+    // MARK: - Schema probe
+
+    /// The table's column names, read from SQLite's own catalogue.
+    public func dumpSchema() async throws -> [String] {
+        struct Column: Decodable { let name: String }
+        do {
+            return try await host.database
+                .raw("SELECT name FROM pragma_table_info(\(literal: Self.table))")
+                .all(decoding: Column.self)
+                .map(\.name)
+        } catch {
+            throw EmbeddingStoreError.prepareFailed("\(error)")
         }
-        defer { sqlite3_finalize(s) }
-        while sqlite3_step(s) == SQLITE_ROW {
-            // PRAGMA table_info: cid, name, type, notnull, dflt_value, pk
-            if let namePtr = sqlite3_column_text(s, 1) {
-                cols.append(String(cString: namePtr))
-            }
-        }
-        return cols
     }
 
-    // MARK: Insert
+    // MARK: - Insert
 
-    /// Insert one embedding row. Returns the generated primary key.
+    /// Insert one embedding. Returns the row id.
     @discardableResult
     public func insert(
         videoId: String,
         sourcePath: String,
         embedding: VJEPAEmbedding,
         modelVersion: String
-    ) throws -> Int64 {
-        let sql = """
-        INSERT INTO video_embeddings
-          (video_id, source_path, embedding, frame_count, feature_dim, model_version)
-        VALUES (?, ?, ?, ?, ?, ?)
-        """
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
-            throw EmbeddingStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+    ) async throws -> Int64 {
+        let id = lastID.withLock { state -> Int64 in
+            state += 1
+            return state
         }
-        defer { sqlite3_finalize(s) }
-
-        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-        _ = videoId.withCString { sqlite3_bind_text(s, 1, $0, -1, transient) }
-        _ = sourcePath.withCString { sqlite3_bind_text(s, 2, $0, -1, transient) }
-
-        let blob = Self.encodeEmbedding(embedding)
-        _ = blob.withUnsafeBytes { raw -> Int32 in
-            guard let base = raw.baseAddress else { return SQLITE_OK }
-            return sqlite3_bind_blob(s, 3, base, Int32(blob.count), transient)
+        let row = VideoEmbeddingRow(
+            id: id,
+            videoId: videoId,
+            sourcePath: sourcePath,
+            embedding: Self.encodeEmbedding(embedding),
+            frameCount: embedding.frameCount,
+            featureDim: embedding.featureDim,
+            modelVersion: modelVersion,
+            createdAt: Self.timestamp(Date())
+        )
+        do {
+            try await repository.insert(row)
+        } catch {
+            throw EmbeddingStoreError.queryFailed("\(error)")
         }
-
-        sqlite3_bind_int64(s, 4, Int64(embedding.frameCount))
-        sqlite3_bind_int64(s, 5, Int64(embedding.featureDim))
-        _ = modelVersion.withCString { sqlite3_bind_text(s, 6, $0, -1, transient) }
-
-        guard sqlite3_step(s) == SQLITE_DONE else {
-            throw EmbeddingStoreError.queryFailed(String(cString: sqlite3_errmsg(db)))
-        }
-        return sqlite3_last_insert_rowid(db)
+        return id
     }
 
-    // MARK: Fetch one
+    // MARK: - Fetch
 
-    public func fetch(id: Int64) throws -> VideoEmbeddingRecord? {
-        let sql = """
-        SELECT id, video_id, source_path, embedding, frame_count, feature_dim,
-               model_version, created_at
-          FROM video_embeddings
-         WHERE id = ?
-         LIMIT 1
-        """
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
-            throw EmbeddingStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+    /// One row by id, or `nil` when there is none.
+    public func fetch(id: Int64) async throws -> VideoEmbeddingRecord? {
+        let row: VideoEmbeddingRow
+        do {
+            row = try await repository.get(id)
+        } catch SQLRepositoryError.notFound {
+            return nil
+        } catch {
+            throw EmbeddingStoreError.queryFailed("\(error)")
         }
-        defer { sqlite3_finalize(s) }
-        sqlite3_bind_int64(s, 1, id)
-        let rc = sqlite3_step(s)
-        if rc == SQLITE_DONE { return nil }
-        guard rc == SQLITE_ROW else {
-            throw EmbeddingStoreError.queryFailed(String(cString: sqlite3_errmsg(db)))
-        }
-        return try Self.decodeRow(s)
+        return try Self.record(from: row)
     }
 
-    // MARK: Fetch all
-
-    public func all() throws -> [VideoEmbeddingRecord] {
-        let sql = """
-        SELECT id, video_id, source_path, embedding, frame_count, feature_dim,
-               model_version, created_at
-          FROM video_embeddings
-         ORDER BY id ASC
-        """
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
-            throw EmbeddingStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+    /// Every row, oldest first.
+    public func all() async throws -> [VideoEmbeddingRecord] {
+        let rows: [VideoEmbeddingRow]
+        do {
+            rows = try await repository.list()
+        } catch {
+            throw EmbeddingStoreError.queryFailed("\(error)")
         }
-        defer { sqlite3_finalize(s) }
-
-        var rows: [VideoEmbeddingRecord] = []
-        while sqlite3_step(s) == SQLITE_ROW {
-            rows.append(try Self.decodeRow(s))
-        }
-        return rows
+        return try rows.sorted { $0.id < $1.id }.map(Self.record(from:))
     }
 
-    // MARK: Count
-
-    public func count() throws -> Int {
-        var stmt: OpaquePointer?
-        let sql = "SELECT COUNT(*) FROM video_embeddings"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
-            throw EmbeddingStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
-        }
-        defer { sqlite3_finalize(s) }
-        guard sqlite3_step(s) == SQLITE_ROW else {
-            throw EmbeddingStoreError.queryFailed(String(cString: sqlite3_errmsg(db)))
-        }
-        return Int(sqlite3_column_int64(s, 0))
-    }
-
-    // MARK: Execute raw (schema DDL)
-
-    private static func executeRaw(_ sql: String, on db: OpaquePointer) throws {
-        var err: UnsafeMutablePointer<CChar>?
-        if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
-            let msg = err.map { String(cString: $0) } ?? "unknown"
-            sqlite3_free(err)
-            throw EmbeddingStoreError.queryFailed(msg)
+    /// The number of rows.
+    public func count() async throws -> Int {
+        struct Total: Decodable { let total: Int }
+        do {
+            let rows = try await host.database
+                .raw("SELECT COUNT(*) AS total FROM \(ident: Self.table)")
+                .all(decoding: Total.self)
+            return rows.first?.total ?? 0
+        } catch {
+            throw EmbeddingStoreError.queryFailed("\(error)")
         }
     }
 
-    // MARK: - BLOB codec: [Float] ↔ Data (little-endian float32)
+    // MARK: - Encoding
 
+    /// Little-endian float32, row-major: the layout the MLX and reference backends already produce.
     static func encodeEmbedding(_ e: VJEPAEmbedding) -> Data {
         e.data.withUnsafeBufferPointer { buf in
             Data(buffer: buf)
@@ -308,41 +279,18 @@ public actor EmbeddingStore {
         return VJEPAEmbedding(frameCount: frameCount, featureDim: featureDim, data: floats)
     }
 
-    // MARK: Row decoder
-
-    private static func decodeRow(_ s: OpaquePointer) throws -> VideoEmbeddingRecord {
-        let id = sqlite3_column_int64(s, 0)
-        let videoId = String(cString: sqlite3_column_text(s, 1))
-        let sourcePath = String(cString: sqlite3_column_text(s, 2))
-
-        let blobPtr = sqlite3_column_blob(s, 3)
-        let blobLen = Int(sqlite3_column_bytes(s, 3))
-        let blobData: Data
-        if let raw = blobPtr, blobLen > 0 {
-            blobData = Data(bytes: raw, count: blobLen)
-        } else {
-            blobData = Data()
-        }
-
-        let frameCount = Int(sqlite3_column_int64(s, 4))
-        let featureDim = Int(sqlite3_column_int64(s, 5))
-        let modelVersion = String(cString: sqlite3_column_text(s, 6))
-        let createdAt = String(cString: sqlite3_column_text(s, 7))
-
-        let embedding = try decodeEmbedding(
-            data: blobData,
-            frameCount: frameCount,
-            featureDim: featureDim
-        )
-        return VideoEmbeddingRecord(
-            id: id,
-            videoId: videoId,
-            sourcePath: sourcePath,
-            embedding: embedding,
-            modelVersion: modelVersion,
-            createdAt: createdAt
+    private static func record(from row: VideoEmbeddingRow) throws -> VideoEmbeddingRecord {
+        VideoEmbeddingRecord(
+            id: row.id,
+            videoId: row.videoId,
+            sourcePath: row.sourcePath,
+            embedding: try decodeEmbedding(data: row.embedding, frameCount: row.frameCount, featureDim: row.featureDim),
+            modelVersion: row.modelVersion,
+            createdAt: row.createdAt
         )
     }
-}
 
-#endif
+    private static func timestamp(_ date: Date) -> String {
+        date.formatted(.iso8601.year().month().day().dateSeparator(.dash).time(includingFractionalSeconds: false))
+    }
+}

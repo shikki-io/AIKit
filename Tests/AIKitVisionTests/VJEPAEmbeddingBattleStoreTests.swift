@@ -55,7 +55,7 @@ struct VJEPAEmbeddingBattleStoreTests {
 
     @Test("BattleStore creates vision_battles table with BR-18 schema")
     func schemaMatchesBR18() async throws {
-        let store = try BattleStore(path: ":memory:")
+        let store = try await BattleStore(path: ":memory:")
         let cols = try await store.dumpSchema()
         let expected = [
             "battle_id", "task_id", "task_category",
@@ -69,7 +69,7 @@ struct VJEPAEmbeddingBattleStoreTests {
 
     @Test("insert + fetch round-trips the full BattleMetrics payload")
     func roundTripFetch() async throws {
-        let store = try BattleStore(path: ":memory:")
+        let store = try await BattleStore(path: ":memory:")
         let metrics = Self.sampleMetrics()
         try await store.insert(metrics)
         let fetched = try await #require(try await store.fetch(battleId: metrics.battleId))
@@ -78,7 +78,7 @@ struct VJEPAEmbeddingBattleStoreTests {
 
     @Test("all returns every inserted row in timestamp order")
     func allReturnsInserted() async throws {
-        let store = try BattleStore(path: ":memory:")
+        let store = try await BattleStore(path: ":memory:")
         let m1 = Self.sampleMetrics(battleId: "b-1")
         let m2 = Self.sampleMetrics(battleId: "b-2", category: "ui", winner: .providerB)
         try await store.insertAll([m1, m2])
@@ -89,7 +89,7 @@ struct VJEPAEmbeddingBattleStoreTests {
 
     @Test("count reflects row count")
     func countMatchesInserts() async throws {
-        let store = try BattleStore(path: ":memory:")
+        let store = try await BattleStore(path: ":memory:")
         try await store.insert(Self.sampleMetrics(battleId: "b-1"))
         try await store.insert(Self.sampleMetrics(battleId: "b-2"))
         #expect(try await store.count() == 2)
@@ -103,8 +103,8 @@ struct VJEPAEmbeddingBattleStoreTests {
         defer { try? FileManager.default.removeItem(atPath: tmp) }
         // Open the embedding store first, then the battle store against
         // the same file — both schemas should coexist cleanly.
-        let emb = try EmbeddingStore(path: tmp)
-        let battles = try BattleStore(path: tmp)
+        let emb = try await EmbeddingStore(path: tmp)
+        let battles = try await BattleStore(path: tmp)
         let m = Self.sampleMetrics()
         try await battles.insert(m)
         let fetched = try await #require(try await battles.fetch(battleId: m.battleId))
@@ -119,7 +119,7 @@ struct VJEPAEmbeddingBattleStoreTests {
 
     @Test("cost telemetry (token USD + energy Wh) round-trips via SQLite")
     func costTelemetryRoundTrip() async throws {
-        let store = try BattleStore(path: ":memory:")
+        let store = try await BattleStore(path: ":memory:")
         let m = Self.sampleMetrics()
         try await store.insert(m)
         let fetched = try await #require(try await store.fetch(battleId: m.battleId))

@@ -87,7 +87,7 @@ struct VJEPAEmbeddingVisionBenchmarkTests {
         let vjepa = VJEPARetrievalProvider.forStarterCorpus()
         let llm = MockLLMFrameDescriptionProvider.forStarterCorpus()
         let arena = BattleArena(providerA: vjepa, providerB: llm)
-        let store = try BattleStore(path: ":memory:")
+        let store = try await BattleStore(path: ":memory:")
 
         let tasks = VisionBenchmark.starterCorpus().map(\.task)
         let results = try await arena.runAll(tasks)

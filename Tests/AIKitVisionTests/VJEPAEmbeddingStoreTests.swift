@@ -19,7 +19,7 @@ struct VJEPAEmbeddingStoreTests {
 
     @Test("EmbeddingStore creates video_embeddings table with correct schema")
     func schema() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         let cols = try await store.dumpSchema()
         // Required columns per spec §5 Phase 2 deliverable 3.
         for column in ["id", "video_id", "source_path", "embedding", "frame_count", "model_version", "created_at"] {
@@ -31,7 +31,7 @@ struct VJEPAEmbeddingStoreTests {
 
     @Test("EmbeddingStore persists and retrieves a video embedding round-trip")
     func roundTrip() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         let embedding = VJEPAEmbedding(
             frameCount: 8,
             featureDim: 768,
@@ -58,14 +58,14 @@ struct VJEPAEmbeddingStoreTests {
 
     @Test("EmbeddingStore fetch returns nil when id is absent")
     func fetchMissing() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         let result = try await store.fetch(id: 99_999)
         #expect(result == nil)
     }
 
     @Test("EmbeddingStore.all returns every inserted row")
     func allRows() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         for i in 0..<5 {
             let emb = VJEPAEmbedding(
                 frameCount: 2, featureDim: 4,
@@ -84,7 +84,7 @@ struct VJEPAEmbeddingStoreTests {
 
     @Test("EmbeddingStore.count reflects row count")
     func count() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         #expect(try await store.count() == 0)
         let emb = VJEPAEmbedding(frameCount: 1, featureDim: 2, data: [1.0, 2.0])
         _ = try await store.insert(videoId: "v1", sourcePath: "a.mov", embedding: emb, modelVersion: "v2.1")
@@ -97,8 +97,8 @@ struct VJEPAEmbeddingStoreTests {
         let root = FileManager.default.temporaryDirectory.appending(path: "vision-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = try AIKitPaths.layer(root: root)
-        let store = try EmbeddingStore(paths: paths)
-        let battles = try BattleStore(paths: paths)
+        let store = try await EmbeddingStore(paths: paths)
+        let battles = try await BattleStore(paths: paths)
         #expect(store.path == battles.path)
         #expect(store.path.hasPrefix(root.path))
         #expect(!store.path.contains(".shikki"))

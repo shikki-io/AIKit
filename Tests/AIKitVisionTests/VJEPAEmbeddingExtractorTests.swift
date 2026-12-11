@@ -28,7 +28,7 @@ struct VJEPAEmbeddingExtractorTests {
 
     @Test("ScreenRecordingExtractor embeds a video and persists the record")
     func extractAndStore() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         let node = Self.makeNode()
         let extractor = ScreenRecordingExtractor(node: node, store: store)
 

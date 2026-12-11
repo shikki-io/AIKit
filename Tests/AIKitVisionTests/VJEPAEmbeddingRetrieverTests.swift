@@ -39,7 +39,7 @@ struct VJEPAEmbeddingRetrieverTests {
     }
 
     private static func seededStore() async throws -> EmbeddingStore {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         // Three embeddings with distinct principal direction:
         // A lies along e0, B along e1, C along e2.
         let dim = 4
@@ -103,7 +103,7 @@ struct VJEPAEmbeddingRetrieverTests {
 
     @Test("EmbeddingRetriever nearest returns nil on empty store")
     func emptyStore() async throws {
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         let retriever = EmbeddingRetriever(store: store)
         let query = Self.embedding(frames: 1, dim: 4, base: [1, 0, 0, 0])
         #expect(try await retriever.nearest(query: query) == nil)
