@@ -18,12 +18,13 @@ struct FleetPackagesManifestTests {
         var testDescription: String { "\(identity) \(url) from \(floor)" }
     }
 
-    /// RAISED 2026-11-14 with a measurement, which is the only reason a floor in this table ever moves. `git ls-remote
-    /// --tags` on each canonical URL on that date: NetKit `v3.2.0`, CoreKit `0.19.0`, ShellKit `v0.11.0`.
+    /// RAISED with a measurement, which is the only reason a floor in this table ever moves. `git ls-remote --tags` on
+    /// each canonical URL: NetKit `v3.2.0` and CoreKit `0.19.0` (2026-11-14), ShellKit `v0.13.0` (2026-12-11, the first
+    /// release on Swift 6.2).
     static let requirements: [Requirement] = [
         Requirement(identity: "netkit", url: "https://github.com/obyw-one/NetKit.git", floor: "3.2.0"),
         Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.19.0"),
-        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.11.0"),
+        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.13.0"),
         Requirement(identity: "tomlkit", url: "https://github.com/LebJe/TOMLKit.git", floor: "0.6.0"),
     ]
 
