@@ -70,8 +70,10 @@ enum OpenAIEndPoint: EndPoint {
         return headers
     }
 
+    // swiftlint:disable:next untyped_wire_dictionary - NetKit's EndPoint requires this type
     var queryParams: [String: Any]? { nil }
 
+    // swiftlint:disable:next untyped_wire_dictionary - NetKit's EndPoint requires this type
     var body: [String: Any]? {
         switch self {
         case .chatCompletions(_, _, let body): body.netKitBody

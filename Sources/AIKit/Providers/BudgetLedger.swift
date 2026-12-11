@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - BudgetLedger
 //
-// W4 of spec `provider-kind-cli-subprocess`.
 //
 // A single actor that fuses two orthogonal admission-control concerns for the
 // `CLISubprocessProvider` (and any other provider that plugs into it):

@@ -12,5 +12,5 @@ struct EncodedBody: Sendable {
     }
 
     /// The shape `NetKit.EndPoint.body` declares.
-    var netKitBody: [String: Any] { members.mapValues(\.untyped) }
+    var netKitBody: [String: Any] { members.mapValues(\.untyped) } // swiftlint:disable:this untyped_wire_dictionary - NetKit's EndPoint requires this type
 }

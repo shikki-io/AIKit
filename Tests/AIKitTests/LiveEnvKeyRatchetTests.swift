@@ -5,7 +5,7 @@ import Testing
 @Suite("The package's environment keys are cases of one type (PR #18 review)")
 struct LiveEnvKeyRatchetTests {
 
-    @Test("No AIKIT_ key is spelled outside LiveTestEnvKey")
+    @Test("No AIKIT_ key is spelled outside AIKitEnvKey")
     func keysHaveOneHome() throws {
         let root = TestPackagePaths.packageRoot()
         let literal = try Regex(#""AIKIT_[A-Z0-9_]+""#)
@@ -16,13 +16,13 @@ struct LiveEnvKeyRatchetTests {
             let enumerator = try #require(FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil))
             for case let url as URL in enumerator where url.pathExtension == "swift" {
                 scanned += 1
-                guard url.lastPathComponent != "LiveTestEnvKey.swift" else { continue }
+                guard url.lastPathComponent != "AIKitEnvKey.swift" else { continue }
                 if try String(contentsOf: url, encoding: .utf8).contains(literal) {
                     offenders.append(url.lastPathComponent)
                 }
             }
         }
         #expect(scanned > 0)
-        #expect(offenders.isEmpty, "AIKIT_ keys spelled outside LiveTestEnvKey: \(offenders.sorted())")
+        #expect(offenders.isEmpty, "AIKIT_ keys spelled outside AIKitEnvKey: \(offenders.sorted())")
     }
 }
