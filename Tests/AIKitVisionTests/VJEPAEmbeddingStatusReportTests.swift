@@ -28,7 +28,7 @@ struct VJEPAEmbeddingStatusReportTests {
     @Test("VisionStatusReport.make composes a report from a live node and store")
     func make() async throws {
         let node = Self.makeNode()
-        let store = try EmbeddingStore(path: ":memory:")
+        let store = try await EmbeddingStore(path: ":memory:")
         let emb = VJEPAEmbedding(frameCount: 1, featureDim: 2, data: [0.5, 0.5])
         _ = try await store.insert(videoId: "a", sourcePath: "a.mov", embedding: emb, modelVersion: "v2.1")
 

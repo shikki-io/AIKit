@@ -14,6 +14,7 @@ let mlxDependencies: [Package.Dependency] =
         .package(url: "https://github.com/ml-explore/mlx-swift-lm", from: "3.33.0"),
         .package(url: "https://github.com/ml-explore/mlx-swift", from: "0.33.0"),
         .package(url: "https://github.com/huggingface/swift-transformers", from: "1.4.0"),
+        .package(url: "https://github.com/obyw-one/BackendKit.git", from: "0.2.0"),
     ]
     : []
 
@@ -85,6 +86,7 @@ let mlxTargets: [Target] =
             dependencies: [
                 "AIKit",
                 "AIKitImageCompare",
+                .product(name: "BackendKitSQLite", package: "BackendKit"),
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXNN", package: "mlx-swift"),
