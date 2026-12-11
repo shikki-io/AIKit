@@ -85,6 +85,22 @@ struct ModelStoreTests {
         ModelFile(path: path, sizeBytes: Int64(data.count), digest: .sha256(sha256Hex(of: data)))
     }
 
+    /// Every location the two stores answer, in the same order.
+    private static func locations(
+        _ paths: PathLayer, repository: String, descriptor: ModelFile, modelID: ModelIdentifier
+    ) throws -> [URL] {
+        let store = ModelStore(paths: paths)
+        let local = try LocalModelStore(paths: paths)
+        return [
+            store.modelsDirectory,
+            try store.directory(forRepository: repository),
+            try store.destination(for: descriptor, ofRepository: repository).url,
+            local.manifestURL,
+            try local.modelPath(for: modelID),
+            try local.fileURL(for: modelID, named: "model.gguf").url,
+        ]
+    }
+
     @Test("Every location this store answers comes from the path layer's root")
     func locationsComeFromThePathLayer() throws {
         let first = try TestPathLayer(scope: "paths-first")
@@ -100,22 +116,8 @@ struct ModelStoreTests {
         )
         let modelID = ModelIdentifier(provider: "huggingface", modelId: "nvidia/nemotron-3")
 
-        /// Every location the two stores answer, in the same order.
-        func locations(_ paths: PathLayer) throws -> [URL] {
-            let store = ModelStore(paths: paths)
-            let local = try LocalModelStore(paths: paths)
-            return [
-                store.modelsDirectory,
-                try store.directory(forRepository: repository),
-                try store.destination(for: descriptor, ofRepository: repository).url,
-                local.manifestURL,
-                try local.modelPath(for: modelID),
-                try local.fileURL(for: modelID, named: "model.gguf").url,
-            ]
-        }
-
-        let here = try locations(first.layer)
-        let there = try locations(second.layer)
+        let here = try Self.locations(first.layer, repository: repository, descriptor: descriptor, modelID: modelID)
+        let there = try Self.locations(second.layer, repository: repository, descriptor: descriptor, modelID: modelID)
 
         #expect(here.count == there.count)
         for (mine, theirs) in zip(here, there) {
