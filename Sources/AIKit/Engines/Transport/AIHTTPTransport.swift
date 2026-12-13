@@ -45,9 +45,18 @@ enum AIHTTPTransportError: Error, Sendable, Equatable {
 protocol AIHTTPTransport: NetworkProtocol {
 
     /// Sends a request and returns the status with the whole body.
+    ///
+    /// `@concurrent` (BR-62-03): the network leaf. Marked here AND on the
+    /// `URLSessionHTTPTransport` witness, so a direct call on the concrete
+    /// type leaves the caller too and not only a call through this protocol.
+    @concurrent
     func send(_ request: URLRequest) async throws -> AIHTTPReply
 
     /// Opens a streaming request, reading the status before any body byte.
+    ///
+    /// `@concurrent`: the same, and it holds a line-by-line read open for the
+    /// life of the answer.
+    @concurrent
     func open(_ request: URLRequest, lineByteCap: Int) async throws -> AIHTTPStream
 }
 
@@ -76,6 +85,7 @@ struct URLSessionHTTPTransport: AIHTTPTransport {
         return request
     }
 
+    @concurrent
     func send(_ request: URLRequest) async throws -> AIHTTPReply {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
@@ -84,6 +94,7 @@ struct URLSessionHTTPTransport: AIHTTPTransport {
         return AIHTTPReply(status: http.statusCode, body: data)
     }
 
+    @concurrent
     func open(_ request: URLRequest, lineByteCap: Int) async throws -> AIHTTPStream {
         #if canImport(FoundationNetworking)
             let (status, bytes) = try await Self.openByDelegate(request, timeout: timeout)

@@ -76,6 +76,13 @@ final class MCPEngine: RuntimeEngine, Sendable {
     }
 }
 
+// MARK: - MCPToolClient
+
+/// The engine IS the in-process tool loop's client (BR-TL-05): `id`, ``MCPEngine/discoverTools()`` and
+/// ``MCPEngine/callTool(name:arguments:)`` are already its surface, so ``ToolLoop`` binds a real engine instead of a
+/// second abstraction beside it. Nothing is added here — the conformance is the whole change.
+extension MCPEngine: MCPToolClient {}
+
 // MARK: - MCP DTOs
 
 /// A tool exposed by an MCP server.

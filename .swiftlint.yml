@@ -97,6 +97,19 @@ reporter: "xcode"
 
 custom_rules:
 
+  # Copied verbatim from obyw-one/shi-archi lint/swiftlint-base.yml; change it there, then re-sync.
+  unchecked_sendable_annotation:
+    name: "@unchecked Sendable"
+    regex: '@unchecked\s+Sendable'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "@unchecked Sendable turns the checker off — use immutable `let` state, an actor, or Mutex / OSAllocatedUnfairLock for a leaf value"
+    severity: error
+
   # A slash typed inside a string is a path construction the compiler cannot
   # see and the path layer cannot move. The fleet has the vocabulary —
   # `ShikkiPaths.pathSeparator` / `.PathSeparator.posix`, `Git.pathSeparator`

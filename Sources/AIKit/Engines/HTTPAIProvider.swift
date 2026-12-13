@@ -86,6 +86,7 @@ struct HTTPAIProvider: AIProvider, Sendable {
         get async { .ready }
     }
 
+    @concurrent
     func complete(request: AIRequest) async throws -> AIResponse {
         let start = ContinuousClock.now
         let endpoint = try codec.endpoint(for: request, entry: entry, credential: credential, stream: false)
@@ -108,6 +109,7 @@ struct HTTPAIProvider: AIProvider, Sendable {
         )
     }
 
+    @concurrent
     func stream(request: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error> {
         let start = ContinuousClock.now
         let endpoint = try codec.endpoint(for: request, entry: entry, credential: credential, stream: true)
