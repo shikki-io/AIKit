@@ -13,5 +13,10 @@ protocol AgentProviding: Sendable {
     var id: String { get }
 
     /// Run a prompt through the agent and return the raw output.
+    ///
+    /// `@concurrent` (BR-62-03): a conformer spawns a CLI and drains its
+    /// stdout until the process exits — a subprocess's whole lifetime, which
+    /// no caller's actor may be made to hold.
+    @concurrent
     func run(prompt: String, timeout: TimeInterval) async throws -> String
 }

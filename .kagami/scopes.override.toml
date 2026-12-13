@@ -135,10 +135,54 @@ timeout_seconds = 300
 # result re-encodes carrying `tool_call_id`, and a schemaless tool still
 # renders a valid object schema).
 #
+# RE-MEASURED 2026-12-09 at W4 of spec 4179a346
+# (fleet-moves-to-swift-6-2-language-mode-2026-12-08). Four runs of
+# `kagami test --scope AIKitAll --strict` in this worktree, at 74b8afa:
+#
+#   * 788/788 green BEFORE this wave touched anything — the first command run
+#     in the worktree, with no edit applied
+#     (run 4B1F2730-2066-4026-9897-51BFA1F30E4E). So 784 was already stale by
+#     4: PR #37 (the in-process tool loop) landed after the W1 measurement
+#     above and the floor did not follow it. The gate had been passing with 4
+#     tests it did not know about.
+#   * 795/795 green with this wave in
+#     (run E9F5CE21-0A2F-4AE1-883D-E5389704809C): +7, and the 7 are exactly the
+#     `@Test` functions the one new file declares
+#     (`grep -c '@Test' Tests/AIKitTests/Concurrency/Swift62ManifestRatchetTests.swift`
+#     = 7), which is the cross-check that 788 was not itself stale — had the
+#     base been anything else, the arithmetic would not close.
+#   * 795/795 green again with the floor already raised to 795
+#     (run 23E8721E-D77E-426C-BC66-3FC878ABCAA3), so the new number is the one
+#     the gate was actually measured against and not an arithmetic guess.
+#   * 795/795 green at the COMMITTED tree
+#     (run 05554254-D534-4892-87D8-D120D2DD09F8), after the BR-62-03 scanner
+#     was split into helpers to clear `cyclomatic_complexity` — the repo's
+#     pre-commit hook refused the first attempt at 11, and a refactor of a
+#     scanner is exactly the change that can make one silently match nothing,
+#     so it was re-measured rather than assumed.
+#
+# The 7 are `Swift62ManifestRatchetTests`, the manifest half of T-62-03 and all
+# of T-62-04: the tools version is 6.2 (BR-62-01), both upcoming features are
+# enabled and all 8 targets attach the shared settings list (BR-62-02), the
+# nine heavy async requirements on AIProvider / ModelRegistry / RuntimeEngine
+# carry `@concurrent` (BR-62-03), no `defaultIsolation` is declared because
+# AIKit is a kit (BR-62-04), no deployment target moved (T-62-04), and a
+# self-check that the scanner read this repository's own manifest rather than
+# an empty string.
+#
+# The suite was verified to BITE, not merely to pass: with four rules broken
+# one at a time in the tree (a misspelt feature name, one target stripped of
+# its settings, `.iOS(.v17)` raised to v18, one `@concurrent` removed) it
+# reported four failures, each naming its offender. Worth recording why the
+# feature-name check is by TEXT and not by the build: measured here, a
+# misspelt `-enable-upcoming-feature InferIsolatedConformance` reaches the
+# compiler and produces ZERO warnings and ZERO errors, so a manifest can claim
+# approachable concurrency, build green, and have none of it.
+#
 # The floor is the number that actually executes, so a scope that silently
 # stops discovering its suites exits 2 instead of reporting success forever.
 # Raise this only with a measurement, never to make a red test pass.
-expected_test_min = 784
+expected_test_min = 795
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]

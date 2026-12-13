@@ -26,6 +26,7 @@ struct ProviderHealthCheck: Sendable {
     // MARK: - Check
 
     /// Ping a provider's server root to check availability.
+    @concurrent
     static func check(baseURL: String, timeout: TimeInterval = 5) async -> HealthStatus {
         let request: URLRequest
         do {
