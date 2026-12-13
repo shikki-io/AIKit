@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.0 (2026-12-13): NetKit 3.3.0, the Swift 6.2 toolchain, an in-process tool loop, and a Linux build
+
+Minor, and it raises two requirements a consumer must meet: **NetKit `from: "3.3.0"`** and **a Swift 6.2 toolchain**.
+
+### Changed: requirements (breaking for consumers)
+
+- **NetKit is required `from: "3.3.0"`** (#43), up from 3.2.0. NetKit 3.2.0 to 3.3.0 only adds (typed request bodies, an injected transport, the portable target); no source here changed. A consumer whose manifest says NetKit `from: "2.x"` cannot resolve this release, and one on 3.0 to 3.2 is raised to 3.3.0.
+- **`swift-tools-version: 6.2`** and Swift 6.2 approachable concurrency on every target (`NonisolatedNonsendingByDefault`, `InferIsolatedConformances`) (#40). The manifest is unreadable by an older toolchain.
+
+### Added: the in-process tool loop (#37)
+
+An engine can act, not only answer: the tool loop over `MCPEngine` runs inside the process.
+
+### Added: AIKit builds on Linux (#25, epic c8fa126c W5)
+
+A stale dependency graph and four unguarded `URLSession` files are fixed, `ModelDownloader` restarts a failed download on Linux instead of resuming it (Linux Foundation lacks the resume-data API), and a ratchet keeps the package portable. Measured on the pull request: native glibc `swift build --target AIKit` in `swift:6.3-jammy` passes.
+
+**Known limitation:** the static-musl build fails, `Unsupported Platform` in TOMLKit 0.6.0 (it imports its C library only under Darwin, Glibc or ucrt; upstream LebJe/TOMLKit#28 and #32 are open). The Linux tests and an x86_64 build were not run.
+
+### Lint
+
+`@unchecked Sendable` is refused, the fleet base rule `unchecked_sendable_annotation` (#38).
+
 ## 0.8.1 (2026-12-08): an on-device model must fit with its KV cache and system headroom
 
 ### Fixed (#22, brought to `develop` by #34)
