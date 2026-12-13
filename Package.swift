@@ -84,7 +84,7 @@ let package = Package(
     ] + mlxProducts,
     dependencies: [
         .package(url: "https://github.com/obyw-one/NetKit.git", from: "3.3.0"),
-        .package(url: "https://github.com/obyw-one/CoreKit.git", from: "0.19.0"),
+        .package(url: "https://github.com/obyw-one/CoreKit.git", from: "0.21.0"),
         // swift-log — the three CLI providers log their attempts and fallbacks.
         .package(url: "https://github.com/apple/swift-log.git", from: "1.17.2"),
         .package(url: "https://github.com/shikki-io/ShellKit", from: "0.11.0"),
