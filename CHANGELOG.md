@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: model ids live in data, not in AIKit
+
+**Additive.** Nothing is removed yet — `ProviderModelCatalog`, `AnthropicFamily` and `HistoricalAnthropicId` still ship and still work. They go in a major, after no consumer names them (BR-MD-08, W5 of the same spec).
+
+- **`AIModelDeclaration` / `AIModelPrice`** — one model as the operator declared it: id, provider, typed capabilities, context window, output budget, price (USD per million tokens, optional) and `retired`. Its initializers are the one validation seam, and `init(from:)` runs the same path, so a decoded declaration cannot be one the typed seam would refuse. The wire keys are snake_case, as a `[models.<id>]` table in `providers.toml` is written.
+- **`AIModelCapability`** — the closed vocabulary a caller asks by (`completion`, `embedding`, `transcription`, `tools`, `reasoning`), so nothing matches a model-name prefix to guess what a model does.
+- **`AIModelRegistry`** — single-hop resolution of an id or an alias. Injected, never a `static let default`: a default would be a model list living in AIKit again, which is the failure this spec removes (the `fable` alias pointed at a superseded id for weeks because the kit was the thing that had to be edited).
+- **`AIModelRegistryError`** — every refusal names the entry and states the remedy, and an unknown name carries the closest declared ids. Nothing ever falls back to another model. Its own type rather than cases on `AIKitError`, because `FallbackEligibility` switches over `AIKitError` to decide whether to ask the next provider, and a misspelt model id has no next provider.
+- A source ratchet keeps the three registry files free of any `claude-`, `gpt-` or `gemini-` literal.
+
 ## 0.10.0 (2026-12-15): the tool loop reaches the MCP surface, reasoning models, the 5.5 Claude generation, ShellKit 0.14.0
 
 Minor, additive for a consumer; it raises two requirements: **ShellKit `from: "0.14.0"`** (#41) and **SwiftMCP `from: "0.8.0"`** (#49).
