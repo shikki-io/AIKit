@@ -10,6 +10,17 @@
 - **`AIModelRegistryError`** — every refusal names the entry and states the remedy, and an unknown name carries the closest declared ids. Nothing ever falls back to another model. Its own type rather than cases on `AIKitError`, because `FallbackEligibility` switches over `AIKitError` to decide whether to ask the next provider, and a misspelt model id has no next provider.
 - A source ratchet keeps the three registry files free of any `claude-`, `gpt-` or `gemini-` literal.
 
+## Unreleased: a real DINOv2 backend
+
+### Added: a real DINOv2 backend, and vision models declared as data
+
+- **`MLXDINOv2Backend`** runs the Hugging Face `Dinov2Model` ViT-S/14 (22M parameters, 384-d) on MLX from `model.safetensors`, with the position embeddings resampled bicubically to the input grid. It conforms to the new **`DINOv2PatchTokenBackend`**, which also returns every patch token (`DINOv2PatchTokens`); `DINOv2Node.embedTokens(image:)` and `DINOv2LayoutAnalyzer.analyze(tokens:)` read them. `MockDINOv2Backend` stays for tests.
+- **Vision models are data, like LLMs** (spec c6411128): `[models.<id>]` with `capabilities = ["vision-embedding"]` and a `[models.<id>.source]` table (`repo`, `file`, `revision`, `sha256`, `size_bytes`). `VisionModelCatalog.parse` reads them (other models and `[models.download]` are ignored; a missing source, a bad checksum or a non-positive size is refused naming the entry). `VisionModelResolver` finds the weights in the Hugging Face cache (`~/.cache/huggingface/hub`) when the sha256 matches, else downloads and verifies them into the models node on first use.
+
+### Removed
+
+- `DINOv2ModelDescriptor` and its `.vits14` entry, which pointed at an unpublished CoreML file with a placeholder checksum.
+
 ## 0.10.0 (2026-12-15): the tool loop reaches the MCP surface, reasoning models, the 5.5 Claude generation, ShellKit 0.14.0
 
 Minor, additive for a consumer; it raises two requirements: **ShellKit `from: "0.14.0"`** (#41) and **SwiftMCP `from: "0.8.0"`** (#49).

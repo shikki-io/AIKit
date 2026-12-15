@@ -43,6 +43,34 @@ public enum DINOv2Error: Error, Sendable, Equatable {
     case invalidInput(String)
 }
 
+/// What a DINOv2 forward pass returns: the class token and one token per patch, row-major over the patch grid.
+public struct DINOv2PatchTokens: Sendable, Equatable {
+    public let featureDim: Int
+    public let gridSide: Int
+    public let classToken: [Float]
+    public let patches: [Float]
+
+    public init(featureDim: Int, gridSide: Int, classToken: [Float], patches: [Float]) {
+        self.featureDim = featureDim
+        self.gridSide = gridSide
+        self.classToken = classToken
+        self.patches = patches
+    }
+
+    public var patchCount: Int { gridSide * gridSide }
+
+    /// The token of the patch at `row`, `column`.
+    public func patch(row: Int, column: Int) -> ArraySlice<Float> {
+        let start = (row * gridSide + column) * featureDim
+        return patches[start..<(start + featureDim)]
+    }
+}
+
+/// A DINOv2 backend that also exposes the patch tokens (what `DINOv2LayoutAnalyzer.analyze(tokens:)` reads).
+public protocol DINOv2PatchTokenBackend: DINOv2Backend {
+    func forwardTokens(normalizedPixels: [Float]) throws -> DINOv2PatchTokens
+}
+
 // MARK: - Backend protocol
 
 /// Pluggable DINOv2 image-embedding backend.
@@ -231,6 +259,15 @@ public actor DINOv2Node {
         let ms = Int(Date().timeIntervalSince(start) * 1000)
         Task { await self.recordLatency(ms) }
         return DINOv2Embedding(featureDim: backend.featureDim, data: flat)
+    }
+
+    /// The class token and every patch token of `image`, for a backend that exposes them.
+    nonisolated public func embedTokens(image: CGImage) throws -> DINOv2PatchTokens {
+        guard let tokenBackend = backend as? any DINOv2PatchTokenBackend else {
+            throw DINOv2Error.backendUnavailable("backend does not expose patch tokens")
+        }
+        let pixels = try Self.preprocess(image: image, size: backend.inputSize)
+        return try tokenBackend.forwardTokens(normalizedPixels: pixels)
     }
 
     // MARK: Heartbeat
