@@ -26,6 +26,15 @@ public enum AIKitError: Error, LocalizedError, Equatable {
     /// The server answered 2xx, and the reply carried no text at all.
     case emptyReply(target: AIRequestTarget)
 
+    /// A reasoning model spent the whole output budget thinking and stopped (`finish_reason` `length`) before it
+    /// wrote an answer: `content` is empty, the text is in `reasoning_content`. Not a broken model: the budget was
+    /// too small for it. A different candidate may still answer.
+    case reasoningExhaustedOutputBudget(target: AIRequestTarget, completionTokens: Int?, maxTokens: Int?)
+
+    /// The server answered 2xx with no answer text and no tool call, and the reason was not the output budget.
+    /// `finishReason` is what the server said (`stop`, `content_filter`, …), nil when it said nothing.
+    case emptyAnswer(target: AIRequestTarget, finishReason: String?)
+
     /// A 2xx reply did not decode into the shape its family declares.
     case replyUndecodable(target: AIRequestTarget, reason: String)
 
@@ -66,6 +75,14 @@ public enum AIKitError: Error, LocalizedError, Equatable {
             "HTTP \(status) from \(target): \(body.isEmpty ? "<the server sent no body>" : body)"
         case .emptyReply(let target):
             "\(target) answered with no content"
+        case .reasoningExhaustedOutputBudget(let target, let used, let asked):
+            "reasoning exhausted the output budget — \(target) stopped at its output limit"
+                + (used.map { " (\($0) tokens" + (asked.map { " of \($0)" } ?? "") + ")" } ?? "")
+                + " before writing an answer. Remedy: raise max_output_tokens on this provider (reasoning = true), "
+                + "or use a model that answers directly"
+        case .emptyAnswer(let target, let finishReason):
+            "\(target) returned no answer (finish_reason: \(finishReason ?? "none")). Nothing to use; "
+                + "the next candidate, if any, is asked"
         case .replyUndecodable(let target, let reason):
             "The reply from \(target) could not be read: \(reason)"
         case .streamLineTooLong(let cap, let target):
@@ -165,7 +182,10 @@ public enum FallbackEligibility {
             .noProviderAvailable,
             .modelNotFound,
             .unsupported,
-            .requestFailed:
+            .requestFailed,
+            // A candidate that spent its budget thinking, or answered nothing, says nothing about the next one.
+            .reasoningExhaustedOutputBudget,
+            .emptyAnswer:
             return true
 
         case .http(let status, _, _):

@@ -12,6 +12,8 @@ public struct AIRequest: Sendable, Codable {
     /// Media the request carries, by reference or by value. Empty for a text-only request, which is why it is not
     /// optional: "no inputs" and "an empty list of inputs" are the same thing.
     public var inputs: [AIInput]
+    /// How hard a reasoning model should think, where the server takes it (`reasoning_effort`). Nil leaves it alone.
+    public var reasoningEffort: AIReasoningEffort?
 
     public init(
         messages: [AIMessage],
@@ -21,7 +23,8 @@ public struct AIRequest: Sendable, Codable {
         model: ModelIdentifier? = nil,
         tools: [AITool]? = nil,
         responseFormat: ResponseFormat? = nil,
-        inputs: [AIInput] = []
+        inputs: [AIInput] = [],
+        reasoningEffort: AIReasoningEffort? = nil
     ) {
         self.messages = messages
         self.systemPrompt = systemPrompt
@@ -31,6 +34,7 @@ public struct AIRequest: Sendable, Codable {
         self.tools = tools
         self.responseFormat = responseFormat
         self.inputs = inputs
+        self.reasoningEffort = reasoningEffort
     }
 
     enum CodingKeys: String, CodingKey {
@@ -42,6 +46,7 @@ public struct AIRequest: Sendable, Codable {
         case tools
         case responseFormat
         case inputs
+        case reasoningEffort
     }
 
     /// Decodes a request, including one stored before `inputs` existed. Callers persist `AIRequest`, so a payload
@@ -56,6 +61,7 @@ public struct AIRequest: Sendable, Codable {
         tools = try container.decodeIfPresent([AITool].self, forKey: .tools)
         responseFormat = try container.decodeIfPresent(ResponseFormat.self, forKey: .responseFormat)
         inputs = try container.decodeIfPresent([AIInput].self, forKey: .inputs) ?? []
+        reasoningEffort = try container.decodeIfPresent(AIReasoningEffort.self, forKey: .reasoningEffort)
     }
 }
 

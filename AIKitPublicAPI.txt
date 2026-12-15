@@ -179,6 +179,7 @@ AIKit  enum  AIProviderID
 AIKit  enum  AIProviderOptions
 AIKit  enum  AIProviderOutcome.Verdict
 AIKit  enum  AIProviderStatus
+AIKit  enum  AIReasoningEffort
 AIKit  enum  AIRoutingRejection
 AIKit  enum  AIServerAddress.Reach
 AIKit  enum  AgentProcessDriver
@@ -215,6 +216,7 @@ AIKit  enum  VideoResolution
 AIKit  enum.case  AIKitError.allProvidersFailed(_:)
 AIKit  enum.case  AIKitError.downloadFailed(_:)
 AIKit  enum.case  AIKitError.downloadNeedsConsent(model:reason:network:)
+AIKit  enum.case  AIKitError.emptyAnswer(target:finishReason:)
 AIKit  enum.case  AIKitError.emptyReply(target:)
 AIKit  enum.case  AIKitError.engineUnavailable(_:)
 AIKit  enum.case  AIKitError.http(status:body:target:)
@@ -222,6 +224,7 @@ AIKit  enum.case  AIKitError.insufficientSpace(model:neededBytes:freeBytes:)
 AIKit  enum.case  AIKitError.invalidServerAddress(value:reason:)
 AIKit  enum.case  AIKitError.modelNotFound(_:)
 AIKit  enum.case  AIKitError.noProviderAvailable(_:)
+AIKit  enum.case  AIKitError.reasoningExhaustedOutputBudget(target:completionTokens:maxTokens:)
 AIKit  enum.case  AIKitError.replyUndecodable(target:reason:)
 AIKit  enum.case  AIKitError.requestFailed(_:)
 AIKit  enum.case  AIKitError.settings(file:entry:reason:)
@@ -276,6 +279,9 @@ AIKit  enum.case  AIProviderStatus.error(_:)
 AIKit  enum.case  AIProviderStatus.loading(progress:)
 AIKit  enum.case  AIProviderStatus.ready
 AIKit  enum.case  AIProviderStatus.unavailable
+AIKit  enum.case  AIReasoningEffort.high
+AIKit  enum.case  AIReasoningEffort.low
+AIKit  enum.case  AIReasoningEffort.medium
 AIKit  enum.case  AIRoutingRejection.deviceCannotLoad(model:requiredGB:availableGB:)
 AIKit  enum.case  AIRoutingRejection.missingCapabilities(required:offered:)
 AIKit  enum.case  AIRoutingRejection.notReady(_:)
@@ -403,6 +409,7 @@ AIKit  func.op  AIProviderRejection.!=(_:_:)
 AIKit  func.op  AIProviderSettings.!=(_:_:)
 AIKit  func.op  AIProviderStatus.!=(_:_:)
 AIKit  func.op  AIProviderStatus.==(_:_:)
+AIKit  func.op  AIReasoningEffort.!=(_:_:)
 AIKit  func.op  AIRequestTarget.!=(_:_:)
 AIKit  func.op  AIResponse.!=(_:_:)
 AIKit  func.op  AIRoutingPolicy.!=(_:_:)
@@ -488,8 +495,8 @@ AIKit  init  AIOutput.init(kind:url:mimeType:)
 AIKit  init  AIProviderAttempt.init(providerID:cause:)
 AIKit  init  AIProviderAttempt.init(providerID:error:)
 AIKit  init  AIProviderEntry.init(from:)
-AIKit  init  AIProviderEntry.init(id:family:address:model:apiKeyRef:requestTimeout:streamLineByteCap:options:)  [s:5AIKit15AIProviderEntryV2id6family7address5model9apiKeyRef14requestTimeout17streamLineByteCap7optionsACSS_AA0B6FamilyOAA15AIServerAddressVSgS2SSgSdSiAA0B7OptionsOtcfc]
-AIKit  init  AIProviderEntry.init(id:family:address:model:apiKeyRef:requestTimeout:streamLineByteCap:options:)  [s:5AIKit15AIProviderEntryV2id6family7address5model9apiKeyRef14requestTimeout17streamLineByteCap7optionsACSS_AA0B6FamilyOS3SSgSdSiAA0B7OptionsOtAA0A5ErrorOYKcfc]
+AIKit  init  AIProviderEntry.init(id:family:address:model:apiKeyRef:requestTimeout:streamLineByteCap:options:reasoning:maxOutputTokens:reasoningEffort:)  [s:5AIKit15AIProviderEntryV2id6family7address5model9apiKeyRef14requestTimeout17streamLineByteCap7options9reasoning15maxOutputTokens0R6EffortACSS_AA0B6FamilyOAA15AIServerAddressVSgS2SSgSdSiAA0B7OptionsOSbSiSgAA011AIReasoningV0OSgtcfc]
+AIKit  init  AIProviderEntry.init(id:family:address:model:apiKeyRef:requestTimeout:streamLineByteCap:options:reasoning:maxOutputTokens:reasoningEffort:)  [s:5AIKit15AIProviderEntryV2id6family7address5model9apiKeyRef14requestTimeout17streamLineByteCap7options9reasoning15maxOutputTokens0R6EffortACSS_AA0B6FamilyOS3SSgSdSiAA0B7OptionsOSbSiSgAA011AIReasoningV0OSgtAA0A5ErrorOYKcfc]
 AIKit  init  AIProviderFactory.init(credentials:builders:)
 AIKit  init  AIProviderFamily.init(from:)
 AIKit  init  AIProviderFamily.init(kind:)
@@ -502,11 +509,13 @@ AIKit  init  AIProviderRepository.init(settings:source:)
 AIKit  init  AIProviderSet.init(providers:unavailable:)
 AIKit  init  AIProviderSettings.init(from:)
 AIKit  init  AIProviderSettings.init(providers:)
+AIKit  init  AIReasoningEffort.init(from:)
+AIKit  init  AIReasoningEffort.init(rawValue:)
 AIKit  init  AIRequest.init(from:)
-AIKit  init  AIRequest.init(messages:systemPrompt:temperature:maxTokens:model:tools:responseFormat:inputs:)
+AIKit  init  AIRequest.init(messages:systemPrompt:temperature:maxTokens:model:tools:responseFormat:inputs:reasoningEffort:)
 AIKit  init  AIRequestTarget.init(entry:address:route:)
 AIKit  init  AIRequestTarget.init(entryID:address:route:)
-AIKit  init  AIResponse.init(content:model:tokensUsed:latencyMs:toolCalls:providerID:outputs:)
+AIKit  init  AIResponse.init(content:model:tokensUsed:latencyMs:toolCalls:providerID:outputs:reasoning:finishReason:)
 AIKit  init  AIResponse.init(from:)
 AIKit  init  AIRoutingPlan.init(selected:rejected:)
 AIKit  init  AIRoutingPolicy.init(capabilities:topic:topicRanking:device:localModels:)
@@ -643,6 +652,7 @@ AIKit  method  AIOutput.prettyJSON(using:)
 AIKit  method  AIProvider.complete(request:)
 AIKit  method  AIProvider.stream(request:)  [s:5AIKit10AIProviderP6stream7requestScsyAA7AIChunkVs5Error_pGAA9AIRequestV_tYaKF]
 AIKit  method  AIProvider.stream(request:)  [s:5AIKit10AIProviderPAAE6stream7requestScsyAA7AIChunkVs5Error_pGAA9AIRequestV_tYaKF]
+AIKit  method  AIProviderEntry.applyingReasoning(to:)
 AIKit  method  AIProviderEntry.compactJSON(using:)
 AIKit  method  AIProviderEntry.encode(to:)
 AIKit  method  AIProviderEntry.prettyJSON(using:)
@@ -676,6 +686,10 @@ AIKit  method  AIProviderSettings.entry(id:)
 AIKit  method  AIProviderSettings.prettyJSON(using:)
 AIKit  method  AIProviderSettings.toml()
 AIKit  method  AIProviderSettings.write(to:)
+AIKit  method  AIReasoningEffort.compactJSON(using:)
+AIKit  method  AIReasoningEffort.encode(to:)
+AIKit  method  AIReasoningEffort.hash(into:)
+AIKit  method  AIReasoningEffort.prettyJSON(using:)
 AIKit  method  AIRequest.compactJSON(using:)
 AIKit  method  AIRequest.prettyJSON(using:)
 AIKit  method  AIResponse.compactJSON(using:)
@@ -934,9 +948,12 @@ AIKit  property  AIProviderEntry.apiKeyRef
 AIKit  property  AIProviderEntry.family
 AIKit  property  AIProviderEntry.id
 AIKit  property  AIProviderEntry.lessPrettyJson
+AIKit  property  AIProviderEntry.maxOutputTokens
 AIKit  property  AIProviderEntry.model
 AIKit  property  AIProviderEntry.options
 AIKit  property  AIProviderEntry.prettyJson
+AIKit  property  AIProviderEntry.reasoning
+AIKit  property  AIProviderEntry.reasoningEffort
 AIKit  property  AIProviderEntry.requestTimeout
 AIKit  property  AIProviderEntry.streamLineByteCap
 AIKit  property  AIProviderFamily.carriesCLIOptions
@@ -970,12 +987,17 @@ AIKit  property  AIProviderSet.unavailable
 AIKit  property  AIProviderSettings.lessPrettyJson
 AIKit  property  AIProviderSettings.prettyJson
 AIKit  property  AIProviderSettings.providers
+AIKit  property  AIReasoningEffort.hashValue
+AIKit  property  AIReasoningEffort.lessPrettyJson
+AIKit  property  AIReasoningEffort.prettyJson
+AIKit  property  AIReasoningEffort.rawAttachmentValueRepresentation
 AIKit  property  AIRequest.inputs
 AIKit  property  AIRequest.lessPrettyJson
 AIKit  property  AIRequest.maxTokens
 AIKit  property  AIRequest.messages
 AIKit  property  AIRequest.model
 AIKit  property  AIRequest.prettyJson
+AIKit  property  AIRequest.reasoningEffort
 AIKit  property  AIRequest.responseFormat
 AIKit  property  AIRequest.systemPrompt
 AIKit  property  AIRequest.temperature
@@ -986,12 +1008,14 @@ AIKit  property  AIRequestTarget.entryID
 AIKit  property  AIRequestTarget.hostPlatform
 AIKit  property  AIRequestTarget.route
 AIKit  property  AIResponse.content
+AIKit  property  AIResponse.finishReason
 AIKit  property  AIResponse.latencyMs
 AIKit  property  AIResponse.lessPrettyJson
 AIKit  property  AIResponse.model
 AIKit  property  AIResponse.outputs
 AIKit  property  AIResponse.prettyJson
 AIKit  property  AIResponse.providerID
+AIKit  property  AIResponse.reasoning
 AIKit  property  AIResponse.tokensUsed
 AIKit  property  AIResponse.toolCalls
 AIKit  property  AIRoutingPlan.isEmpty
@@ -1337,6 +1361,7 @@ AIKit  type.method  AIProviderID.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIProviderRepository.loading(from:)
 AIKit  type.method  AIProviderSettings.load(from:)
 AIKit  type.method  AIProviderSettings.parse(toml:file:)
+AIKit  type.method  AIReasoningEffort.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIServerAddress.Reach.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AgentProcessDriver.launch(_:tracker:)
 AIKit  type.method  AnthropicFamily.makeFromRawAttachmentValue(_:)
