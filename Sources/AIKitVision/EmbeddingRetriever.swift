@@ -11,7 +11,7 @@
 // semantic contract from §7 Scenario 2 — "find the recording that looks
 // like this clip" — without committing to a specific frame alignment.
 
-#if canImport(SQLite3)
+#if canImport(BackendKitSQLite)
 import Foundation
 
 // MARK: - Result

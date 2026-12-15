@@ -644,6 +644,7 @@ AIKit  init  VideoFrameRate.init(from:)
 AIKit  init  VideoFrameRate.init(rawValue:)
 AIKit  init  VideoResolution.init(from:)
 AIKit  init  VideoResolution.init(rawValue:)
+AIKit  init  VisionDatabaseFile.init()
 AIKit  method  AICLISubprocessOptions.compactJSON(using:)
 AIKit  method  AICLISubprocessOptions.prettyJSON(using:)
 AIKit  method  AICapabilities.compactJSON(using:)
@@ -927,6 +928,7 @@ AIKit  method  VideoResolution.compactJSON(using:)
 AIKit  method  VideoResolution.encode(to:)
 AIKit  method  VideoResolution.hash(into:)
 AIKit  method  VideoResolution.prettyJSON(using:)
+AIKit  method  VisionDatabaseFile.location()
 AIKit  property  AICLISubprocessOptions.argsTemplate
 AIKit  property  AICLISubprocessOptions.binary
 AIKit  property  AICLISubprocessOptions.environment
@@ -1452,9 +1454,11 @@ AIKit  struct  ToolLoopResult
 AIKit  struct  ToolProjection
 AIKit  struct  ToolProjectionWarning
 AIKit  struct  UsageContext
+AIKit  struct  VisionDatabaseFile
 AIKit  type.method  AICapabilities.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIKitEnvKey.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIKitNode.makeFromRawAttachmentValue(_:)
+AIKit  type.method  AIKitPaths.applicationSupportLayer(application:)
 AIKit  type.method  AIKitPaths.layer(root:nodeRoots:)
 AIKit  type.method  AIMediaKind.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIMessage.Role.makeFromRawAttachmentValue(_:)
@@ -1549,6 +1553,7 @@ AIKit  type.property  ProviderModelCapability.codeCapablePrefixes
 AIKit  type.property  ProviderModelCapability.frontierPrefixes
 AIKit  type.property  ProviderModelCatalog.default
 AIKit  type.property  ToolGrant.all
+AIKit  type.property  VisionDatabaseFile.placement
 AIKit  typealias  AIProviderEntry.EntryID
 AIKit  typealias  AIProviderFactory.Builder
 AIKit  typealias  AIProviderRepository.ModelType

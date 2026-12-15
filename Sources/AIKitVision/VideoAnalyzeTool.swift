@@ -10,7 +10,7 @@
 // Agents wire this into their tool registry via `VideoAnalyzeTool.name`
 // and `VideoAnalyzeTool.execute(input:)`.
 
-#if canImport(AVFoundation) && canImport(SQLite3)
+#if canImport(AVFoundation) && canImport(BackendKitSQLite)
 import AVFoundation
 import Foundation
 

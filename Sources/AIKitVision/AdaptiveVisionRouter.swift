@@ -67,10 +67,7 @@ public struct CategoryWinRate: Sendable, Equatable, Codable {
 
 /// Threshold-based adaptive router over battle outcomes.
 ///
-/// Thread-safe — all mutation goes through an `NSLock`-guarded internal
-/// state. The router is `@unchecked Sendable` for the same reason as
-/// `EmbeddingStore`: synchronous locking keeps call sites straightforward
-/// and matches the existing workspace pattern.
+/// An actor: its state is isolated by the compiler, with no lock and no `@unchecked Sendable`.
 public actor AdaptiveVisionRouter {
 
     // MARK: Config

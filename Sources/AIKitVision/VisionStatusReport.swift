@@ -5,7 +5,7 @@
 // `shi vision status` command. We keep the data shape here so the CLI
 // can be wired without dragging CLI dependencies into ShikkiKit.
 
-#if canImport(SQLite3)
+#if canImport(BackendKitSQLite)
 import Foundation
 
 public struct VisionStatusReport: Codable, Sendable, Equatable {

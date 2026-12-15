@@ -10,7 +10,7 @@
 //   Runtime  : CoreML (.mlpackage), ANE-first, GPU fallback
 //   Input    : CGImage → 224×224 RGB → ImageNet normalize
 //   Output   : [1, 384] fp16 embedding
-//   Cache    : ~/.shikki/models/dinov2-vits14/
+//   Cache    : the injected models node, `vision/dinov2-vits14/`
 //
 // The backend abstraction also serves the World Model Phase 1 spec, which
 // already expects a `DINOv2Backend` + `MockDINOv2Backend` (see

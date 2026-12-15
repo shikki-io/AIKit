@@ -9,7 +9,7 @@
 // The preprocessor + backend choice is inherited from the wrapped
 // `VJEPANode`, so the extractor doesn't duplicate configuration.
 
-#if canImport(AVFoundation) && canImport(SQLite3)
+#if canImport(AVFoundation) && canImport(BackendKitSQLite)
 import AVFoundation
 import Foundation
 

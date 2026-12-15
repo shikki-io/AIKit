@@ -2,7 +2,7 @@
 // Pinned model descriptors for the DINOv2 family — same pattern as the
 // VJEPA descriptors used by `ModelWeightLoader`.
 //
-// 21M params, Apache-2.0, `~/.shikki/models/dinov2-vits14/` cache.
+// 21M params, Apache-2.0, cached under the injected models node (`vision/dinov2-vits14/`).
 //
 // `remoteURL`, `expectedSHA256`, and `expectedBytes` are placeholder
 // sentinels until the real mirror lands. Tests inject their own

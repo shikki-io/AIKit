@@ -104,11 +104,13 @@ let mlxTargets: [Target] =
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXNN", package: "mlx-swift"),
                 .product(name: "MLXRandom", package: "mlx-swift"),
-            ]
+            ],
+            swiftSettings: swift62Settings
         ),
         .testTarget(
             name: "AIKitVisionTests",
-            dependencies: ["AIKitVision"]
+            dependencies: ["AIKitVision"],
+            swiftSettings: swift62Settings
         ),
     ]
     : []
@@ -144,10 +146,14 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", from: "4.5.2"),
     ] + mlxDependencies,
     targets: [
-        .target(name: "AIKitImageCompare"),
+        .target(
+            name: "AIKitImageCompare",
+            swiftSettings: swift62Settings
+        ),
         .testTarget(
             name: "AIKitImageCompareTests",
-            dependencies: ["AIKitImageCompare"]
+            dependencies: ["AIKitImageCompare"],
+            swiftSettings: swift62Settings
         ),
         .target(
             name: "AIKit",
