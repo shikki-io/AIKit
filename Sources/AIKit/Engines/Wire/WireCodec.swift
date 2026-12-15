@@ -30,6 +30,17 @@ struct WireReplyContext: Sendable, Equatable {
     let providerID: String
     /// Measured round trip.
     let latencyMs: Int
+    /// The `max_tokens` the request carried (after the provider's own budget was applied), for an error that
+    /// reports how much of it was used.
+    let requestedMaxTokens: Int?
+
+    init(target: AIRequestTarget, requestedModel: String, providerID: String, latencyMs: Int, requestedMaxTokens: Int? = nil) {
+        self.target = target
+        self.requestedModel = requestedModel
+        self.providerID = providerID
+        self.latencyMs = latencyMs
+        self.requestedMaxTokens = requestedMaxTokens
+    }
 }
 
 /// Translates ``AIRequest`` onto one family's wire, and the reply back.

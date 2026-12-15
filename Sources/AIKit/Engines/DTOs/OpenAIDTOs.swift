@@ -25,11 +25,14 @@ struct ChatCompletionRequest: Encodable, Sendable {
     let stream: Bool
     let tools: [ToolDefinition]?
     let responseFormat: ResponseFormatDTO?
+    /// `low` | `medium` | `high`, for servers that take it; omitted when nil.
+    var reasoningEffort: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case model, messages, temperature, stream, tools
         case maxTokens = "max_tokens"
         case responseFormat = "response_format"
+        case reasoningEffort = "reasoning_effort"
     }
 
     struct ChatMessage: Encodable, Sendable {
@@ -96,6 +99,15 @@ struct ChatCompletionResponseDTO: Codable, Sendable, Equatable {
         let role: String
         let content: String?
         let toolCalls: [ToolCall]?
+        /// A reasoning model's thinking, on servers that separate it from the answer (LM Studio, vLLM, DeepSeek:
+        /// `reasoning_content`). It is NEVER the answer.
+        var reasoningContent: String? = nil
+        /// The same thing under the name OpenRouter and Ollama use (`reasoning`).
+        var reasoning: String? = nil
+
+        var thinking: String? {
+            [reasoningContent, reasoning].compactMap { $0 }.first { !$0.isEmpty }
+        }
     }
 
     struct ToolCall: Codable, Sendable, Equatable {
@@ -128,6 +140,9 @@ struct ChatCompletionChunkDTO: Codable, Sendable, Equatable {
         let role: String?
         let content: String?
         let toolCalls: [ToolCallDelta]?
+        /// Thinking deltas: decoded so they are known, never emitted as answer text.
+        var reasoningContent: String? = nil
+        var reasoning: String? = nil
     }
 
     struct ToolCallDelta: Codable, Sendable, Equatable {
@@ -209,8 +224,9 @@ extension ChatCompletionResponseDTO.Choice {
 
 extension ChatCompletionResponseDTO.Message {
     enum CodingKeys: String, CodingKey {
-        case role, content
+        case role, content, reasoning
         case toolCalls = "tool_calls"
+        case reasoningContent = "reasoning_content"
     }
 }
 
@@ -238,8 +254,9 @@ extension ChatCompletionChunkDTO.Choice {
 
 extension ChatCompletionChunkDTO.Delta {
     enum CodingKeys: String, CodingKey {
-        case role, content
+        case role, content, reasoning
         case toolCalls = "tool_calls"
+        case reasoningContent = "reasoning_content"
     }
 }
 
