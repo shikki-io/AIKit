@@ -122,6 +122,29 @@
 #      * ProviderModelCapability — the prefix tiers shikki's cost router
 #        matches models against; same reason, one list.
 #
+#    W1 of spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128)
+#    adds the typed model DECLARATION and its registry, which belong to DOOR 1
+#    and not here: they are settings in. A `[models.<id>]` table is read from
+#    the same `providers.toml` the provider rows are, and the registry is
+#    INJECTED — there is deliberately no `static let default`, because a
+#    default would be a model list living in AIKit again (BR-MD-01).
+#      * AIModelCapability — the closed vocabulary (completion, embedding,
+#        transcription, tools, reasoning) a caller asks by, so nobody matches a
+#        model-name prefix to guess what a model does (BR-MD-04).
+#      * AIModelDeclaration, AIModelPrice — one model as the operator declared
+#        it. Public because it is the shape of the operator's own document, the
+#        way AIProviderEntry is; its initializers are the single validation
+#        seam, so a declaration a consumer holds has already been refused or
+#        accepted here (BR-EC-02).
+#      * AIModelRegistry — single-hop resolution, id or alias (BR-MD-03).
+#      * AIModelRegistryError — a configuration refusal naming the entry and
+#        the closest declared ids. Its OWN type rather than cases on
+#        AIKitError, because `FallbackEligibility` switches over AIKitError to
+#        decide whether to ask the next provider, and a misspelt model id has
+#        no next provider: it has a line to fix.
+#    These do NOT replace ProviderModelCatalog yet — W5 of that spec deletes it,
+#    after no shikki file names it (BR-MD-08).
+#
 # 4. TOOLS AND CAPABILITIES — what a provider may call, and what a device can do.
 #    AITool, AIToolCall, AICapabilities, MLXVideoPreset, VideoResolution,
 #    VideoFrameRate, VideoPresetRefusal.
@@ -175,6 +198,8 @@ AIKit  enum  AIKitPaths
 AIKit  enum  AIMediaKind
 AIKit  enum  AIMediaSource
 AIKit  enum  AIMessage.Role
+AIKit  enum  AIModelCapability
+AIKit  enum  AIModelRegistryError
 AIKit  enum  AIProviderFamily
 AIKit  enum  AIProviderID
 AIKit  enum  AIProviderOptions
@@ -258,6 +283,22 @@ AIKit  enum.case  AIMessage.Role.assistant
 AIKit  enum.case  AIMessage.Role.system
 AIKit  enum.case  AIMessage.Role.tool
 AIKit  enum.case  AIMessage.Role.user
+AIKit  enum.case  AIModelCapability.completion
+AIKit  enum.case  AIModelCapability.embedding
+AIKit  enum.case  AIModelCapability.reasoning
+AIKit  enum.case  AIModelCapability.tools
+AIKit  enum.case  AIModelCapability.transcription
+AIKit  enum.case  AIModelRegistryError.aliasShadowsDeclaredModel(alias:)
+AIKit  enum.case  AIModelRegistryError.aliasToRetiredModel(alias:target:)
+AIKit  enum.case  AIModelRegistryError.aliasToUndeclaredModel(alias:target:closest:)
+AIKit  enum.case  AIModelRegistryError.blankField(entry:field:)
+AIKit  enum.case  AIModelRegistryError.duplicateModel(id:)
+AIKit  enum.case  AIModelRegistryError.negativePrice(entry:field:value:)
+AIKit  enum.case  AIModelRegistryError.noCapabilities(entry:)
+AIKit  enum.case  AIModelRegistryError.nonPositiveBudget(entry:field:value:)
+AIKit  enum.case  AIModelRegistryError.reasoningContradiction(entry:flag:)
+AIKit  enum.case  AIModelRegistryError.unknownCapability(entry:value:known:)
+AIKit  enum.case  AIModelRegistryError.unknownModel(name:closest:)
 AIKit  enum.case  AIProviderFamily.anthropicMessages
 AIKit  enum.case  AIProviderFamily.cliSubprocess
 AIKit  enum.case  AIProviderFamily.coreML
@@ -423,6 +464,11 @@ AIKit  func.op  AIMediaKind.!=(_:_:)
 AIKit  func.op  AIMediaSource.!=(_:_:)
 AIKit  func.op  AIMessage.!=(_:_:)
 AIKit  func.op  AIMessage.Role.!=(_:_:)
+AIKit  func.op  AIModelCapability.!=(_:_:)
+AIKit  func.op  AIModelDeclaration.!=(_:_:)
+AIKit  func.op  AIModelPrice.!=(_:_:)
+AIKit  func.op  AIModelRegistry.!=(_:_:)
+AIKit  func.op  AIModelRegistryError.!=(_:_:)
 AIKit  func.op  AIOutput.!=(_:_:)
 AIKit  func.op  AIProviderAttempt.!=(_:_:)
 AIKit  func.op  AIProviderEntry.!=(_:_:)
@@ -523,6 +569,14 @@ AIKit  init  AIMessage.Role.init(from:)
 AIKit  init  AIMessage.Role.init(rawValue:)
 AIKit  init  AIMessage.init(from:)
 AIKit  init  AIMessage.init(role:content:images:toolCalls:toolCallId:)
+AIKit  init  AIModelCapability.init(from:)
+AIKit  init  AIModelCapability.init(rawValue:)
+AIKit  init  AIModelDeclaration.init(from:)
+AIKit  init  AIModelDeclaration.init(id:provider:capabilities:contextWindow:maxOutputTokens:reasoning:price:retired:)  [s:5AIKit18AIModelDeclarationV2id8provider12capabilities13contextWindow15maxOutputTokens9reasoning5price7retiredACSS_SSSaySSGS2iSgSbAA0B5PriceVSgSbtAA0B13RegistryErrorOYKcfc]
+AIKit  init  AIModelDeclaration.init(id:provider:capabilities:contextWindow:maxOutputTokens:reasoning:price:retired:)  [s:5AIKit18AIModelDeclarationV2id8provider12capabilities13contextWindow15maxOutputTokens9reasoning5price7retiredACSS_SSShyAA0B10CapabilityOGS2iSgSbAA0B5PriceVSgSbtAA0B13RegistryErrorOYKcfc]
+AIKit  init  AIModelPrice.init(from:)
+AIKit  init  AIModelPrice.init(inputPerMTok:outputPerMTok:)
+AIKit  init  AIModelRegistry.init(models:aliases:)
 AIKit  init  AIOutput.init(from:)
 AIKit  init  AIOutput.init(kind:data:mimeType:)
 AIKit  init  AIOutput.init(kind:source:mimeType:)
@@ -688,6 +742,19 @@ AIKit  method  AIMessage.Role.hash(into:)
 AIKit  method  AIMessage.Role.prettyJSON(using:)
 AIKit  method  AIMessage.compactJSON(using:)
 AIKit  method  AIMessage.prettyJSON(using:)
+AIKit  method  AIModelCapability.compactJSON(using:)
+AIKit  method  AIModelCapability.encode(to:)
+AIKit  method  AIModelCapability.hash(into:)
+AIKit  method  AIModelCapability.prettyJSON(using:)
+AIKit  method  AIModelDeclaration.compactJSON(using:)
+AIKit  method  AIModelDeclaration.declares(_:)
+AIKit  method  AIModelDeclaration.encode(to:)
+AIKit  method  AIModelDeclaration.prettyJSON(using:)
+AIKit  method  AIModelPrice.compactJSON(using:)
+AIKit  method  AIModelPrice.prettyJSON(using:)
+AIKit  method  AIModelRegistry.declares(_:)
+AIKit  method  AIModelRegistry.models(providing:)
+AIKit  method  AIModelRegistry.resolve(_:)
 AIKit  method  AIOutput.compactJSON(using:)
 AIKit  method  AIOutput.prettyJSON(using:)
 AIKit  method  AIProvider.complete(request:)
@@ -984,6 +1051,32 @@ AIKit  property  AIMessage.prettyJson
 AIKit  property  AIMessage.role
 AIKit  property  AIMessage.toolCallId
 AIKit  property  AIMessage.toolCalls
+AIKit  property  AIModelCapability.hashValue
+AIKit  property  AIModelCapability.lessPrettyJson
+AIKit  property  AIModelCapability.prettyJson
+AIKit  property  AIModelCapability.rawAttachmentValueRepresentation
+AIKit  property  AIModelDeclaration.capabilities
+AIKit  property  AIModelDeclaration.contextWindow
+AIKit  property  AIModelDeclaration.description
+AIKit  property  AIModelDeclaration.id
+AIKit  property  AIModelDeclaration.lessPrettyJson
+AIKit  property  AIModelDeclaration.maxOutputTokens
+AIKit  property  AIModelDeclaration.prettyJson
+AIKit  property  AIModelDeclaration.price
+AIKit  property  AIModelDeclaration.provider
+AIKit  property  AIModelDeclaration.reasoning
+AIKit  property  AIModelDeclaration.retired
+AIKit  property  AIModelPrice.inputPerMTok
+AIKit  property  AIModelPrice.lessPrettyJson
+AIKit  property  AIModelPrice.outputPerMTok
+AIKit  property  AIModelPrice.prettyJson
+AIKit  property  AIModelRegistry.aliasNames
+AIKit  property  AIModelRegistry.declaredIDs
+AIKit  property  AIModelRegistryError.errorDescription
+AIKit  property  AIModelRegistryError.failureReason
+AIKit  property  AIModelRegistryError.helpAnchor
+AIKit  property  AIModelRegistryError.localizedDescription
+AIKit  property  AIModelRegistryError.recoverySuggestion
 AIKit  property  AIOutput.data
 AIKit  property  AIOutput.kind
 AIKit  property  AIOutput.lessPrettyJson
@@ -1393,6 +1486,9 @@ AIKit  struct  AIKitAssembly
 AIKit  struct  AIKitScratchDirectory
 AIKit  struct  AILocalModelPlacement
 AIKit  struct  AIMessage
+AIKit  struct  AIModelDeclaration
+AIKit  struct  AIModelPrice
+AIKit  struct  AIModelRegistry
 AIKit  struct  AIOutput
 AIKit  struct  AIProviderAttempt
 AIKit  struct  AIProviderEntry
@@ -1462,6 +1558,9 @@ AIKit  type.method  AIKitPaths.applicationSupportLayer(application:)
 AIKit  type.method  AIKitPaths.layer(root:nodeRoots:)
 AIKit  type.method  AIMediaKind.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIMessage.Role.makeFromRawAttachmentValue(_:)
+AIKit  type.method  AIModelCapability.makeFromRawAttachmentValue(_:)
+AIKit  type.method  AIModelCapability.named(_:entry:)  [s:5AIKit17AIModelCapabilityO5named_5entryACSS_SStAA0B13RegistryErrorOYKFZ]
+AIKit  type.method  AIModelCapability.named(_:entry:)  [s:5AIKit17AIModelCapabilityO5named_5entryShyACGSaySSG_SStAA0B13RegistryErrorOYKFZ]
 AIKit  type.method  AIProviderFamily.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIProviderID.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIProviderRepository.loading(from:)
@@ -1522,6 +1621,7 @@ AIKit  type.property  AIKitNode.mount
 AIKit  type.property  AIKitPaths.nodes
 AIKit  type.property  AIKitPaths.owners
 AIKit  type.property  AIKitScratchDirectory.placement
+AIKit  type.property  AIModelCapability.vocabulary
 AIKit  type.property  AIProviderEntry.defaultRequestTimeout
 AIKit  type.property  AIProviderEntry.defaultStreamLineByteCap
 AIKit  type.property  AIProviderFamily.httpFamilies
