@@ -6,19 +6,13 @@ import Testing
 
 private let realModelEnabled = MLXRuntimeSettings().isOptedIn
 
-/// The declaration the real-model test resolves through the same path a host uses; the hash is the one Hugging Face
-/// publishes for `facebook/dinov2-small` `model.safetensors` (its `X-Linked-ETag`).
-private let smallDeclaration = """
-    [models."dinov2-small"]
-    provider = "huggingface"
-    capabilities = ["vision-embedding"]
-    [models."dinov2-small".source]
-    repo = "facebook/dinov2-small"
-    file = "model.safetensors"
-    revision = "main"
-    sha256 = "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1"
-    size_bytes = 88249960
-    """
+private func smallDeclaration() throws -> AIModelDeclaration {
+    try AIModelDeclaration(
+        id: "dinov2-small", provider: "huggingface", capabilities: [AIModelCapability.visionEmbedding], contextWindow: 257,
+        source: AIModelSource(
+            repo: "facebook/dinov2-small", file: "model.safetensors",
+            sha256: "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1", sizeBytes: 88_249_960))
+}
 
 @Suite("MLXDINOv2Backend")
 struct MLXDINOv2BackendTests {
@@ -51,7 +45,7 @@ struct MLXDINOv2BackendTests {
     @Test("the real ViT-S/14: shapes, determinism, and parity with the reference forward pass",
         .enabled(if: realModelEnabled, "set AIKIT_MLX_TESTS=1: downloads 88 MB on first run"))
     func realModel() async throws {
-        let catalog = try VisionModelCatalog.parse(toml: smallDeclaration)
+        let catalog = VisionModelCatalog(registry: try AIModelRegistry(models: [try smallDeclaration()]))
         let root = FileManager.default.temporaryDirectory.appending(path: "aikit-dinov2-real-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let resolver = VisionModelResolver(huggingFaceCache: root)

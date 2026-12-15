@@ -12,6 +12,7 @@ public struct VisionModelResolver: Sendable {
         case checksumMismatch(expected: String, actual: String)
         case downloadShort(expected: Int64, actual: Int64)
         case urlNotFormed(repo: String)
+        case noSource(model: String)
     }
 
     static let repoOwnerSeparator = Character("\u{2F}")
@@ -35,8 +36,8 @@ public struct VisionModelResolver: Sendable {
     }
 
     /// The path of `model`'s file in the cache, downloading it first when it is not there with the declared checksum.
-    public func resolve(_ model: VisionModelDeclaration) async throws -> URL {
-        let source = model.source
+    public func resolve(_ model: AIModelDeclaration) async throws -> URL {
+        guard let source = model.source else { throw Error.noSource(model: model.id) }
         let repository = huggingFaceCache.appending(
             path: "models--" + source.repo.split(separator: Self.repoOwnerSeparator).joined(separator: Self.cacheDirectorySeparator))
         let commit: String
@@ -67,7 +68,7 @@ public struct VisionModelResolver: Sendable {
         let sha: String
     }
 
-    private func commitSHA(of source: VisionModelSource) async throws -> String {
+    private func commitSHA(of source: AIModelSource) async throws -> String {
         guard let url = DINOv2HubEndPoint.revision(id: source.repo, revision: source.revision).url else {
             throw Error.urlNotFormed(repo: source.repo)
         }
@@ -81,7 +82,7 @@ public struct VisionModelResolver: Sendable {
     }
 
     /// What the cache already holds for the revision, used when the Hub cannot be asked.
-    private func cachedFile(in repository: URL, source: VisionModelSource) throws -> URL? {
+    private func cachedFile(in repository: URL, source: AIModelSource) throws -> URL? {
         let reference = repository.appending(path: "refs").appending(path: source.revision)
         guard let text = try? String(contentsOf: reference, encoding: .utf8) else { return nil }
         let commit = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -89,7 +90,7 @@ public struct VisionModelResolver: Sendable {
         return try verified(link, against: source.sha256) ? link : nil
     }
 
-    private func writeReference(source: VisionModelSource, commit: String, repository: URL) throws {
+    private func writeReference(source: AIModelSource, commit: String, repository: URL) throws {
         guard source.revision != commit else { return }
         let reference = repository.appending(path: "refs").appending(path: source.revision)
         try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -98,7 +99,7 @@ public struct VisionModelResolver: Sendable {
 
     // MARK: Files
 
-    private func placeLink(_ link: URL, blob: URL, source: VisionModelSource) throws {
+    private func placeLink(_ link: URL, blob: URL, source: AIModelSource) throws {
         let manager = FileManager.default
         try manager.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
         if (try? manager.destinationOfSymbolicLink(atPath: link.path)) != nil || manager.fileExists(atPath: link.path) {
@@ -114,7 +115,7 @@ public struct VisionModelResolver: Sendable {
         return try Self.sha256Hex(ofFileAt: file) == sha256
     }
 
-    private func download(_ source: VisionModelSource, to blob: URL) async throws {
+    private func download(_ source: AIModelSource, to blob: URL) async throws {
         guard
             let remote = DINOv2HubEndPoint.resolveFile(id: source.repo, revision: source.revision, filename: source.file).url
         else { throw Error.urlNotFormed(repo: source.repo) }

@@ -67,6 +67,9 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
     /// and never offered by ``AIModelRegistry/models(providing:)``.
     public let retired: Bool
 
+    /// Where the weights come from, for a model that runs locally.
+    public let source: AIModelSource?
+
     /// Declares a model from typed capabilities, throwing ``AIModelRegistryError`` that names this entry.
     public init(
         id: String,
@@ -76,7 +79,8 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         maxOutputTokens: Int? = nil,
         reasoning: Bool = false,
         price: AIModelPrice? = nil,
-        retired: Bool = false
+        retired: Bool = false,
+        source: AIModelSource? = nil
     ) throws(AIModelRegistryError) {
         let entry = id.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !entry.isEmpty else {
@@ -97,6 +101,8 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
             throw .reasoningContradiction(entry: entry, flag: reasoning)
         }
         try price?.refuseNegativeRates(entry: entry)
+        try source?.validate(entry: entry)
+        if capabilities.contains(.visionEmbedding), source == nil { throw .missingSource(entry: entry) }
 
         self.id = entry
         self.provider = provider
@@ -106,6 +112,7 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         self.reasoning = reasoning
         self.price = price
         self.retired = retired
+        self.source = source
     }
 
     /// Declares a model from the capability words a configuration file carries, refusing an unknown word
@@ -118,7 +125,8 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         maxOutputTokens: Int? = nil,
         reasoning: Bool = false,
         price: AIModelPrice? = nil,
-        retired: Bool = false
+        retired: Bool = false,
+        source: AIModelSource? = nil
     ) throws(AIModelRegistryError) {
         let entry = id.trimmingCharacters(in: .whitespacesAndNewlines)
         try self.init(
@@ -130,7 +138,8 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
             maxOutputTokens: maxOutputTokens,
             reasoning: reasoning,
             price: price,
-            retired: retired
+            retired: retired,
+            source: source
         )
     }
 
@@ -152,6 +161,7 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         case reasoning
         case price
         case retired
+        case source
     }
 
     /// Decodes one model table through the same validation as the initializers, so a decoded declaration
@@ -166,7 +176,8 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
             maxOutputTokens: try container.decodeIfPresent(Int.self, forKey: .maxOutputTokens),
             reasoning: try container.decodeIfPresent(Bool.self, forKey: .reasoning) ?? false,
             price: try container.decodeIfPresent(AIModelPrice.self, forKey: .price),
-            retired: try container.decodeIfPresent(Bool.self, forKey: .retired) ?? false
+            retired: try container.decodeIfPresent(Bool.self, forKey: .retired) ?? false,
+            source: try container.decodeIfPresent(AIModelSource.self, forKey: .source)
         )
     }
 
@@ -181,6 +192,7 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         try container.encode(reasoning, forKey: .reasoning)
         try container.encodeIfPresent(price, forKey: .price)
         try container.encode(retired, forKey: .retired)
+        try container.encodeIfPresent(source, forKey: .source)
     }
 }
 

@@ -22,6 +22,9 @@ public enum AIModelCapability: String, CaseIterable, Sendable, Codable, Hashable
     /// Must agree with the declaration's own `reasoning` flag.
     case reasoning
 
+    /// Turns an image into an embedding vector; the model runs locally, so it declares a `source`.
+    case visionEmbedding = "vision-embedding"
+
     /// Every capability this kit knows, in declaration order: the list a remedy prints.
     public static var vocabulary: String {
         allCases.map(\.rawValue).joined(separator: ", ")

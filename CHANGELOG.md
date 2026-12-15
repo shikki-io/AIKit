@@ -15,7 +15,7 @@
 ### Added: a real DINOv2 backend, and vision models declared as data
 
 - **`MLXDINOv2Backend`** runs the Hugging Face `Dinov2Model` ViT-S/14 (22M parameters, 384-d) on MLX from `model.safetensors`, with the position embeddings resampled bicubically to the input grid. It conforms to the new **`DINOv2PatchTokenBackend`**, which also returns every patch token (`DINOv2PatchTokens`); `DINOv2Node.embedTokens(image:)` and `DINOv2LayoutAnalyzer.analyze(tokens:)` read them. `MockDINOv2Backend` stays for tests.
-- **Vision models are data, like LLMs** (spec c6411128): `[models.<id>]` with `capabilities = ["vision-embedding"]` and a `[models.<id>.source]` table (`repo`, `file`, `revision`, `sha256`, `size_bytes`). `VisionModelCatalog.parse` reads them (other models and `[models.download]` are ignored; a missing source, a bad checksum or a non-positive size is refused naming the entry). `VisionModelResolver` finds the weights in the Hugging Face cache (`~/.cache/huggingface/hub`) when the sha256 matches, else downloads and verifies them into the models node on first use.
+- **Vision models are data in the one registry** (spec c6411128): `AIModelCapability.visionEmbedding` (`"vision-embedding"`) and an optional `AIModelDeclaration.source` (`AIModelSource`: `repo`, `file`, `revision`, `sha256`, `size_bytes`). A vision-embedding model without a source, a checksum that is not 64 hex digits or a non-positive size is refused naming the entry. `VisionModelCatalog` is a filter over `AIModelRegistry`, not a second registry. `VisionModelResolver` writes the weights into the Hugging Face cache layout (`blobs/<sha256>`, `snapshots/<commit>/<file>`, `refs/<revision>`), verifying the sha256 before linking.
 
 ### Removed
 

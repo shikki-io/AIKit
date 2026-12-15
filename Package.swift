@@ -104,7 +104,6 @@ let mlxTargets: [Target] =
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXNN", package: "mlx-swift"),
                 .product(name: "MLXRandom", package: "mlx-swift"),
-                .product(name: "TOML", package: "swift-toml"),
             ],
             swiftSettings: swift62Settings
         ),
@@ -144,7 +143,6 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-log.git", from: "1.17.2"),
         .package(url: "https://github.com/shikki-io/ShellKit", from: "0.14.0"),
         .package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.6.0"),
-        .package(url: "https://github.com/mattt/swift-toml.git", from: "2.0.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "4.5.2"),
     ] + mlxDependencies,
     targets: [

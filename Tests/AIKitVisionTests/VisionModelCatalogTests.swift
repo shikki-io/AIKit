@@ -7,72 +7,41 @@ import Testing
 
 private let goodHash = String(repeating: "ab", count: 32)
 
-private func document(sha: String = goodHash, size: Int64 = 2048, withSource: Bool = true) -> String {
-    var text = """
-        [models.download]
-        allow_expensive_network = false
+private func visionModel(id: String = "a-vision-model", sha: String = goodHash, size: Int64 = 2048) throws -> AIModelDeclaration {
+    try AIModelDeclaration(
+        id: id, provider: "huggingface", capabilities: [AIModelCapability.visionEmbedding], contextWindow: 257,
+        source: AIModelSource(repo: "some-org/some-vision-model", file: "model.safetensors", sha256: sha, sizeBytes: size))
+}
 
-        [models."a-chat-model"]
-        provider = "lmstudio"
-        capabilities = ["completion"]
-
-        [models."a-vision-model"]
-        provider = "huggingface"
-        capabilities = ["vision-embedding"]
-
-        """
-    if withSource {
-        text += """
-            [models."a-vision-model".source]
-            repo = "some-org/some-vision-model"
-            file = "model.safetensors"
-            sha256 = "\(sha)"
-            size_bytes = \(size)
-
-            """
-    }
-    return text
+private func chatModel() throws -> AIModelDeclaration {
+    try AIModelDeclaration(id: "a-chat-model", provider: "lmstudio", capabilities: [AIModelCapability.completion], contextWindow: 8192)
 }
 
 @Suite("VisionModelCatalog")
 struct VisionModelCatalogTests {
 
-    @Test("only vision-embedding models are read; chat models and [models.download] are left alone")
-    func readsOnlyVisionModels() throws {
-        let catalog = try VisionModelCatalog.parse(toml: document())
+    @Test("the catalog lists only the registry's vision-embedding models")
+    func filtersTheRegistry() throws {
+        let registry = try AIModelRegistry(models: [try visionModel(), try chatModel()], aliases: ["eyes": "a-vision-model"])
+        let catalog = VisionModelCatalog(registry: registry)
         #expect(catalog.models.map(\.id) == ["a-vision-model"])
-        let model = try catalog.model(named: "a-vision-model")
-        #expect(model.source.repo == "some-org/some-vision-model")
-        #expect(model.source.revision == "main")
-        #expect(model.source.sizeBytes == 2048)
+        #expect(try catalog.model(named: "eyes").source?.repo == "some-org/some-vision-model")
+        #expect(try catalog.model(named: "a-vision-model").source?.revision == "main")
     }
 
-    @Test("a vision model with no source table is refused, naming the entry")
-    func missingSourceIsRefused() {
-        #expect(throws: VisionModelDeclarationError.missingSource(model: "a-vision-model")) {
-            try VisionModelCatalog.parse(toml: document(withSource: false))
+    @Test("a chat model is refused as a vision model, naming its capabilities")
+    func chatModelIsRefused() throws {
+        let catalog = VisionModelCatalog(registry: try AIModelRegistry(models: [try chatModel()]))
+        #expect(throws: VisionModelCatalogError.notAVisionModel(name: "a-chat-model", capabilities: ["completion"])) {
+            try catalog.model(named: "a-chat-model")
         }
     }
 
-    @Test("a checksum that is not 64 hex digits is refused")
-    func badChecksumIsRefused() {
-        #expect(throws: VisionModelDeclarationError.badChecksum(model: "a-vision-model", value: "0000")) {
-            try VisionModelCatalog.parse(toml: document(sha: "0000"))
-        }
-    }
-
-    @Test("a non-positive size is refused")
-    func nonPositiveSizeIsRefused() {
-        #expect(throws: VisionModelDeclarationError.nonPositiveSize(model: "a-vision-model", value: 0)) {
-            try VisionModelCatalog.parse(toml: document(size: 0))
-        }
-    }
-
-    @Test("an unknown model is refused with the declared names, never a fallback")
-    func unknownModelNamesTheDeclared() throws {
-        let catalog = try VisionModelCatalog.parse(toml: document())
-        #expect(throws: VisionModelDeclarationError.unknownModel(name: "nope", declared: ["a-vision-model"])) {
-            try catalog.model(named: "nope")
+    @Test("an unknown name is the registry's refusal, with the closest declared ids")
+    func unknownNameIsTheRegistrysRefusal() throws {
+        let catalog = VisionModelCatalog(registry: try AIModelRegistry(models: [try visionModel()]))
+        #expect(throws: AIModelRegistryError.unknownModel(name: "a-vision-modle", closest: ["a-vision-model"])) {
+            try catalog.model(named: "a-vision-modle")
         }
     }
 }
@@ -82,12 +51,8 @@ struct VisionModelResolverTests {
 
     private static let commit = "0123456789abcdef0123456789abcdef01234567"
 
-    private func model(payload: Data, sha: String? = nil) -> VisionModelDeclaration {
-        VisionModelDeclaration(
-            id: "a-vision-model", provider: "huggingface", capabilities: ["vision-embedding"],
-            source: VisionModelSource(
-                repo: "some-org/some-vision-model", file: "model.safetensors",
-                sha256: sha ?? ModelWeightLoader.sha256Hex(of: payload), sizeBytes: Int64(payload.count)))
+    private func model(payload: Data, sha: String? = nil) throws -> AIModelDeclaration {
+        try visionModel(sha: sha ?? ModelWeightLoader.sha256Hex(of: payload), size: Int64(payload.count))
     }
 
     private func scratch() -> URL {
@@ -104,16 +69,16 @@ struct VisionModelResolverTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let payload = Data(repeating: 9, count: 512)
         let fetcher = RoutedFetcher(commit: Self.commit, file: payload)
-        let declaration = model(payload: payload)
+        let declaration = try model(payload: payload)
 
         let url = try await VisionModelResolver(fetcher: fetcher, huggingFaceCache: root).resolve(declaration)
 
         let repo = repository(root)
         #expect(url == repo.appending(path: "snapshots").appending(path: Self.commit).appending(path: "model.safetensors"))
         #expect(try Data(contentsOf: url) == payload)
-        let blob = repo.appending(path: "blobs").appending(path: declaration.source.sha256)
+        let blob = repo.appending(path: "blobs").appending(path: (declaration.source?.sha256 ?? ""))
         #expect(FileManager.default.fileExists(atPath: blob.path))
-        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: url.path).hasSuffix("blobs/" + declaration.source.sha256))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: url.path).hasSuffix("blobs/" + (declaration.source?.sha256 ?? "")))
         #expect(try String(contentsOf: repo.appending(path: "refs").appending(path: "main"), encoding: .utf8) == Self.commit)
         #expect(!FileManager.default.fileExists(atPath: blob.appendingPathExtension("incomplete").path))
     }
@@ -125,8 +90,8 @@ struct VisionModelResolverTests {
         let payload = Data(repeating: 4, count: 256)
         let fetcher = RoutedFetcher(commit: Self.commit, file: payload)
         let resolver = VisionModelResolver(fetcher: fetcher, huggingFaceCache: root)
-        _ = try await resolver.resolve(model(payload: payload))
-        _ = try await resolver.resolve(model(payload: payload))
+        _ = try await resolver.resolve(try model(payload: payload))
+        _ = try await resolver.resolve(try model(payload: payload))
         #expect(fetcher.fileRequests == 1)
         #expect(fetcher.revisionRequests == 2)
     }
@@ -141,7 +106,7 @@ struct VisionModelResolverTests {
         let payload = Data(repeating: 7, count: 300)
         let fetcher = RoutedFetcher(commit: Self.commit, file: payload)
 
-        let url = try await VisionModelResolver(fetcher: fetcher, huggingFaceCache: root).resolve(model(payload: payload))
+        let url = try await VisionModelResolver(fetcher: fetcher, huggingFaceCache: root).resolve(try model(payload: payload))
 
         #expect(fetcher.fileRequests == 1)
         #expect(try Data(contentsOf: url) == payload)
@@ -153,7 +118,7 @@ struct VisionModelResolverTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let payload = Data(repeating: 3, count: 256)
         let fetcher = RoutedFetcher(commit: Self.commit, file: payload)
-        let declaration = model(payload: payload, sha: goodHash)
+        let declaration = try model(payload: payload, sha: goodHash)
         await #expect(throws: VisionModelResolver.Error.self) {
             try await VisionModelResolver(fetcher: fetcher, huggingFaceCache: root).resolve(declaration)
         }
@@ -167,7 +132,7 @@ struct VisionModelResolverTests {
         let root = scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let payload = Data(repeating: 5, count: 128)
-        let declaration = model(payload: payload)
+        let declaration = try model(payload: payload)
         let offline = RoutedFetcher(commit: Self.commit, file: payload, reachable: false)
         await #expect(throws: VisionModelResolver.Error.self) {
             try await VisionModelResolver(fetcher: offline, huggingFaceCache: root).resolve(declaration)
