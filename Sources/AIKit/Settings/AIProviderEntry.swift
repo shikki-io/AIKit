@@ -32,6 +32,14 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
     public let streamLineByteCap: Int
     /// What this family carries beyond the fields above.
     public let options: AIProviderOptions
+    /// `reasoning = true`: the model thinks before it answers and may separate that thinking from the answer
+    /// (`reasoning_content`). Declared, never guessed from a model name.
+    public let reasoning: Bool
+    /// `max_output_tokens`: the output budget a reasoning model needs, thinking included. A request that asks for
+    /// less is raised to it; one that asks for more keeps its own. Only with `reasoning = true`.
+    public let maxOutputTokens: Int?
+    /// `reasoning_effort` (`low`, `medium`, `high`), sent where the family carries it. Only with `reasoning = true`.
+    public let reasoningEffort: AIReasoningEffort?
 
     public init(
         id: String,
@@ -41,7 +49,10 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         apiKeyRef: String? = nil,
         requestTimeout: TimeInterval = AIProviderEntry.defaultRequestTimeout,
         streamLineByteCap: Int = AIProviderEntry.defaultStreamLineByteCap,
-        options: AIProviderOptions = .none
+        options: AIProviderOptions = .none,
+        reasoning: Bool = false,
+        maxOutputTokens: Int? = nil,
+        reasoningEffort: AIReasoningEffort? = nil
     ) {
         self.id = id
         self.family = family
@@ -51,6 +62,9 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         self.requestTimeout = requestTimeout
         self.streamLineByteCap = streamLineByteCap
         self.options = options
+        self.reasoning = reasoning
+        self.maxOutputTokens = maxOutputTokens
+        self.reasoningEffort = reasoningEffort
     }
 
     /// Builds an entry from a configured address string, validating it.
@@ -62,7 +76,10 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         apiKeyRef: String? = nil,
         requestTimeout: TimeInterval = AIProviderEntry.defaultRequestTimeout,
         streamLineByteCap: Int = AIProviderEntry.defaultStreamLineByteCap,
-        options: AIProviderOptions = .none
+        options: AIProviderOptions = .none,
+        reasoning: Bool = false,
+        maxOutputTokens: Int? = nil,
+        reasoningEffort: AIReasoningEffort? = nil
     ) throws(AIKitError) {
         self.init(
             id: id,
@@ -72,8 +89,21 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
             apiKeyRef: apiKeyRef,
             requestTimeout: requestTimeout,
             streamLineByteCap: streamLineByteCap,
-            options: options
+            options: options,
+            reasoning: reasoning,
+            maxOutputTokens: maxOutputTokens,
+            reasoningEffort: reasoningEffort
         )
+    }
+
+    /// The request as this provider needs it sent: a reasoning provider's output budget is a floor under the request's
+    /// own `maxTokens` (the thinking spends it first), and its effort is carried unless the request names one.
+    public func applyingReasoning(to request: AIRequest) -> AIRequest {
+        guard reasoning else { return request }
+        var effective = request
+        if let maxOutputTokens { effective.maxTokens = max(request.maxTokens, maxOutputTokens) }
+        if effective.reasoningEffort == nil { effective.reasoningEffort = reasoningEffort }
+        return effective
     }
 
     /// The server root this entry points at.
@@ -102,6 +132,9 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         case modelAliases = "model_aliases"
         case environment = "env"
         case workingDirectory = "cwd"
+        case reasoning
+        case maxOutputTokens = "max_output_tokens"
+        case reasoningEffort = "reasoning_effort"
     }
 
     /// Decodes one row, VALIDATING its address as it goes (BR-AIL-18).
@@ -159,6 +192,28 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
             options = .none
         }
 
+        let reasoning = try container.decodeIfPresent(Bool.self, forKey: .reasoning) ?? false
+        let maxOutputTokens = try container.decodeIfPresent(Int.self, forKey: .maxOutputTokens)
+        let effortText = try container.decodeIfPresent(String.self, forKey: .reasoningEffort)
+        var effort: AIReasoningEffort?
+        if let effortText {
+            guard let parsed = AIReasoningEffort(rawValue: effortText) else {
+                throw AIKitError.settings(
+                    file: file, entry: id,
+                    reason: "reasoning_effort '\(effortText)' is not one AIKit sends. Write one of: "
+                        + AIReasoningEffort.allCases.map(\.rawValue).joined(separator: ", "))
+            }
+            effort = parsed
+        }
+        if let maxOutputTokens, maxOutputTokens <= 0 {
+            throw AIKitError.settings(file: file, entry: id, reason: "max_output_tokens must be a positive number of tokens")
+        }
+        if !reasoning, maxOutputTokens != nil || effort != nil {
+            throw AIKitError.settings(
+                file: file, entry: id,
+                reason: "max_output_tokens and reasoning_effort describe a reasoning model: write reasoning = true, or drop them")
+        }
+
         self.init(
             id: id,
             family: family,
@@ -168,7 +223,10 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
             requestTimeout: try Self.decodeSeconds(from: container) ?? Self.defaultRequestTimeout,
             streamLineByteCap: try container.decodeIfPresent(Int.self, forKey: .streamLineByteCap)
                 ?? Self.defaultStreamLineByteCap,
-            options: options
+            options: options,
+            reasoning: reasoning,
+            maxOutputTokens: maxOutputTokens,
+            reasoningEffort: effort
         )
     }
 
@@ -181,6 +239,9 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         try container.encodeIfPresent(apiKeyRef, forKey: .apiKeyRef)
         try container.encode(requestTimeout, forKey: .requestTimeout)
         try container.encode(streamLineByteCap, forKey: .streamLineByteCap)
+        if reasoning { try container.encode(true, forKey: .reasoning) }
+        try container.encodeIfPresent(maxOutputTokens, forKey: .maxOutputTokens)
+        try container.encodeIfPresent(reasoningEffort?.rawValue, forKey: .reasoningEffort)
         if case .cliSubprocess(let options) = options {
             try container.encode(options.binary, forKey: .binary)
             try container.encode(options.argsTemplate, forKey: .argsTemplate)

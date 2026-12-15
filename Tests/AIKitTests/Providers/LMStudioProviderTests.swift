@@ -92,7 +92,7 @@ struct LMStudioProviderTests {
             requestTimeout: 300
         )
         let production = try #require(
-            AIKitAssembly.urlSessionTransport(entry) as? URLSessionHTTPTransport
+            AIKitAssembly.urlSessionTransport(entry) as? AIKit.URLSessionHTTPTransport
         )
         #expect(production.timeout == 300)
 

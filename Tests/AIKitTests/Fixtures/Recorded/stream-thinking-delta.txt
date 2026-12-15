@@ -1,0 +1,1 @@
+data: {"id":"x","choices":[{"index":0,"delta":{"reasoning_content":"hmm"},"finish_reason":null}]}

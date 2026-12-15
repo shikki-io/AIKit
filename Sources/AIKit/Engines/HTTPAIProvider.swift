@@ -87,8 +87,10 @@ struct HTTPAIProvider: AIProvider, Sendable {
     }
 
     @concurrent
-    func complete(request: AIRequest) async throws -> AIResponse {
+    func complete(request asked: AIRequest) async throws -> AIResponse {
         let start = ContinuousClock.now
+        // A reasoning provider's declared output budget and effort apply here, once, for every family.
+        let request = entry.applyingReasoning(to: asked)
         let endpoint = try codec.endpoint(for: request, entry: entry, credential: credential, stream: false)
         let target = AIRequestTarget(entry: entry, address: try entry.serverAddress(), route: endpoint.path)
         let urlRequest = try network.createRequest(endPoint: endpoint)
@@ -104,14 +106,16 @@ struct HTTPAIProvider: AIProvider, Sendable {
                 target: target,
                 requestedModel: entry.model,
                 providerID: id,
-                latencyMs: Self.milliseconds(since: start)
+                latencyMs: Self.milliseconds(since: start),
+                requestedMaxTokens: request.maxTokens
             )
         )
     }
 
     @concurrent
-    func stream(request: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error> {
+    func stream(request asked: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error> {
         let start = ContinuousClock.now
+        let request = entry.applyingReasoning(to: asked)
         let endpoint = try codec.endpoint(for: request, entry: entry, credential: credential, stream: true)
         let target = AIRequestTarget(entry: entry, address: try entry.serverAddress(), route: endpoint.path)
         let urlRequest = try network.createRequest(endPoint: endpoint)

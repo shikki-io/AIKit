@@ -1,0 +1,29 @@
+{
+  "id": "chatcmpl-recorded-reasoning-cut-at-length",
+  "object": "chat.completion",
+  "created": 1797311926,
+  "model": "qwen3.8-27b-oq4",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "reasoning_content": "We need answer user's request: produce structured REVIEW DOSSIER JSON only, no markdown. Let me look at the diff first. The PR removes the global CI token from the deploy script and from the pipeline. Topics to cover: the deploy script, the pipeline file, the inventory entry, the docs. For each topic the criticality, then the files, then an explanation. Wait, let me reconsider the ordering of the topics before I write anything, because the criticality ordering matters …",
+        "tool_calls": []
+      },
+      "logprobs": null,
+      "finish_reason": "length"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 4015,
+    "completion_tokens": 4095,
+    "total_tokens": 8110,
+    "completion_tokens_details": {
+      "reasoning_tokens": 4095
+    }
+  },
+  "stats": {},
+  "system_fingerprint": "qwen3.8-27b-oq4"
+}

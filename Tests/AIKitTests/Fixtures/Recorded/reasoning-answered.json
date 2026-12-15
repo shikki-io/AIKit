@@ -1,0 +1,29 @@
+{
+  "id": "chatcmpl-recorded-reasoning-answered",
+  "object": "chat.completion",
+  "created": 1797311930,
+  "model": "google/gemma-4-26b-a4b-qat",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"summary\":\"Removes a leaked CI token from the deploy script and the pipeline.\",\"verdict\":\"approve\"}",
+        "reasoning_content": "The PR removes a token that nothing used. The risk is low. The verdict is approve.",
+        "tool_calls": []
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 412,
+    "completion_tokens": 777,
+    "total_tokens": 1189,
+    "completion_tokens_details": {
+      "reasoning_tokens": 690
+    }
+  },
+  "stats": {},
+  "system_fingerprint": "google/gemma-4-26b-a4b-qat"
+}

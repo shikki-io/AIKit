@@ -12,6 +12,10 @@ public struct AIResponse: Sendable, Codable, Equatable {
     /// Media the provider produced, by reference or by value.
     /// Empty for a text-only answer, which arrives in `content`.
     public var outputs: [AIOutput]
+    /// The model's thinking, when the server returned it apart from the answer. Kept as thinking: it is never `content`.
+    public var reasoning: String?
+    /// Why the server stopped (`stop`, `length`, `tool_calls`, …), nil when it did not say.
+    public var finishReason: String?
 
     /// Builds a response, naming the provider that produced it.
     public init(
@@ -21,7 +25,9 @@ public struct AIResponse: Sendable, Codable, Equatable {
         latencyMs: Int,
         toolCalls: [AIToolCall]? = nil,
         providerID: String,
-        outputs: [AIOutput] = []
+        outputs: [AIOutput] = [],
+        reasoning: String? = nil,
+        finishReason: String? = nil
     ) {
         self.content = content
         self.model = model
@@ -30,6 +36,8 @@ public struct AIResponse: Sendable, Codable, Equatable {
         self.toolCalls = toolCalls
         self.providerID = providerID
         self.outputs = outputs
+        self.reasoning = reasoning
+        self.finishReason = finishReason
     }
 
     enum CodingKeys: String, CodingKey {
@@ -40,6 +48,8 @@ public struct AIResponse: Sendable, Codable, Equatable {
         case toolCalls
         case providerID
         case outputs
+        case reasoning
+        case finishReason
     }
 
     /// Decodes a response, including one stored before `providerID` and `outputs` existed. Responses are cached by
@@ -53,6 +63,8 @@ public struct AIResponse: Sendable, Codable, Equatable {
         toolCalls = try container.decodeIfPresent([AIToolCall].self, forKey: .toolCalls)
         providerID = try container.decodeIfPresent(String.self, forKey: .providerID) ?? ""
         outputs = try container.decodeIfPresent([AIOutput].self, forKey: .outputs) ?? []
+        reasoning = try container.decodeIfPresent(String.self, forKey: .reasoning)
+        finishReason = try container.decodeIfPresent(String.self, forKey: .finishReason)
     }
 }
 

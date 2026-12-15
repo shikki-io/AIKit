@@ -91,7 +91,8 @@ struct OpenAIChatCodec: WireCodec {
             maxTokens: request.maxTokens,
             stream: stream,
             tools: tools,
-            responseFormat: request.responseFormat.map { .init(type: $0 == .json ? "json_object" : "text") }
+            responseFormat: request.responseFormat.map { .init(type: $0 == .json ? "json_object" : "text") },
+            reasoningEffort: request.reasoningEffort?.rawValue
         )
     }
 
@@ -109,18 +110,36 @@ struct OpenAIChatCodec: WireCodec {
             throw .emptyReply(target: context.target)
         }
 
+        let content = choice.message.content ?? ""
+        let toolCalls = choice.message.toolCalls?.map {
+            AIToolCall(id: $0.id, name: $0.function.name, arguments: $0.function.arguments)
+        }
+
+        // An empty answer is a refusal that says why. The thinking of a reasoning model is NOT the answer
+        // (`reasoning_content` is kept apart, on `AIResponse.reasoning`); when it spends the whole budget the
+        // server stops at `length` with `content` empty, and that is the one case with a known remedy.
+        if content.isEmpty, toolCalls?.isEmpty ?? true {
+            if choice.finishReason == "length" {
+                throw .reasoningExhaustedOutputBudget(
+                    target: context.target,
+                    completionTokens: completion.usage?.completionTokens,
+                    maxTokens: context.requestedMaxTokens)
+            }
+            throw .emptyAnswer(target: context.target, finishReason: choice.finishReason)
+        }
+
         return AIResponse(
-            content: choice.message.content ?? "",
+            content: content,
             model: completion.model ?? context.requestedModel,
             tokensUsed: TokenUsage(
                 prompt: completion.usage?.promptTokens,
                 completion: completion.usage?.completionTokens
             ),
             latencyMs: context.latencyMs,
-            toolCalls: choice.message.toolCalls?.map {
-                AIToolCall(id: $0.id, name: $0.function.name, arguments: $0.function.arguments)
-            },
-            providerID: context.providerID
+            toolCalls: toolCalls,
+            providerID: context.providerID,
+            reasoning: choice.message.thinking,
+            finishReason: choice.finishReason
         )
     }
 

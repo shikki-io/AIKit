@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.10.0 (2026-12-15): the tool loop reaches the MCP surface, reasoning models, the 5.5 Claude generation, ShellKit 0.14.0
+
+Minor, additive for a consumer; it raises two requirements: **ShellKit `from: "0.14.0"`** (#41) and **SwiftMCP `from: "0.8.0"`** (#49).
+
+### Added: the tool loop reaches the MCP surface (#49, spec 08782a59 rev 6: transport, W2, W3)
+
+Nothing public is removed: the engine and provider deleted here were internal. **Requires SwiftMCP `from: "0.8.0"`** (a second raised requirement).
+
+- **Transport.** `ToolLoop` binds SwiftMCP's `MCPToolClient`, so one contract serves a stdio child (CLI), HTTP (remote) and `InProcessMCPToolClient` (iOS, no child process). Arguments are typed (`JSONValue`), no longer `[String: String]`. `MCPEngine`, `MCPProvider`, `MCPPresets` and AIKit's own `MCPTool` are deleted: one contract, no duplicate vocabulary (closes the two FIXMEs, backlog 97a377f8 and 534204d0).
+- **W2.** `ToolProjection` and `ToolGrant`: the model's `tools` array, bounded by the caller's grant, deterministic; a name is written within what a provider accepts and still routes back; an unprojectable schema is dropped with a named warning.
+- **W3.** `ToolLoop.run`: executes `tool_calls` in process, bounded by iterations and a wall clock, a failing call goes back to the model as its result, every call is journalled through CoreKit's `RepositoryProtocol` (an `InMemoryRepository`, or `ToolJournalEntry.files(in:)`, one JSON file per call). `AIKitMLX` refuses a second heavy on-device request with a retry hint (`LocalSeatLimiter`, `MLXProviderError.seatBusy`).
+- The loop, its projection, journal and client are public.
+
+### Added: reasoning models (#47)
+
+A model that spends its output budget thinking no longer returns an empty answer without a reason. The typed reply declares `reasoning_content` / `reasoning`; `AIResponse` gains `reasoning` and `finishReason` (stored payloads still decode); thinking is never returned as `content` nor emitted as a stream delta. A provider row declares `reasoning = true`, `max_output_tokens` and `reasoning_effort` (low, medium, high), validated at decode. Empty content with `finish_reason: length` is `AIKitError.reasoningExhaustedOutputBudget`, any other empty answer `AIKitError.emptyAnswer(finishReason:)`; both are fallback-eligible.
+
+### Changed: the Claude catalog (#48)
+
+The current generation: `opus55`, `sonnet55`, `haiku55`, `fable52` and `mythos52` (ids `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2`); `opus`, `sonnet`, `haiku`, `fable` and their `claude-` spellings resolve to them, and `mythos` / `claude-mythos` are new aliases. A caller that names `.fable51` explicitly stays on 5.1.
+
+### Changed: requirements (#41)
+
+- **ShellKit is required `from: "0.14.0"`**, up from 0.11.0.
+
 ## 0.9.0 (2026-12-13): NetKit 3.3.0, the Swift 6.2 toolchain, an in-process tool loop, and a Linux build
 
 Minor, and it raises two requirements a consumer must meet: **NetKit `from: "3.3.0"`** and **a Swift 6.2 toolchain**.
