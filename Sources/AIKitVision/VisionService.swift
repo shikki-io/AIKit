@@ -81,7 +81,7 @@ public struct VisionService: Sendable {
         switch Self.classify(url: url) {
         case .image:
             let image = try Self.loadCGImage(at: url)
-            let embedding = try imageNode.embed(image: image)
+            let embedding = try await imageNode.embed(image: image)
             return .image(embedding)
         case .video:
             let embedding = try await videoNode.embed(videoAt: url)
@@ -93,7 +93,7 @@ public struct VisionService: Sendable {
 
     /// Embed a raw `CGImage` — always routes to DINOv2.
     public func embed(image: CGImage) async throws -> DINOv2Embedding {
-        try imageNode.embed(image: image)
+        try await imageNode.embed(image: image)
     }
 
     // MARK: CGImage loading

@@ -48,6 +48,9 @@ public enum DINOv2HubEndPoint: Sendable {
     /// `GET /{id}/resolve/{revision}/{filename}` — the bytes of one file.
     case resolveFile(id: String, revision: String, filename: String)
 
+    /// `GET /api/models/{id}/revision/{revision}`: the repository at a revision, whose `sha` is the commit.
+    case revision(id: String, revision: String)
+
     private static let scheme = "https"
     private static let host = "huggingface.co"
 
@@ -56,6 +59,8 @@ public enum DINOv2HubEndPoint: Sendable {
         switch self {
         case .resolveFile(let id, let revision, let filename):
             RoutePath.absolute(id, "resolve", revision, filename)
+        case .revision(let id, let revision):
+            RoutePath.absolute("api", "models", id, "revision", revision)
         }
     }
 

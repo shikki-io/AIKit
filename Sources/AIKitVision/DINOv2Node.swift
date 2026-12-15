@@ -68,7 +68,7 @@ public struct DINOv2PatchTokens: Sendable, Equatable {
 
 /// A DINOv2 backend that also exposes the patch tokens (what `DINOv2LayoutAnalyzer.analyze(tokens:)` reads).
 public protocol DINOv2PatchTokenBackend: DINOv2Backend {
-    func forwardTokens(normalizedPixels: [Float]) throws -> DINOv2PatchTokens
+    func forwardTokens(normalizedPixels: [Float]) async throws -> DINOv2PatchTokens
 }
 
 // MARK: - Backend protocol
@@ -84,7 +84,7 @@ public protocol DINOv2PatchTokenBackend: DINOv2Backend {
 public protocol DINOv2Backend: Sendable {
     /// Forward pass over a normalized 224×224 RGB pixel tensor (`[1, 3, 224, 224]`,
     /// row-major in CHW order, already ImageNet-normalized).
-    func forward(normalizedPixels: [Float]) throws -> [Float]
+    func forward(normalizedPixels: [Float]) async throws -> [Float]
 
     /// Declared output feature dimension. ViT-S/14 = 384.
     var featureDim: Int { get }
@@ -247,10 +247,10 @@ public actor DINOv2Node {
     ///   1. resize to `backend.inputSize` × `backend.inputSize` RGBA
     ///   2. convert to CHW float32 and ImageNet-normalize
     ///   3. call `backend.forward(normalizedPixels:)`
-    nonisolated public func embed(image: CGImage) throws -> DINOv2Embedding {
+    nonisolated public func embed(image: CGImage) async throws -> DINOv2Embedding {
         let start = Date()
         let pixels = try Self.preprocess(image: image, size: backend.inputSize)
-        let flat = try backend.forward(normalizedPixels: pixels)
+        let flat = try await backend.forward(normalizedPixels: pixels)
         guard flat.count == backend.featureDim else {
             throw DINOv2Error.backendUnavailable(
                 "backend returned \(flat.count) floats, expected \(backend.featureDim)"
@@ -262,12 +262,12 @@ public actor DINOv2Node {
     }
 
     /// The class token and every patch token of `image`, for a backend that exposes them.
-    nonisolated public func embedTokens(image: CGImage) throws -> DINOv2PatchTokens {
+    nonisolated public func embedTokens(image: CGImage) async throws -> DINOv2PatchTokens {
         guard let tokenBackend = backend as? any DINOv2PatchTokenBackend else {
             throw DINOv2Error.backendUnavailable("backend does not expose patch tokens")
         }
         let pixels = try Self.preprocess(image: image, size: backend.inputSize)
-        return try tokenBackend.forwardTokens(normalizedPixels: pixels)
+        return try await tokenBackend.forwardTokens(normalizedPixels: pixels)
     }
 
     // MARK: Heartbeat

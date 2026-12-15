@@ -1,12 +1,11 @@
 #if canImport(MLX) && canImport(CoreGraphics)
-import CoreKit
 import Foundation
 import MLX
 import MLXNN
 
 /// The DINOv2 ViT-S/14 forward pass on MLX, from Hugging Face `Dinov2Model` safetensors.
 /// Position embeddings are resampled once at init from their stored 37 x 37 grid, bicubic like `torch` interpolate.
-public final class MLXDINOv2Backend: DINOv2PatchTokenBackend {
+public actor MLXDINOv2Backend: DINOv2PatchTokenBackend {
 
     public enum Error: Swift.Error, Equatable, Sendable {
         case missingTensor(String)
@@ -15,8 +14,8 @@ public final class MLXDINOv2Backend: DINOv2PatchTokenBackend {
         case badInput(expected: Int, actual: Int)
     }
 
-    public let featureDim: Int
-    public let inputSize: Int
+    nonisolated public let featureDim: Int
+    nonisolated public let inputSize: Int
     public static let patchSize = 14
     static let heads = 6
     static let layers = 12
@@ -28,10 +27,7 @@ public final class MLXDINOv2Backend: DINOv2PatchTokenBackend {
         let positions: MLXArray
     }
 
-    /// MLXArray is not `Sendable`. The tensors are written once, in `init`, and only read afterwards; every forward pass
-    /// holds `serial`, so two passes never build graphs over them at the same time.
-    nonisolated(unsafe) private let model: Model
-    private let serial = LockedState(())
+    private let model: Model
     private let device: Device
 
     /// Loads the weights at `weightsURL` (a `model.safetensors` of `facebook/dinov2-small` or a compatible export).
@@ -57,21 +53,19 @@ public final class MLXDINOv2Backend: DINOv2PatchTokenBackend {
         self.device = device
     }
 
-    public func forward(normalizedPixels: [Float]) throws -> [Float] {
-        try forwardTokens(normalizedPixels: normalizedPixels).classToken
+    public func forward(normalizedPixels: [Float]) async throws -> [Float] {
+        try await forwardTokens(normalizedPixels: normalizedPixels).classToken
     }
 
-    public func forwardTokens(normalizedPixels: [Float]) throws -> DINOv2PatchTokens {
+    public func forwardTokens(normalizedPixels: [Float]) async throws -> DINOv2PatchTokens {
         let expected = 3 * inputSize * inputSize
         guard normalizedPixels.count == expected else {
             throw Error.badInput(expected: expected, actual: normalizedPixels.count)
         }
         return try Device.withDefaultDevice(device) {
-            let flat = try serial.withLock { _ in
-                let tokens = try run(normalizedPixels, in: model)
-                eval(tokens)
-                return tokens.asArray(Float.self)
-            }
+            let tokens = try run(normalizedPixels, in: model)
+            eval(tokens)
+            let flat = tokens.asArray(Float.self)
             let grid = inputSize / Self.patchSize
             return DINOv2PatchTokens(
                 featureDim: featureDim, gridSide: grid,

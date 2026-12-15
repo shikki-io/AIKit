@@ -54,18 +54,18 @@ struct MLXDINOv2BackendTests {
         let catalog = try VisionModelCatalog.parse(toml: smallDeclaration)
         let root = FileManager.default.temporaryDirectory.appending(path: "aikit-dinov2-real-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
-        let resolver = VisionModelResolver(loader: ModelWeightLoader(paths: try AIKitPaths.layer(root: root)))
+        let resolver = VisionModelResolver(huggingFaceCache: root)
         let weights = try await resolver.resolve(try catalog.model(named: "dinov2-small"))
 
         let backend = try MLXDINOv2Backend(weightsURL: weights, inputSize: 224, device: .cpu)
         let pixels = (0..<3 * 224 * 224).map { Float(sin(0.001 * Double($0))) }
-        let tokens = try backend.forwardTokens(normalizedPixels: pixels)
+        let tokens = try await backend.forwardTokens(normalizedPixels: pixels)
 
         #expect(tokens.featureDim == 384)
         #expect(tokens.gridSide == 16)
         #expect(tokens.classToken.count == 384)
         #expect(tokens.patches.count == 256 * 384)
-        #expect(try backend.forward(normalizedPixels: pixels) == tokens.classToken)
+        #expect(try await backend.forward(normalizedPixels: pixels) == tokens.classToken)
 
         let independentReferenceHead: [Float] = [-2.915, 1.4109, 0.0168, -0.2039, 1.0532, -0.6967, 1.4842, -0.0666]
         for (got, want) in zip(tokens.classToken.prefix(8), independentReferenceHead) { #expect(abs(got - want) < 0.05) }
@@ -73,7 +73,7 @@ struct MLXDINOv2BackendTests {
         #expect(abs(norm - 48.418) < 0.5)
 
         let flipped = pixels.reversed().map { $0 }
-        let other = try backend.forward(normalizedPixels: flipped)
+        let other = try await backend.forward(normalizedPixels: flipped)
         #expect(cosine(tokens.classToken, other) < 0.999)
     }
 
