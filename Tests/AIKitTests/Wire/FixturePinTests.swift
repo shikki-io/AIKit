@@ -314,6 +314,18 @@ enum DeclaredEvidence {
     /// Counts measured at the W24 commit by the detector above, not estimated.
     static let files: [File] = [
         File(
+            path: "Tests/AIKitTests/ToolLoopExecutionTests.swift",
+            kind: .opaqueValue,
+            count: 4,
+            reason: "A tool call's `arguments` as the model writes them: a JSON value `AIToolCall` carries as a String by design."
+        ),
+        File(
+            path: "Tests/AIKitTests/ToolLoopSupportTests.swift",
+            kind: .opaqueValue,
+            count: 2,
+            reason: "A tool call's `arguments` as the model writes them, read back as a typed value by the loop."
+        ),
+        File(
             path: "Tests/AIKitTests/Support/WireFixtures.swift",
             kind: .opaqueValue,
             count: 5,

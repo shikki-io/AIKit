@@ -85,6 +85,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/obyw-one/NetKit.git", from: "3.3.0"),
         .package(url: "https://github.com/obyw-one/CoreKit.git", from: "0.21.0"),
+        .package(url: "https://github.com/obyw-one/SwiftMCP.git", from: "0.8.0"),
         // swift-log — the three CLI providers log their attempts and fallbacks.
         .package(url: "https://github.com/apple/swift-log.git", from: "1.17.2"),
         .package(url: "https://github.com/shikki-io/ShellKit", from: "0.14.0"),
@@ -97,6 +98,7 @@ let package = Package(
             dependencies: [
                 .product(name: "NetKit", package: "NetKit"),
                 .product(name: "CoreKit", package: "CoreKit"),
+                .product(name: "SwiftMCPCore", package: "SwiftMCP"),
                 .product(name: "TOMLKit", package: "TOMLKit"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "ShellKit", package: "ShellKit", condition: .when(platforms: [.macOS, .linux])),
@@ -138,6 +140,7 @@ let package = Package(
                 "AIKitTestSupport",
                 .product(name: "NetKit", package: "NetKit"),
                 .product(name: "CoreKit", package: "CoreKit"),
+                .product(name: "SwiftMCPCore", package: "SwiftMCP"),
                 .product(name: "CoreKitTestSupport", package: "CoreKit"),
                 .product(name: "TOMLKit", package: "TOMLKit"),
                 .product(name: "Logging", package: "swift-log"),

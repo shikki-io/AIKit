@@ -14,6 +14,8 @@ enum MLXProviderError: Error, LocalizedError, Equatable, Sendable {
     case unsupportedHardware(String)
     /// The weights are not on disk and no downloader was injected.
     case noDownloader(model: String)
+    /// Every on-device seat is taken: a second heavy model is refused rather than admitted to swap.
+    case seatBusy(model: String, capacity: Int, retryAfterSeconds: Int)
 
     var errorDescription: String? {
         switch self {
@@ -26,6 +28,11 @@ enum MLXProviderError: Error, LocalizedError, Equatable, Sendable {
             )
         case .unsupportedHardware(let reason):
             "On-device MLX is unavailable: \(reason)"
+        case .seatBusy(let model, let capacity, let retryAfterSeconds):
+            """
+            \(model) was refused: \(capacity) heavy on-device model(s) are already generating, and a second one would \
+            go to swap. Retry in about \(retryAfterSeconds) s, or raise the seat cap on a machine that can hold more.
+            """
         case .noDownloader(let model):
             """
             \(model) is not on disk and no downloader was injected. AIKit has \
@@ -74,6 +81,7 @@ actor MLXInProcessProvider: AIProvider {
     /// The device measurement every load is refused or allowed against.
     private let device: DeviceCapability
     private let loadSession: MLXSessionLoader
+    private let seats: LocalSeatLimiter
     private var session: (any MLXModelSession)?
     private var state: AIProviderStatus
 
@@ -91,8 +99,10 @@ actor MLXInProcessProvider: AIProvider {
         displayName: String? = nil,
         capabilities: AICapabilities = [.textGeneration, .synthesis],
         downloader: (any Downloader)? = nil,
-        loadSession: MLXSessionLoader? = nil
+        loadSession: MLXSessionLoader? = nil,
+        seats: LocalSeatLimiter = .shared
     ) {
+        self.seats = seats
         self.model = model
         self.device = device
         self.id = id ?? RoutePath.joined("mlx", model.id.modelId)
@@ -130,8 +140,28 @@ actor MLXInProcessProvider: AIProvider {
     }
 
     func stream(request: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error> {
-        let session = try await loadedSession()
-        return session.stream(request)
+        let seated = try await seats.acquire(model: modelName, sizeBytes: model.sizeBytes)
+        let inner: AsyncThrowingStream<AIChunk, Error>
+        do {
+            inner = (try await loadedSession()).stream(request)
+        } catch {
+            if seated { await seats.release() }
+            throw error
+        }
+        guard seated else { return inner }
+        let seats = seats
+        return AsyncThrowingStream { continuation in
+            let relay = Task {
+                do {
+                    for try await chunk in inner { continuation.yield(chunk) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+                await seats.release()
+            }
+            continuation.onTermination = { _ in relay.cancel() }
+        }
     }
 
     /// Load the weights now, instead of on the first request.
