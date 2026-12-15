@@ -1,4 +1,5 @@
 import AIKit
+import CoreKit
 import Foundation
 import os
 import Testing
@@ -198,7 +199,7 @@ private final class RoutedFetcher: ModelWeightHTTPFetcher {
     func fetch(url: URL, rangeStart: Int64?) async throws -> AsyncByteStream {
         requests.withLock { $0.append(url.path) }
         guard reachable else { throw HubUnreachable() }
-        let body = url.path.contains("/revision/") ? Data("{\"sha\":\"\(commit)\"}".utf8) : file
+        let body = try url.path.contains("/revision/") ? try JSONCodec().encode(["sha": commit]) : file
         return AsyncByteStream { continuation in
             continuation.yield(body)
             continuation.finish()

@@ -3,9 +3,8 @@ import CoreKit
 import CryptoKit
 import Foundation
 
-/// Puts a declared vision model's weights in the Hugging Face cache, where `huggingface_hub`, LM Studio and the MLX tools
-/// share them: `blobs/<sha256>`, `snapshots/<commit>/<file>` as a symlink to the blob, and `refs/<revision>`.
-/// A file is linked only after its sha256 matches the declaration.
+/// Puts a declared vision model's weights in the Hugging Face cache layout the other tools share
+/// (`blobs/<sha256>`, `snapshots/<commit>/<file>`, `refs/<revision>`), linking a file only once its sha256 matches.
 public struct VisionModelResolver: Sendable {
 
     public enum Error: Swift.Error, Equatable, Sendable {
