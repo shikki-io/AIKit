@@ -1,5 +1,4 @@
 import Foundation
-import TOMLKit
 
 /// Where the weights come from and what they must hash to.
 public struct VisionModelSource: Sendable, Equatable, Codable {
@@ -88,9 +87,9 @@ public struct VisionModelCatalog: Sendable, Equatable {
     public static func parse(toml: String, file: String = "providers.toml") throws(VisionModelDeclarationError) -> Self {
         let document: VisionModelDocument
         do {
-            document = try TOMLDecoder().decode(VisionModelDocument.self, from: toml)
+            document = try TOMLFacade.decode(VisionModelDocument.self, from: toml)
         } catch {
-            throw .notValidTOML(file: file, reason: "\(error)")
+            throw .notValidTOML(file: file, reason: error.reason)
         }
         var found: [VisionModelDeclaration] = []
         for (id, entry) in (document.models ?? [:]).sorted(by: { $0.key < $1.key }) {
