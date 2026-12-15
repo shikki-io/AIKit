@@ -1,11 +1,14 @@
 import CoreKit
 import CoreKitTestSupport
-import CryptoKit
 import Foundation
 import NetKit
 import Testing
-
 @testable import AIKit
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// One entry of `/api/models/<id>/tree/<revision>`, as an ENCODER.
 struct FixtureHubTreeEntry: Encodable, Sendable {

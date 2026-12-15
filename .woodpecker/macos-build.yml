@@ -72,12 +72,14 @@ when:
   event: [pull_request, push, manual]
   branch: [main, develop, "epic/*", "feat/*", "fix/*", "agent/*", "story/*"]
 
+labels:
+  platform: darwin/arm64
+
 steps:
   # kagami itself, built from the repo that ships it, so the agent needs no
   # preinstalled copy and the version used is the one shi-qa ships. Installed
   # under a name on PATH rather than reached by its build path.
   kagami-cli:
-    platform: darwin/arm64
     image: bash
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
@@ -98,7 +100,6 @@ steps:
   # `pre_pr_default = false`, and `CIScopeCoverageTests` fails if this list
   # drifts from the registry.
   kagami-gate:
-    platform: darwin/arm64
     image: bash
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
@@ -122,7 +123,6 @@ steps:
   # (MLX, MLXNN, MLXRandom), so it shares the Metal compile the other two pay
   # for instead of forcing a second one in the cheap lane.
   kagami-mlx:
-    platform: darwin/arm64
     image: bash
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
