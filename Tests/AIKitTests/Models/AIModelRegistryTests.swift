@@ -265,7 +265,7 @@ struct AIModelRegistryTests {
             #expect(try AIModelCapability.named(capability.rawValue, entry: "entry") == capability)
             #expect(AIModelCapability.vocabulary.contains(capability.rawValue))
         }
-        #expect(AIModelCapability.allCases.count == 5)
+        #expect(AIModelCapability.allCases.count == 6)
     }
 
     @Test(
