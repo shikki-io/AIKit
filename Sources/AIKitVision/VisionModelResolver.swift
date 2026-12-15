@@ -1,11 +1,8 @@
 import AIKit
 import Foundation
 
-/// Finds a declared vision model's weights on disk, downloading and verifying them on first use.
-///
-/// Lookup order: the Hugging Face cache (`~/.cache/huggingface/hub`, the layout `huggingface_hub` and the
-/// MLX tooling share), then AIKit's models node (`vision/<id>/`). A file that is found is only used if its sha256
-/// matches the declaration. A miss downloads into the models node through ``ModelWeightLoader``, which resumes and verifies.
+/// Finds a declared vision model's weights: the Hugging Face cache, then the models node, else a verified download.
+/// A file is used only if its sha256 matches the declaration.
 public struct VisionModelResolver: Sendable {
 
     /// A Hub repository id is `owner<separator>name`.

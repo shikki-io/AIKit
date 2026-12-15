@@ -1,21 +1,6 @@
 import Foundation
 import TOMLKit
 
-/// A vision model declared as data in `providers.toml`, the way an LLM is (spec c6411128, `[models.<id>]`).
-///
-/// ```toml
-/// [models."dinov2-small"]
-/// provider = "huggingface"
-/// capabilities = ["vision-embedding"]
-/// [models."dinov2-small".source]
-/// repo = "facebook/dinov2-small"
-/// file = "model.safetensors"
-/// revision = "main"
-/// sha256 = "..."
-/// size_bytes = 88249960
-/// ```
-///
-/// AIKit names no vision model id: a new model is a `providers.toml` edit.
 /// Where the weights come from and what they must hash to.
 public struct VisionModelSource: Sendable, Equatable, Codable {
     public let repo: String
@@ -47,6 +32,8 @@ public struct VisionModelSource: Sendable, Equatable, Codable {
     }
 }
 
+/// A vision model declared as `[models.<id>]` in `providers.toml`, with the capability `vision-embedding`.
+/// AIKit names no vision model id: a new model is a `providers.toml` edit.
 public struct VisionModelDeclaration: Sendable, Equatable, Codable {
 
     /// The capability a vision-embedding model declares.

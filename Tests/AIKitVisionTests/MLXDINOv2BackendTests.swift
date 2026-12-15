@@ -67,9 +67,8 @@ struct MLXDINOv2BackendTests {
         #expect(tokens.patches.count == 256 * 384)
         #expect(try backend.forward(normalizedPixels: pixels) == tokens.classToken)
 
-        // Reference: facebook/dinov2-small run through an independent MLX/numpy implementation with the same resampling.
-        let reference: [Float] = [-2.915, 1.4109, 0.0168, -0.2039, 1.0532, -0.6967, 1.4842, -0.0666]
-        for (got, want) in zip(tokens.classToken.prefix(8), reference) { #expect(abs(got - want) < 0.05) }
+        let independentReferenceHead: [Float] = [-2.915, 1.4109, 0.0168, -0.2039, 1.0532, -0.6967, 1.4842, -0.0666]
+        for (got, want) in zip(tokens.classToken.prefix(8), independentReferenceHead) { #expect(abs(got - want) < 0.05) }
         let norm = tokens.classToken.reduce(0) { $0 + $1 * $1 }.squareRoot()
         #expect(abs(norm - 48.418) < 0.5)
 

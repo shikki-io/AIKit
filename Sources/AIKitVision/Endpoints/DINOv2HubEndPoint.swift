@@ -3,7 +3,7 @@
 // WHY THIS FILE EXISTS, since a second copy of a route table is normally the
 // defect and not the fix.
 //
-// the removed `DINOv2ModelDescriptor` used to build its download URL by interpolation and
+// `DINOv2ModelDescriptor` used to build its download URL by interpolation and
 // force-unwrap it:
 //
 //     URL(string: "https://huggingface.co/shikki/dinov2-vits14-coreml/resolve/main/…")!

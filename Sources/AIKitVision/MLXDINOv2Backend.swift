@@ -4,10 +4,8 @@ import Foundation
 import MLX
 import MLXNN
 
-/// The real DINOv2 forward pass on MLX, loading Hugging Face `Dinov2Model` safetensors (the ViT-S/14 is 22M parameters).
-///
-/// The position embeddings are stored for a 37 x 37 patch grid and resampled once, at init, to the grid of `inputSize`
-/// (bicubic, `A = -0.75`, half-pixel centres: what `torch.nn.functional.interpolate` does for Hugging Face).
+/// The DINOv2 ViT-S/14 forward pass on MLX, from Hugging Face `Dinov2Model` safetensors.
+/// Position embeddings are resampled once at init from their stored 37 x 37 grid, bicubic like `torch` interpolate.
 public final class MLXDINOv2Backend: DINOv2PatchTokenBackend {
 
     public enum Error: Swift.Error, Equatable, Sendable {
