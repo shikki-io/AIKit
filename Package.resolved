@@ -1,5 +1,5 @@
 {
-  "originHash" : "85dacb8e4b0cea0a92e64d44faa31023bdb558d0bbd9b187b1087f0c73af7e40",
+  "originHash" : "7f40a921a88e1770512b10e0ccde294e85b5afb58fd3bfb2390e805a3ed767bf",
   "pins" : [
     {
       "identity" : "corekit",
@@ -134,6 +134,15 @@
       "state" : {
         "revision" : "402a8a1105f52038b0949d9596981fc9e32bed17",
         "version" : "1.4.0"
+      }
+    },
+    {
+      "identity" : "swiftmcp",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/obyw-one/SwiftMCP.git",
+      "state" : {
+        "revision" : "6e46481167294b3786aef2efbe1b219bbe63faf0",
+        "version" : "0.8.0"
       }
     },
     {

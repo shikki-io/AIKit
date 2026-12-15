@@ -557,3 +557,24 @@ struct ModelDescriptorDeviceFieldsTests {
         #expect(makeModel(sizeBytes: 0).formattedSize.isEmpty == false)
     }
 }
+
+// MARK: - One heavy model at a time (spec 08782a59 W3, T-TL-10, BR-TL-08)
+
+@Suite("A second concurrent heavy on-device request is refused, not admitted to swap")
+struct LocalSeatLimiterTests {
+    @Test("T-TL-10: the second request is refused with a named error and a retry hint; a small model never competes")
+    func theSecondSeatIsRefused() async throws {
+        let seats = LocalSeatLimiter(capacity: 1, heavyBytes: 1_000, retryAfter: .seconds(45))
+
+        #expect(try await seats.acquire(model: "devstral-24b", sizeBytes: 13_000))
+        let refusal = await #expect(throws: MLXProviderError.self) {
+            _ = try await seats.acquire(model: "devstral-24b", sizeBytes: 13_000)
+        }
+        #expect(refusal == .seatBusy(model: "devstral-24b", capacity: 1, retryAfterSeconds: 45))
+        #expect(refusal?.errorDescription?.contains("Retry in about 45 s") == true)
+        #expect(try await seats.acquire(model: "tiny", sizeBytes: 10) == false, "a small model holds no seat")
+
+        await seats.release()
+        #expect(try await seats.acquire(model: "devstral-24b", sizeBytes: 13_000), "a released seat is reusable")
+    }
+}

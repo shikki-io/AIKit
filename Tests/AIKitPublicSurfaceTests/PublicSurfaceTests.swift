@@ -134,8 +134,6 @@ struct PublicSurfaceTests {
         ("MLXInProcessProvider", "the on-device provider"),
         ("MLXContainerSession", "its MLX session"),
         ("MLXHubDownloader", "its downloader"),
-        ("MCPEngine", "the MCP engine"),
-        ("MCPProvider", "the MCP provider"),
         ("CLISubprocessProvider", "the CLI subprocess provider"),
         ("WhisperCLIProvider", "the Whisper CLI provider"),
         ("ProviderHealthCheck", "the health check"),

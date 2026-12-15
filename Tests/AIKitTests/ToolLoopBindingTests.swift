@@ -1,6 +1,7 @@
 import CoreKit
 import Foundation
 import NetKit
+import SwiftMCPCore
 import Testing
 
 @testable import AIKit
@@ -21,36 +22,37 @@ private struct StubRefusal: Error, Equatable, Sendable, LocalizedError {
 /// `BoundTool.clientID` and by `ToolLoop.client(forTool:)`.
 private struct StubMCPToolClient: MCPToolClient {
     let id: String
-    var tools: [MCPTool] = []
+    var tools: [MCPToolDescriptor] = []
     var refusal: StubRefusal?
-    var result = MCPToolResult(content: [MCPContent(type: "text", text: "stub result")])
 
-    func discoverTools() async throws -> [MCPTool] {
+    func listTools() async throws -> [MCPToolDescriptor] {
         if let refusal { throw refusal }
         return tools
     }
 
-    func callTool(name: String, arguments: [String: String]) async throws -> MCPToolResult {
+    func call(tool name: String, arguments: JSONValue?) async throws -> JSONValue {
         if let refusal { throw refusal }
-        return result
+        return ToolResultBuilder.success("stub result")
     }
 }
 
 // MARK: - Fixtures
 
 /// A tool with no declared input schema — the common shape of an MCP export.
-private func stubTool(_ name: String, description: String = "a stub tool") -> MCPTool {
-    MCPTool(name: name, description: description)
+private func stubTool(_ name: String, description: String = "a stub tool") -> MCPToolDescriptor {
+    MCPToolDescriptor(name: name, description: description)
 }
 
 /// A tool that declares one property, so the projection has nesting to carry.
-private let stubSchemaTool = MCPTool(
+private let stubSchemaTool = MCPToolDescriptor(
     name: "shi_search",
     description: "Search @db",
-    inputSchema: MCPInputSchema(
-        type: "object",
-        properties: ["query": MCPPropertySchema(type: "string", description: "What to search for")]
-    )
+    inputSchema: .object([
+        "type": .string("object"),
+        "properties": .object([
+            "query": .object(["type": .string("string"), "description": .string("What to search for")])
+        ]),
+    ])
 )
 
 /// The chat-completions route, read from the wire fixture that already declares it rather than retyped.
@@ -77,7 +79,7 @@ private func jsonObject(_ value: JSONValue?, _ what: String) throws -> [String: 
 // MARK: - Tests
 
 /// W1 of spec 08782a59 (`local-provider-in-process-tool-loop-2026-10-29`), BR-TL-05 and BR-TL-06: the in-process tool
-/// loop lives in AIKit, over `MCPEngine`, and it passes the model a native OpenAI `tools` array.
+/// loop lives in AIKit, over SwiftMCP's `MCPToolClient`, and it passes the model a native OpenAI `tools` array.
 @Suite("ToolLoop binds the MCP surface in process (W1)")
 struct ToolLoopBindingTests {
 
@@ -109,36 +111,16 @@ struct ToolLoopBindingTests {
         )
     }
 
-    @Test("T-TL-01: the loop binds the real MCPEngine, through the engine's own discovery route")
-    func theLoopBindsRealEngines() async throws {
-        let codec = JSONCodec()
-
-        let dbNetwork = MockNetworkService()
-        dbNetwork.resultData = try codec.encode(
-            MCPToolsListResponse(tools: [stubSchemaTool, stubTool("shi_get_plans")]))
-
-        let cliNetwork = MockNetworkService()
-        cliNetwork.resultData = try codec.encode(
-            MCPToolsListResponse(tools: [stubTool("shi_list_commands")]))
-
+    @Test("T-TL-01: the loop binds real in-process tools, through the client's own discovery")
+    func theLoopBindsRealInProcessTools() async throws {
         let loop = try await ToolLoop.bind(clients: [
-            MCPEngine(
-                id: "shikki-db",
-                displayName: "shikki @db",
-                baseURL: fixtureMCPServerRoot,
-                networkService: dbNetwork
-            ),
-            MCPEngine(
-                id: "shikki-cli",
-                displayName: "shikki CLI",
-                baseURL: fixtureAddress(fixtureMCPServerRoot, "cli"),
-                networkService: cliNetwork
-            ),
+            InProcessMCPToolClient(id: "shikki-db", tools: [MCPToolEntry(tool: EchoTool())]),
+            InProcessMCPToolClient(id: "shikki-cli", tools: [MCPToolEntry(tool: ClockTool())]),
         ])
 
-        #expect(loop.tools.count == 3, "the real engine is the loop's client — not a re-implementation of it")
-        #expect(try loop.client(forTool: "shi_search").id == "shikki-db")
-        #expect(try loop.client(forTool: "shi_list_commands").id == "shikki-cli")
+        #expect(loop.tools.map(\.name) == [EchoTool.name, ClockTool.name])
+        #expect(try loop.client(forTool: EchoTool.name).id == "shikki-db")
+        #expect(try loop.client(forTool: ClockTool.name).id == "shikki-cli")
     }
 
     // MARK: T-TL-02 — zero tools is refused, never silently continued
@@ -228,7 +210,7 @@ struct ToolLoopBindingTests {
 
         let request = AIRequest(
             messages: [AIMessage(role: .user, content: "find the licence decision")],
-            tools: loop.openAITools
+            tools: loop.projection().functions
         )
         let body = try EncodedBody(try OpenAIChatCodec().body(for: request, model: capturedModel, stream: false))
 
@@ -304,7 +286,7 @@ struct ToolLoopBindingTests {
             "the arguments string arrives unchanged, for the tool rather than the wire to parse"
         )
         #expect(
-            loop.tool(named: calls[0].name)?.clientID == "shikki-db",
+            loop.projection().resolve(wireName: calls[0].name)?.bound.clientID == "shikki-db",
             "the model's call routes back to the client that exported the tool"
         )
     }
@@ -327,7 +309,7 @@ struct ToolLoopBindingTests {
                 ),
                 AIMessage(role: .tool, content: "decision 093291be", toolCallId: "call_0"),
             ],
-            tools: loop.openAITools
+            tools: loop.projection().functions
         )
 
         let body = try EncodedBody(try OpenAIChatCodec().body(for: request, model: capturedModel, stream: false))
@@ -362,17 +344,15 @@ struct ToolLoopBindingTests {
             StubMCPToolClient(id: "shikki-cli", tools: [stubTool("shi_list_commands")]),
         ])
 
-        let projected = try #require(loop.openAITools.first)
+        let projected = try #require(loop.projection().functions.first)
         #expect(
             try JSONValue(parsingJSON: projected.parametersSchema)
                 == .object(["type": .string("object"), "properties": .object([:])]),
             "an absent schema becomes a tool that takes no argument — not a tool with no `type`"
         )
 
-        let renderedAgain = try ToolLoop.parametersSchema(
-            of: stubTool("shi_list_commands"), client: "shikki-cli")
         #expect(
-            projected.parametersSchema == renderedAgain,
+            projected.parametersSchema == loop.projection().functions.first?.parametersSchema,
             "the projection is byte-deterministic: same tool, same bytes"
         )
     }
