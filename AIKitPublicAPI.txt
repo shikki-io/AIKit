@@ -166,8 +166,6 @@
 AIKit  class  AIProviderRepository
 AIKit  class  BudgetLedger
 AIKit  class  DefaultModelRegistry
-AIKit  class  FileToolJournal
-AIKit  class  InMemoryToolJournal
 AIKit  class  LocalModelStore
 AIKit  class  PerformanceStore
 AIKit  enum  AIKitError
@@ -563,10 +561,8 @@ AIKit  init  DeviceRow.init(deviceClass:platform:machinePrefixes:provenance:vide
 AIKit  init  DeviceRowProvenance.init(from:)
 AIKit  init  DeviceRowProvenance.init(rawValue:)
 AIKit  init  ExternalModelLibrary.init(application:path:)
-AIKit  init  FileToolJournal.init(url:)
 AIKit  init  HostPlatform.init(from:)
 AIKit  init  HostPlatform.init(rawValue:)
-AIKit  init  InMemoryToolJournal.init()
 AIKit  init  InProcessMCPToolClient.init(id:tools:logger:)
 AIKit  init  LocalModel.init(descriptor:localPath:downloadedAt:sizeOnDisk:)
 AIKit  init  LocalModel.init(from:)
@@ -777,22 +773,10 @@ AIKit  method  DeviceRowProvenance.encode(to:)
 AIKit  method  DeviceRowProvenance.hash(into:)
 AIKit  method  DeviceRowProvenance.prettyJSON(using:)
 AIKit  method  ExternalModelLibrary.url(under:)
-AIKit  method  FileToolJournal.assertIsolated(_:file:line:)
-AIKit  method  FileToolJournal.assumeIsolated(_:file:line:)
-AIKit  method  FileToolJournal.preconditionIsolated(_:file:line:)
-AIKit  method  FileToolJournal.record(_:)
-AIKit  method  FileToolJournal.withSerialExecutor(_:)  [s:ScA12_ConcurrencyE18withSerialExecutoryqd__qd__Scf_pYaqd_0_YKYCXEYaqd_0_YKs5ErrorRd_0_Ri_d__r0_lF::SYNTHESIZED::s:5AIKit15FileToolJournalC]
-AIKit  method  FileToolJournal.withSerialExecutor(_:)  [s:ScA12_ConcurrencyE18withSerialExecutoryqd__qd__Scf_pqd_0_YKXEqd_0_YKs5ErrorRd_0_Ri_d__r0_lF::SYNTHESIZED::s:5AIKit15FileToolJournalC]
 AIKit  method  HostPlatform.compactJSON(using:)
 AIKit  method  HostPlatform.encode(to:)
 AIKit  method  HostPlatform.hash(into:)
 AIKit  method  HostPlatform.prettyJSON(using:)
-AIKit  method  InMemoryToolJournal.assertIsolated(_:file:line:)
-AIKit  method  InMemoryToolJournal.assumeIsolated(_:file:line:)
-AIKit  method  InMemoryToolJournal.preconditionIsolated(_:file:line:)
-AIKit  method  InMemoryToolJournal.record(_:)
-AIKit  method  InMemoryToolJournal.withSerialExecutor(_:)  [s:ScA12_ConcurrencyE18withSerialExecutoryqd__qd__Scf_pYaqd_0_YKYCXEYaqd_0_YKs5ErrorRd_0_Ri_d__r0_lF::SYNTHESIZED::s:5AIKit19InMemoryToolJournalC]
-AIKit  method  InMemoryToolJournal.withSerialExecutor(_:)  [s:ScA12_ConcurrencyE18withSerialExecutoryqd__qd__Scf_pqd_0_YKXEqd_0_YKs5ErrorRd_0_Ri_d__r0_lF::SYNTHESIZED::s:5AIKit19InMemoryToolJournalC]
 AIKit  method  InProcessMCPToolClient.call(tool:arguments:)
 AIKit  method  InProcessMCPToolClient.describe(tool:)
 AIKit  method  InProcessMCPToolClient.listTools()
@@ -910,7 +894,6 @@ AIKit  method  TokenUsage.compactJSON(using:)
 AIKit  method  TokenUsage.encode(to:)
 AIKit  method  TokenUsage.prettyJSON(using:)
 AIKit  method  ToolGrant.permits(_:)
-AIKit  method  ToolJournal.record(_:)
 AIKit  method  ToolJournalEntry.compactJSON(using:)
 AIKit  method  ToolJournalEntry.prettyJSON(using:)
 AIKit  method  ToolLocation.url(under:)
@@ -1152,7 +1135,6 @@ AIKit  property  HostPlatform.hashValue
 AIKit  property  HostPlatform.lessPrettyJson
 AIKit  property  HostPlatform.prettyJson
 AIKit  property  HostPlatform.rawAttachmentValueRepresentation
-AIKit  property  InMemoryToolJournal.entries
 AIKit  property  InProcessMCPToolClient.id
 AIKit  property  LocalModel.descriptor
 AIKit  property  LocalModel.downloadedAt
@@ -1333,6 +1315,7 @@ AIKit  property  ToolJournalEntry.at
 AIKit  property  ToolJournalEntry.callID
 AIKit  property  ToolJournalEntry.clientID
 AIKit  property  ToolJournalEntry.durationMs
+AIKit  property  ToolJournalEntry.id
 AIKit  property  ToolJournalEntry.isError
 AIKit  property  ToolJournalEntry.iteration
 AIKit  property  ToolJournalEntry.lessPrettyJson
@@ -1383,7 +1366,6 @@ AIKit  protocol  AgentProcessTracking
 AIKit  protocol  AgentSessionIndexProvider
 AIKit  protocol  ModelRegistry
 AIKit  protocol  RuntimeEngine
-AIKit  protocol  ToolJournal
 AIKit  struct  AICLISubprocessOptions
 AIKit  struct  AICapabilities
 AIKit  struct  AIChunk
@@ -1497,6 +1479,7 @@ AIKit  type.method  ResponseFormat.makeFromRawAttachmentValue(_:)
 AIKit  type.method  SourceBehavior.makeFromRawAttachmentValue(_:)
 AIKit  type.method  ToolGrant.clients(_:)
 AIKit  type.method  ToolGrant.only(_:)
+AIKit  type.method  ToolJournalEntry.files(in:)
 AIKit  type.method  ToolLoop.bind(clients:)
 AIKit  type.method  ToolProjection.project(_:grant:)
 AIKit  type.method  VideoFrameRate.makeFromRawAttachmentValue(_:)

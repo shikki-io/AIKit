@@ -6,7 +6,7 @@
 
 - **Transport.** `ToolLoop` binds SwiftMCP's `MCPToolClient`, so one contract serves a stdio child (CLI), HTTP (remote) and `InProcessMCPToolClient` (iOS, no child process). Arguments are typed (`JSONValue`), no longer `[String: String]`. `MCPEngine`, `MCPProvider`, `MCPPresets` and AIKit's own `MCPTool` are deleted: one contract, no duplicate vocabulary (closes the two FIXMEs, backlog 97a377f8 and 534204d0).
 - **W2.** `ToolProjection` and `ToolGrant`: the model's `tools` array, bounded by the caller's grant, deterministic; a name is written within what a provider accepts and still routes back; an unprojectable schema is dropped with a named warning.
-- **W3.** `ToolLoop.run`: executes `tool_calls` in process, bounded by iterations and a wall clock, a failing call goes back to the model as its result, every call is journalled (`ToolJournal`, in memory or JSONL). `AIKitMLX` refuses a second heavy on-device request with a retry hint (`LocalSeatLimiter`, `MLXProviderError.seatBusy`).
+- **W3.** `ToolLoop.run`: executes `tool_calls` in process, bounded by iterations and a wall clock, a failing call goes back to the model as its result, every call is journalled through CoreKit's `RepositoryProtocol` (an `InMemoryRepository`, or `ToolJournalEntry.files(in:)`, one JSON file per call). `AIKitMLX` refuses a second heavy on-device request with a retry hint (`LocalSeatLimiter`, `MLXProviderError.seatBusy`).
 - The loop, its projection, journal and client are public.
 
 ## 0.9.0 (2026-12-13): NetKit 3.3.0, the Swift 6.2 toolchain, an in-process tool loop, and a Linux build

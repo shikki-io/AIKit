@@ -64,7 +64,7 @@ struct ToolLoopSupportTests {
 
     @Test("the in-memory journal keeps entries in order, and the grant helpers compose")
     func journalAndGrants() async throws {
-        let journal = InMemoryToolJournal()
+        let journal = InMemoryRepository<String, ToolJournalEntry>()
         let loop = try await ToolLoop.bind(clients: [
             InProcessMCPToolClient(id: "c", tools: [MCPToolEntry(tool: EchoTool()), MCPToolEntry(tool: ClockTool())])
         ])
@@ -77,8 +77,8 @@ struct ToolLoopSupportTests {
         ])
         _ = try await loop.run(
             request: AIRequest(messages: [AIMessage(role: .user, content: "go")]), provider: provider, journal: journal)
-        #expect(await journal.entries.map(\.tool) == ["shi_clock", "chat.echo"])
-        #expect(await journal.entries.map(\.iteration) == [1, 1])
+        #expect(try await journal.list().map(\.tool) == ["shi_clock", "chat.echo"])
+        #expect(try await journal.list().map(\.iteration) == [1, 1])
         #expect(ToolGrant.all.permits(loop.tools[0]) && !ToolGrant.only([]).permits(loop.tools[0]))
     }
 

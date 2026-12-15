@@ -1,5 +1,6 @@
 import CoreKit
 import Foundation
+import Logging
 import SwiftMCPCore
 
 // MARK: - ToolLoopLimits
@@ -32,6 +33,8 @@ public struct ToolLoopResult: Sendable, Equatable {
 // MARK: - Run
 
 extension ToolLoop {
+    private static let logger = Logger(label: "aikit.tools.loop")
+
     /// Runs `request` against `provider`, executing every tool call the model makes, in process, until it answers
     /// without one (BR-TL-06, BR-TL-09).
     ///
@@ -46,7 +49,7 @@ extension ToolLoop {
         provider: any AIProvider,
         grant: ToolGrant = .all,
         limits: ToolLoopLimits = ToolLoopLimits(),
-        journal: any ToolJournal = InMemoryToolJournal()
+        journal: any RepositoryProtocol<String, ToolJournalEntry> = InMemoryRepository()
     ) async throws -> ToolLoopResult {
         let projection = projection(grant: grant)
         guard !projection.tools.isEmpty else {
@@ -74,7 +77,7 @@ extension ToolLoop {
         provider: any AIProvider,
         projection: ToolProjection,
         maxIterations: Int,
-        journal: any ToolJournal
+        journal: any RepositoryProtocol<String, ToolJournalEntry>
     ) async throws -> ToolLoopResult {
         var messages = request.messages
         var calls = 0
@@ -95,7 +98,11 @@ extension ToolLoop {
             for call in identified {
                 try Task.checkCancellation()
                 let outcome = await execute(call, iteration: iteration, projection: projection)
-                await journal.record(outcome.entry)
+                do {
+                    try await journal.save(outcome.entry.id, data: outcome.entry)
+                } catch {
+                    Self.logger.warning("tool journal could not record \(outcome.entry.id): \(error)")
+                }
                 messages.append(AIMessage(role: .tool, content: outcome.entry.result, toolCallId: call.id))
                 calls += 1
             }

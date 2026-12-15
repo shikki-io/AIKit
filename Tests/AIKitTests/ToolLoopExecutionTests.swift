@@ -50,7 +50,7 @@ struct ToolLoopExecutionTests {
             ]),
             ScriptedProvider.answering("I could not do that"),
         ])
-        let journal = InMemoryToolJournal()
+        let journal = InMemoryRepository<String, ToolJournalEntry>()
 
         let result = try await loop.run(request: ask, provider: provider, journal: journal)
 
@@ -59,7 +59,7 @@ struct ToolLoopExecutionTests {
         #expect(results[1].contains("this loop carries no tool 'no_such_tool'") && results[1].contains("chat_echo"))
         #expect(results[2].contains("the arguments are not valid JSON"))
         #expect(result.response.content == "I could not do that", "the loop neither aborted nor pretended success")
-        #expect(await journal.entries.map(\.isError) == [true, true, true])
+        #expect(try await journal.list().map(\.isError) == [true, true, true])
     }
 
     @Test("T-TL-09: the loop is bounded by iterations and by the wall clock")
@@ -85,14 +85,15 @@ struct ToolLoopExecutionTests {
             ScriptedProvider.calling([AIToolCall(id: "j1", name: "chat_echo", arguments: #"{"text":"x"}"#)]),
             ScriptedProvider.answering("ok"),
         ])
-        let url = FileManager.default.temporaryDirectory.appending(path: "toolloop-\(UUID().uuidString)/journal.jsonl")
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let directory = FileManager.default.temporaryDirectory.appending(path: "toolloop-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = ToolJournalEntry.files(in: directory)
 
-        _ = try await loop.run(request: ask, provider: provider, journal: FileToolJournal(url: url))
+        _ = try await loop.run(request: ask, provider: provider, journal: journal)
 
-        let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
-        #expect(lines.count == 1)
-        let entry = try JSONCodec().decode(ToolJournalEntry.self, from: Data(lines[0].utf8))
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(files == ["0001-j1.json"], "one readable file per call, named for its iteration and call id")
+        let entry = try await journal.get("0001-j1")
         #expect(entry.callID == "j1" && entry.tool == "chat.echo" && entry.clientID == "shikki-chat")
         #expect(entry.arguments == #"{"text":"x"}"# && entry.result == "echo: x" && !entry.isError)
     }
