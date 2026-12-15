@@ -80,12 +80,13 @@ steps:
     platform: darwin/arm64
     image: bash
     commands:
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - swift --version
-      - test -d "${CI_WORKSPACE}/kagami" || git clone --depth 1 https://github.com/shikki-io/shi-qa.git "${CI_WORKSPACE}/kagami"
-      - swift build -c release --product kagami --package-path "${CI_WORKSPACE}/kagami"
-      - mkdir -p "${CI_WORKSPACE}/bin"
-      - install "${CI_WORKSPACE}/kagami/.build/release/kagami" "${CI_WORKSPACE}/bin/kagami"
-      - export PATH="${CI_WORKSPACE}/bin:$PATH" && kagami --version
+      - test -d "$$(pwd)/kagami" || git clone --depth 1 https://github.com/shikki-io/shi-qa.git "$$(pwd)/kagami"
+      - swift build -c release --product kagami --package-path "$$(pwd)/kagami"
+      - mkdir -p "$$(pwd)/bin"
+      - install "$$(pwd)/kagami/.build/release/kagami" "$$(pwd)/bin/kagami"
+      - export PATH="$$(pwd)/bin:$$PATH" && kagami --version
 
   # The unit scopes and the ratchets, in one run. kagami builds the package
   # itself; `--strict` is what makes an empty or shrunken suite a failure
@@ -100,7 +101,8 @@ steps:
     platform: darwin/arm64
     image: bash
     commands:
-      - export PATH="${CI_WORKSPACE}/bin:$PATH"
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - export PATH="$$(pwd)/bin:$$PATH"
       - kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
     depends_on: [kagami-cli]
 
@@ -123,6 +125,7 @@ steps:
     platform: darwin/arm64
     image: bash
     commands:
-      - export PATH="${CI_WORKSPACE}/bin:$PATH"
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - export PATH="$$(pwd)/bin:$$PATH"
       - kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
     depends_on: [kagami-gate]
