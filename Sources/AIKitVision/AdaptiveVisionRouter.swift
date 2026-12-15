@@ -67,7 +67,7 @@ public struct CategoryWinRate: Sendable, Equatable, Codable {
 
 /// Threshold-based adaptive router over battle outcomes.
 ///
-/// An actor: its state is isolated by the compiler, with no lock and no `@unchecked Sendable`.
+/// An actor: the compiler isolates its state, so a call site needs nothing but `await`.
 public actor AdaptiveVisionRouter {
 
     // MARK: Config
