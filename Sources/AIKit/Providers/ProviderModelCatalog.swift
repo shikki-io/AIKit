@@ -6,9 +6,9 @@ import Foundation
 //
 // **The rule** — every canonical model id lives in exactly one place:
 // this file. Aliases (`opus`, `sonnet`, `haiku`, `fable`, `claude-opus`,
-// `claude-sonnet`, `claude-haiku`, `claude-fable`) also resolve here, in
+// `claude-sonnet`, `claude-haiku`, `claude-fable`, `mythos`, `claude-mythos`) also resolve here, in
 // exactly one place — a config stage that names `model = "claude-opus"`
-// gets `canonical(for: .opus5)` back, and nothing else needs to interpret
+// gets `canonical(for: .opus55)` back, and nothing else needs to interpret
 // the alias.
 
 // MARK: - Historical Anthropic ids (frozen — kept for cost telemetry)
@@ -36,13 +36,32 @@ public enum HistoricalAnthropicId {
 /// this module. Historical rows stay for telemetry lookups; they are never
 /// deleted (a priced model row lasts forever).
 public enum AnthropicFamily: String, CaseIterable, Sendable, Codable, Hashable {
-    /// Frontier tier. Alias `opus` / `claude-opus`.
+    // The CURRENT generation (ids from platform.claude.com/docs/en/about-claude/models/overview, read 2026-12-15).
+    // The aliases below point here.
+
+    /// Frontier tier, current. Alias `opus` / `claude-opus`.
+    case opus55 = "claude-opus-5-5"
+    /// Balanced tier, current. Alias `sonnet` / `claude-sonnet`.
+    case sonnet55 = "claude-sonnet-5-5"
+    /// High-throughput tier, current. Alias `haiku` / `claude-haiku`.
+    case haiku55 = "claude-haiku-5-5"
+    /// Above-frontier tier, current (Claude 5.2). Alias `fable` / `claude-fable`.
+    case fable52 = "claude-fable-5-2"
+    /// Claude Mythos 5.2: same specification and price as Fable 5.2, but available ONLY to organizations verified
+    /// through Anthropic's verification program (docs: `models/mythos-5-2/overview`). An unverified key is refused by
+    /// the API, not by this catalog. Alias `mythos` / `claude-mythos`.
+    case mythos52 = "claude-mythos-5-2"
+
+    // The previous generation: kept, never deleted (a priced model row lasts forever, and a provider row may still name
+    // one). No alias points at them.
+
+    /// Frontier tier, previous generation.
     case opus5   = "claude-opus-5"
-    /// Balanced tier. Alias `sonnet` / `claude-sonnet`.
+    /// Balanced tier, previous generation.
     case sonnet5 = "claude-sonnet-5"
-    /// High-throughput tier. Alias `haiku` / `claude-haiku`.
+    /// High-throughput tier, previous generation.
     case haiku45 = "claude-haiku-4-5-20251001"
-    /// Above-frontier tier (Claude 5.1 family). Alias `fable` / `claude-fable`.
+    /// Above-frontier tier, Claude 5.1.
     case fable51 = "claude-fable-5-1"
 }
 
@@ -101,14 +120,16 @@ public struct ProviderModelCatalog: Sendable, Equatable {
             return map
         }()
         let aliases: [String: String] = [
-            "opus": AnthropicFamily.opus5.rawValue,
-            "claude-opus": AnthropicFamily.opus5.rawValue,
-            "sonnet": AnthropicFamily.sonnet5.rawValue,
-            "claude-sonnet": AnthropicFamily.sonnet5.rawValue,
-            "haiku": AnthropicFamily.haiku45.rawValue,
-            "claude-haiku": AnthropicFamily.haiku45.rawValue,
-            "fable": AnthropicFamily.fable51.rawValue,
-            "claude-fable": AnthropicFamily.fable51.rawValue,
+            "opus": AnthropicFamily.opus55.rawValue,
+            "claude-opus": AnthropicFamily.opus55.rawValue,
+            "sonnet": AnthropicFamily.sonnet55.rawValue,
+            "claude-sonnet": AnthropicFamily.sonnet55.rawValue,
+            "haiku": AnthropicFamily.haiku55.rawValue,
+            "claude-haiku": AnthropicFamily.haiku55.rawValue,
+            "fable": AnthropicFamily.fable52.rawValue,
+            "claude-fable": AnthropicFamily.fable52.rawValue,
+            "mythos": AnthropicFamily.mythos52.rawValue,
+            "claude-mythos": AnthropicFamily.mythos52.rawValue,
         ]
         return ProviderModelCatalog(canonical: canonical, aliases: aliases)
     }()

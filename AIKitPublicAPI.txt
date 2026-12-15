@@ -284,9 +284,14 @@ AIKit  enum.case  AIServerAddress.Reach.privateNetwork
 AIKit  enum.case  AIServerAddress.Reach.remote
 AIKit  enum.case  AgentProcessError.exitedWithoutPid
 AIKit  enum.case  AnthropicFamily.fable51
+AIKit  enum.case  AnthropicFamily.fable52
 AIKit  enum.case  AnthropicFamily.haiku45
+AIKit  enum.case  AnthropicFamily.haiku55
+AIKit  enum.case  AnthropicFamily.mythos52
 AIKit  enum.case  AnthropicFamily.opus5
+AIKit  enum.case  AnthropicFamily.opus55
 AIKit  enum.case  AnthropicFamily.sonnet5
+AIKit  enum.case  AnthropicFamily.sonnet55
 AIKit  enum.case  BudgetLedger.LedgerError.budgetExhausted(provider:spent:cap:)
 AIKit  enum.case  DeviceClass.iPadM1
 AIKit  enum.case  DeviceClass.iPadM2
