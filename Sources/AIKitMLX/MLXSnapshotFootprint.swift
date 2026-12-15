@@ -12,15 +12,29 @@ struct MLXSnapshotFootprint: Sendable {
     let geometry: KVCacheGeometry?
 
     init(directory: URL) {
-        let files =
-            (try? FileManager.default.contentsOfDirectory(
-                at: directory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.fileSizeKey])
+        } catch {
+            files = []
+        }
         weightsBytes = files.filter { $0.pathExtension == "safetensors" }
-            .reduce(Int64(0)) { sum, url in
-                sum + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-            }
-        geometry = (try? Data(contentsOf: directory.appendingPathComponent("config.json")))
-            .flatMap { KVCacheGeometry(configJSON: $0) }
+            .reduce(Int64(0)) { sum, url in sum + Self.fileSize(of: url) }
+        do {
+            geometry = KVCacheGeometry(configJSON: try Data(contentsOf: directory.appending(path: "config.json")))
+        } catch {
+            geometry = nil
+        }
+    }
+
+    /// The file's size, or zero when it cannot be read.
+    private static func fileSize(of url: URL) -> Int64 {
+        do {
+            return Int64(try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+        } catch {
+            return 0
+        }
     }
 
     /// The context cap this device allows, or a refusal naming the limit. Nil

@@ -131,11 +131,12 @@ struct Swift62ManifestRatchetTests {
         }
 
         #expect(
-            declared == 8,
+            declared == 12,
             """
-            Found \(declared) target declarations, expected 8 (AIKit, \
+            Found \(declared) target declarations, expected 12 (AIKit, \
             AIKitTestSupport, public-api-render, AIKitLiveTests, AIKitTests, \
-            AIKitPublicSurfaceTests, AIKitMLX, AIKitMLXTests). If a target was \
+            AIKitPublicSurfaceTests, AIKitMLX, AIKitMLXTests, AIKitImageCompare, \
+            AIKitImageCompareTests, AIKitVision, AIKitVisionTests). If a target was \
             added or removed deliberately, change this number WITH the \
             measurement — do not delete the check: a scanner that finds \
             nothing passes forever.

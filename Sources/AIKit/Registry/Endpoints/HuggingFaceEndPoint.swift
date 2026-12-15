@@ -21,6 +21,7 @@ enum HuggingFaceEndPoint: EndPoint {
 
     var method: RequestMethod { .GET }
     var header: [String: String]? { nil }
+    // swiftlint:disable:next untyped_wire_dictionary - NetKit's EndPoint requires this type
     var body: [String: Any]? { nil }
 
     var path: String {
@@ -36,9 +37,11 @@ enum HuggingFaceEndPoint: EndPoint {
         }
     }
 
+    // swiftlint:disable:next untyped_wire_dictionary - NetKit's EndPoint requires this type
     var queryParams: [String: Any]? {
         switch self {
         case .searchModels(let query, let filter):
+            // swiftlint:disable:next untyped_wire_dictionary - NetKit's EndPoint requires this type
             var params: [String: Any] = ["search": query]
             if let tags = filter?.tags {
                 for tag in tags {
