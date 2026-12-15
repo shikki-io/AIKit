@@ -4,18 +4,8 @@ import Testing
 
 @testable import AIKit
 
-/// Spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128), W1 —
-/// T-MD-01 … T-MD-05, BR-MD-01 … BR-MD-04 and BR-MD-07.
-///
-/// WHY THIS SUITE EXISTS, measured on 2026-12-15: AIKit carried its own model
-/// catalogue, so the `fable` alias pointed at a superseded id while the
-/// current one had shipped, and no configuration could correct it — the kit
-/// was the thing that had to be edited. Everything below is about the kit
-/// knowing SHAPES and the operator's document knowing IDS.
-///
-/// Every fixture id here is deliberately a made-up one. That is not timidity:
-/// a registry that only works on ids somebody hardcoded is the bug, so the
-/// suite proves resolution on ids no vendor has ever shipped.
+/// Proves the registry resolves, refuses and offers models from declared data alone. Every fixture id is made up,
+/// because a registry that only works on ids somebody hardcoded is the bug.
 @Suite("AIModelRegistry — ids are data, the kit holds the shape")
 struct AIModelRegistryTests {
 
@@ -54,8 +44,7 @@ struct AIModelRegistryTests {
             id: localID, provider: "studio", capabilities: [.completion, .embedding], contextWindow: 131_072)
     }
 
-    /// Withdrawn by the vendor, kept so a stored telemetry row still prices
-    /// (BR-MD-07).
+    /// Withdrawn by the vendor, kept so a stored telemetry row still prices.
     private static func withdrawn() throws -> AIModelDeclaration {
         try AIModelDeclaration(
             id: withdrawnID,
@@ -74,7 +63,7 @@ struct AIModelRegistryTests {
             models: [try frontier(), try balanced(), try local(), try withdrawn()], aliases: aliases)
     }
 
-    // MARK: - T-MD-01 — a declared id and an alias, in one hop
+    // MARK: - a declared id and an alias, in one hop
 
     @Test("T-MD-01 a declared id resolves to its own declaration, fields and all")
     func anIdResolvesToItsDeclaration() throws {
@@ -109,8 +98,7 @@ struct AIModelRegistryTests {
         #expect(empty.aliasNames.isEmpty)
     }
 
-    /// BR-MD-03. An alias whose target is another alias is NOT a chain the
-    /// registry walks — it is a document that never gets built.
+    /// An alias whose target is another alias is not a chain the registry walks: the document is refused.
     @Test("T-MD-01 an alias pointing at another alias is refused, not followed")
     func anAliasChainIsRefusedRatherThanWalked() throws {
         let error = try #require(throws: AIModelRegistryError.self) {
@@ -123,7 +111,7 @@ struct AIModelRegistryTests {
         #expect(sentence.contains("ONE hop"))
     }
 
-    /// BR-MD-04. A caller asks for a capability, never for a model family.
+    /// A caller asks for a capability, never for a model family.
     @Test("T-MD-01 a caller asks by capability, and a retired model is never offered")
     func capabilitiesAreTheQuestionACallerAsks() throws {
         let registry = try Self.registry()
@@ -131,13 +119,11 @@ struct AIModelRegistryTests {
         #expect(registry.models(providing: .embedding).map(\.id) == [Self.localID])
         #expect(registry.models(providing: .transcription).isEmpty)
 
-        // The withdrawn model declares `.completion` and still resolves by id,
-        // but it is not offered (BR-MD-07).
         #expect(try registry.resolve(Self.withdrawnID).retired)
         #expect(registry.models(providing: .completion).map(\.id) == [Self.balancedID, Self.frontierID, Self.localID])
     }
 
-    // MARK: - T-MD-02 — an unknown name is refused, never substituted
+    // MARK: - an unknown name is refused, never substituted
 
     @Test("T-MD-02 an unknown name is refused, named, with the closest declared ids")
     func anUnknownNameIsRefusedWithTheClosestIds() throws {
@@ -158,9 +144,7 @@ struct AIModelRegistryTests {
         #expect(sentence.contains(Self.frontierID))
     }
 
-    /// The decisive half of BR-MD-02: the refusal must not be a fallback
-    /// wearing a refusal's clothes. Nothing is returned, and the registry is
-    /// unchanged afterwards.
+    /// The refusal must not be a fallback in disguise: nothing is returned and the registry is unchanged.
     @Test("T-MD-02 nothing is substituted for an unknown name, not even the nearest one")
     func anUnknownNameNeverFallsBack() throws {
         let registry = try Self.registry()
@@ -193,12 +177,10 @@ struct AIModelRegistryTests {
         #expect(AIModelRegistry.editDistance("", "abc") == 3)
         #expect(AIModelRegistry.editDistance("abc", "") == 3)
         #expect(AIModelRegistry.editDistance("kitten", "sitting") == 3)
-        // Ties break alphabetically, so two runs of the same document print the
-        // same remedy.
         #expect(AIModelRegistry.closest(to: "zzz", among: ["bbb", "aaa"], limit: 2) == ["aaa", "bbb"])
     }
 
-    // MARK: - T-MD-03 — an alias to an undeclared model is refused at construction
+    // MARK: - an alias to an undeclared model is refused at construction
 
     @Test("T-MD-03 an alias pointing at an undeclared model is refused when the registry is built")
     func anAliasToAnUndeclaredModelIsRefusedAtConstruction() throws {
@@ -228,8 +210,7 @@ struct AIModelRegistryTests {
         #expect(error == .aliasShadowsDeclaredModel(alias: Self.frontierID))
     }
 
-    /// BR-MD-07: a retired model keeps its row for telemetry and carries no
-    /// alias — an alias is an offer, and a withdrawn model is not on offer.
+    /// A retired model keeps its row for telemetry and carries no alias: an alias is an offer.
     @Test("T-MD-03 an alias pointing at a retired model is refused")
     func anAliasMayNotPointAtARetiredModel() throws {
         let error = try #require(throws: AIModelRegistryError.self) {
@@ -258,7 +239,7 @@ struct AIModelRegistryTests {
         #expect(error == .blankField(entry: "[aliases]", field: "alias name"))
     }
 
-    // MARK: - T-MD-04 — a declaration that cannot be meant is refused, naming the entry
+    // MARK: - a declaration that cannot be meant is refused, naming the entry
 
     @Test("T-MD-04 an unknown capability is refused naming the entry and listing the known words")
     func anUnknownCapabilityIsRefused() throws {
@@ -324,10 +305,8 @@ struct AIModelRegistryTests {
         #expect(noCapabilities == .noCapabilities(entry: Self.localID))
     }
 
-    /// `reasoning = true` and `capabilities = [..., "reasoning"]` are two
-    /// spellings of one fact. The kit refuses the disagreement instead of
-    /// picking a winner, because either choice silently discards what the
-    /// operator wrote.
+    /// `reasoning = true` and `capabilities = [..., "reasoning"]` are two spellings of one fact, so a
+    /// disagreement is refused and never resolved by picking one.
     @Test("T-MD-04 a reasoning flag that contradicts the capability list is refused, both ways round")
     func theReasoningFlagMustAgreeWithTheCapabilities() throws {
         let flagWithoutCapability = try #require(throws: AIModelRegistryError.self) {
@@ -360,14 +339,8 @@ struct AIModelRegistryTests {
         #expect(free.price == AIModelPrice(inputPerMTok: 0, outputPerMTok: 0))
     }
 
-    /// The decoder must be the SAME code path as the typed initializer
-    /// (BR-EC-02), or a document could carry what the seam refuses.
-    ///
-    /// The payload is MINTED from ``ModelTableFixture`` rather than written
-    /// out as a raw literal — the rule `FixturePinTests` enforces over this
-    /// whole target. That fixture spells the wire keys independently of the
-    /// declaration, so this also pins them: a `[models.<id>]` table is
-    /// snake_case, as TOML is written.
+    /// The decoder is the same code path as the typed initializer, so a document cannot carry what the seam
+    /// refuses. The payload is minted from ``ModelTableFixture``, which also pins the snake_case wire keys.
     @Test("T-MD-04 decoding runs the same validation, and a declaration round-trips to the same bytes")
     func decodingValidatesAndRoundTrips() throws {
         let minted = try Self.codec.encode(ModelTableFixture())
@@ -400,12 +373,10 @@ struct AIModelRegistryTests {
         }
     }
 
-    // MARK: - T-MD-05 — the source ratchet
+    // MARK: - the source ratchet
 
-    /// The whole spec in one assertion: if a vendor's model id can be written
-    /// in these three files, the stale-alias failure comes straight back. The
-    /// scan is by TEXT, because a literal that compiles is exactly the thing a
-    /// build cannot complain about.
+    /// If a vendor's model id can be written in these three files the stale-alias failure comes back, so the
+    /// scan is by text: a literal that compiles is what a build cannot complain about.
     @Test("T-MD-05 the registry source carries no vendor model-id literal")
     func theRegistrySourceNamesNoModelId() throws {
         var offenders: [String] = []
@@ -435,53 +406,27 @@ struct AIModelRegistryTests {
         #expect(Self.vendorIdLiterals(in: "the gpt family").isEmpty, "the prefix is the id's hyphen, not the word")
     }
 
-    /// The three files W1 declares. Named explicitly rather than globbed, so
-    /// adding a fourth registry file is a deliberate edit here and not a silent
-    /// gap in the ratchet.
+    /// The three registry files, named rather than globbed so a fourth is a deliberate edit here.
     private static var registrySourceFiles: [URL] {
-        let models = packageRoot().appending(
+        let models = TestPackagePaths.packageRoot().appending(
             components: "Sources", "AIKit", "Models", directoryHint: .isDirectory)
         return ["AIModelCapability.swift", "AIModelDeclaration.swift", "AIModelRegistry.swift"]
             .map { models.appending(path: $0) }
     }
 
-    /// A vendor id is the family prefix WITH its hyphen: that is what makes
-    /// `claude-opus-5-5` an id and `anthropic` a provider name.
+    /// A vendor id is the family prefix with its hyphen: `claude-opus-5-5` is an id, `anthropic` a provider.
     private static func vendorIdLiterals(in text: String) -> [String] {
         ["claude-", "gpt-", "gemini-"].filter { text.contains($0) }
     }
 
-    /// The package root, found by looking UP for the manifest — never by
-    /// counting directory hops, which breaks silently when a file moves.
-    private static func packageRoot() -> URL {
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        while directory.pathComponents.count > 1 {
-            if FileManager.default.fileExists(atPath: directory.appending(path: "Package.swift").path) {
-                return directory
-            }
-            directory = directory.deletingLastPathComponent()
-        }
-        fatalError("no Package.swift above \(#filePath)")
-    }
-
     // MARK: - Codec
 
-    /// The fleet codec, never a bare `JSONDecoder()` — see the
-    /// `json_primitive_outside_the_codec` lint rule.
+    /// The fleet codec, never a bare `JSONDecoder()`.
     private static var codec: any JSONCoding { JSONCodec() }
 }
 
-/// One `[models.<id>]` table, as a document writes it and with NO validation
-/// of its own, so the suite above can mint a payload the typed seam would
-/// refuse — the rule `FixturePinTests` enforces over this target: a payload a
-/// decoder reads is minted from a model, never hand-written.
-///
-/// Its keys are spelled out here DELIBERATELY. A fixture that re-used
-/// ``AIModelDeclaration``'s own `CodingKeys` would agree with the declaration
-/// by construction and could not catch one being renamed.
-///
-/// File scope rather than nested in the suite: `CodingKeys` inside a nested
-/// type is two levels deep, which swiftlint's `nesting` rule refuses.
+/// One `[models.<id>]` table as a document writes it, with no validation, so a test can mint a payload the
+/// typed seam would refuse. Its keys are spelled out here so a renamed key in the declaration is caught.
 private struct ModelTableFixture: Encodable {
     var id = AIModelRegistryTests.frontierID
     var provider = "acme"

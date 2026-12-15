@@ -1,10 +1,6 @@
 import Foundation
 
 // MARK: - AIModelPrice
-//
-// Spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128), W1,
-// decision §8.1: price is USD per million tokens, input and output, and it is
-// OPTIONAL — a model running on this machine costs no money per token.
 
 /// What one million tokens cost at a model's published rate, in USD.
 public struct AIModelPrice: Sendable, Equatable, Hashable, Codable {
@@ -25,9 +21,7 @@ public struct AIModelPrice: Sendable, Equatable, Hashable, Codable {
         case outputPerMTok = "output_per_mtok"
     }
 
-    /// A rate is a number of dollars: it may be zero (a free tier) and it may
-    /// not be negative. A negative rate credits the caller for talking, which
-    /// is never what anybody meant to write.
+    /// A rate may be zero (a free tier) and may not be negative.
     func refuseNegativeRates(entry: String) throws(AIModelRegistryError) {
         if inputPerMTok < 0 {
             throw .negativePrice(entry: entry, field: CodingKeys.inputPerMTok.rawValue, value: inputPerMTok)
@@ -39,40 +33,20 @@ public struct AIModelPrice: Sendable, Equatable, Hashable, Codable {
 }
 
 // MARK: - AIModelDeclaration
-//
-// Spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128), W1,
-// BR-MD-01 and BR-MD-04.
-//
-// ONE MODEL, AS THE OPERATOR DECLARED IT. This type is the shape of a
-// `[models.<id>]` table in `providers.toml`, and the validation that table
-// passes through: there is no second validator, so a model that reaches a
-// caller has already been refused or accepted here (BR-EC-02 — one code path).
-//
-// The failure it removes, measured 2026-12-15: AIKit's hand-written catalogue
-// pointed its `fable` alias at a superseded id while the current one had
-// shipped, and nothing in the kit could say so, because the kit was the thing
-// that had to be edited. Here the ids are data and the kit holds only the
-// shape — so a vendor release is a `providers.toml` edit, not an AIKit release.
 
-/// One model as the operator declared it: who serves it, what it can do, what
-/// it holds, and what it costs.
-///
-/// Every initializer VALIDATES (BR-MD-02): an unknown capability, a
-/// non-positive context or output budget, a blank id or provider, a capability
-/// set that contradicts the `reasoning` flag and a negative rate are each
-/// refused with the entry named and a remedy. Nothing is defaulted silently.
+/// One model as the operator declared it: who serves it, what it can do, what it holds and what it costs.
+/// Every initializer validates, refusing with the entry named and a remedy.
 public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
 
     /// The model id as the serving provider knows it — the `<id>` of
     /// `[models.<id>]`, and the string that reaches the wire.
     public let id: String
 
-    /// The id of the provider row that serves this model. A plain string here:
-    /// whether a provider by that name is declared is a question the document
-    /// holding both can answer, and this type cannot.
+    /// The id of the provider row that serves this model. Whether such a row is declared is the
+    /// enclosing document's question.
     public let provider: String
 
-    /// What the model can do, declared (BR-MD-04). Never empty.
+    /// What the model can do, declared. Never empty.
     public let capabilities: Set<AIModelCapability>
 
     /// How many tokens the model can hold at once. Positive.
@@ -82,22 +56,18 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
     /// Positive when present.
     public let maxOutputTokens: Int?
 
-    /// Whether the model thinks before it answers. Must agree with
-    /// ``capabilities`` carrying ``AIModelCapability/reasoning`` — two spellings
-    /// of one fact, so a disagreement is a refusal and not a guess.
+    /// Whether the model thinks before it answers. Must agree with the `reasoning` capability;
+    /// a disagreement is a refusal.
     public let reasoning: Bool
 
     /// The published rate, when there is one. A local model has none.
     public let price: AIModelPrice?
 
-    /// A model the vendor has withdrawn (BR-MD-07). It stays resolvable by id
-    /// so a stored telemetry row still prices, it carries no alias, and it is
-    /// not offered by ``AIModelRegistry/models(providing:)``.
+    /// A model the vendor has withdrawn: resolvable by id so stored rows still price, with no alias,
+    /// and never offered by ``AIModelRegistry/models(providing:)``.
     public let retired: Bool
 
-    /// Declares a model from typed capabilities.
-    ///
-    /// - Throws: ``AIModelRegistryError``, naming this entry.
+    /// Declares a model from typed capabilities, throwing ``AIModelRegistryError`` that names this entry.
     public init(
         id: String,
         provider: String,
@@ -138,11 +108,8 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         self.retired = retired
     }
 
-    /// Declares a model from the capability WORDS a configuration file carries.
-    ///
-    /// This is the seam a `providers.toml` loader calls: it resolves each word
-    /// through ``AIModelCapability`` first, so an
-    /// unknown capability is refused naming this entry rather than dropped.
+    /// Declares a model from the capability words a configuration file carries, refusing an unknown word
+    /// with this entry named.
     public init(
         id: String,
         provider: String,
@@ -187,9 +154,8 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         case retired
     }
 
-    /// Decodes one model table, VALIDATING it as it goes — the same code path
-    /// as the initializers above, so a decoded declaration cannot be one the
-    /// typed seam would have refused (BR-EC-02).
+    /// Decodes one model table through the same validation as the initializers, so a decoded declaration
+    /// is never one the typed seam would refuse.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(
@@ -204,8 +170,7 @@ public struct AIModelDeclaration: Sendable, Equatable, Hashable, Codable {
         )
     }
 
-    /// Encodes the capability set in a STABLE order, so a declaration written
-    /// back is byte-identical to the one that was read.
+    /// Encodes the capability set in a stable order, so a declaration written back is byte-identical.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)

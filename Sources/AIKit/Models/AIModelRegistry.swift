@@ -1,23 +1,9 @@
 import Foundation
 
 // MARK: - AIModelRegistryError
-//
-// Spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128), W1,
-// BR-MD-02: an unknown model or alias is a configuration error, named, with
-// the closest declared id — and NEVER a silent fall back to another model.
-//
-// Its own error type rather than a case on `AIKitError`: every value here is a
-// fact about a CONFIGURATION DOCUMENT, decided before a request exists, while
-// `AIKitError` is the vocabulary of asking a provider something — and
-// `FallbackEligibility` switches over that vocabulary to decide whether to try
-// the next provider. A misspelt model id has no next provider; it has a line
-// to fix.
 
-/// Why a model declaration, an alias, or a lookup was refused.
-///
-/// Every case names the entry it came from, and ``errorDescription`` states the
-/// remedy. None of them is recoverable by trying something else: a model the
-/// operator did not declare is a line to write, not a provider to retry.
+/// Why a model declaration, an alias or a lookup was refused. Every case names its entry and
+/// ``errorDescription`` states the remedy; none is recoverable by trying something else.
 public enum AIModelRegistryError: Error, LocalizedError, Equatable, Sendable {
 
     /// Nothing is declared under `name`, and nothing was substituted for it.
@@ -27,16 +13,13 @@ public enum AIModelRegistryError: Error, LocalizedError, Equatable, Sendable {
     /// Two `[models.<id>]` tables claim the same id.
     case duplicateModel(id: String)
 
-    /// An alias points at a model nobody declared (BR-MD-03).
+    /// An alias points at a model nobody declared.
     case aliasToUndeclaredModel(alias: String, target: String, closest: [String])
 
-    /// An alias has the same name as a declared model id, so a lookup of that
-    /// name has two answers. Refused at construction rather than resolved by a
-    /// precedence rule nobody would remember.
+    /// An alias has the same name as a declared model id, so a lookup of that name has two answers.
     case aliasShadowsDeclaredModel(alias: String)
 
-    /// An alias points at a withdrawn model (BR-MD-07): retired models stay
-    /// resolvable by id for telemetry, and carry no alias.
+    /// An alias points at a withdrawn model: retired models stay resolvable by id and carry no alias.
     case aliasToRetiredModel(alias: String, target: String)
 
     /// A `capabilities = [...]` list carries a word this kit does not know.
@@ -92,8 +75,7 @@ public enum AIModelRegistryError: Error, LocalizedError, Equatable, Sendable {
         }
     }
 
-    /// The "did you mean" half of a refusal. Says so plainly when there is
-    /// nothing to suggest, rather than printing an empty list.
+    /// The "did you mean" half of a refusal, saying so plainly when there is nothing to suggest.
     private static func remedy(closest: [String]) -> String {
         guard !closest.isEmpty else { return "Remedy: declare it as a [models.<id>] table." }
         return "Closest declared: \(closest.joined(separator: ", "))."
@@ -101,43 +83,19 @@ public enum AIModelRegistryError: Error, LocalizedError, Equatable, Sendable {
 }
 
 // MARK: - AIModelRegistry
-//
-// Spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128), W1,
-// BR-MD-01, BR-MD-02, BR-MD-03, BR-MD-04.
-//
-// THE REGISTRY IS DATA. It is built from declarations and an alias table that
-// arrive from `providers.toml`, and it is INJECTED — there is deliberately no
-// `static let default`, because a default would be a model list living in
-// AIKit again, which is the whole failure this spec removes.
-//
-// Everything it refuses, it refuses AT CONSTRUCTION where it can: a duplicate
-// id, an alias with no model, an alias that shadows an id, an alias to a
-// retired model. A lookup can then fail for exactly one reason — nobody
-// declared that name — and it fails LOUDLY (BR-MD-02).
 
-/// Resolves a model name or alias to the declaration behind it.
-///
-/// Resolution is SINGLE-HOP (BR-MD-03): an id answers for itself, an alias
-/// answers with the declaration of the id it names, and an alias whose target
-/// is another alias is not a chain to follow — it is refused when the registry
-/// is built.
+/// Resolves a model name or alias to its declaration in one hop; an alias whose target is another
+/// alias is refused when the registry is built.
 public struct AIModelRegistry: Sendable, Equatable {
 
     private let declarations: [String: AIModelDeclaration]
     private let aliases: [String: String]
 
-    /// Every declared id, sorted, retired ones included — a retired model stays
-    /// resolvable (BR-MD-07).
+    /// Every declared id, sorted, retired ones included.
     public let declaredIDs: [String]
 
-    /// Builds a registry, refusing a declaration set that cannot be resolved
-    /// unambiguously.
-    ///
-    /// - Parameters:
-    ///   - models: the `[models.<id>]` tables, already validated by
-    ///     ``AIModelDeclaration``.
-    ///   - aliases: the `[aliases]` table, `alias → declared id`.
-    /// - Throws: ``AIModelRegistryError``.
+    /// Builds a registry from validated declarations and an `alias → id` table, throwing
+    /// ``AIModelRegistryError`` for a set that cannot be resolved unambiguously.
     public init(models: [AIModelDeclaration], aliases: [String: String] = [:]) throws(AIModelRegistryError) {
         var byID: [String: AIModelDeclaration] = [:]
         for model in models {
@@ -146,8 +104,6 @@ public struct AIModelRegistry: Sendable, Equatable {
         }
         let ids = byID.keys.sorted()
 
-        // Sorted, so a document with two bad aliases is refused on the same one
-        // every run: a refusal that moves between runs cannot be fixed.
         for alias in aliases.keys.sorted() {
             try Self.refuseUnresolvable(alias: alias, target: aliases[alias] ?? "", among: byID, ids: ids)
         }
@@ -157,11 +113,8 @@ public struct AIModelRegistry: Sendable, Equatable {
         declaredIDs = ids
     }
 
-    /// Resolves `nameOrAlias` to its declaration, in one hop.
-    ///
-    /// - Throws: ``AIModelRegistryError/unknownModel(name:closest:)`` when
-    ///   nothing is declared under that name. Nothing is ever substituted
-    ///   (BR-MD-02).
+    /// Resolves `nameOrAlias` to its declaration in one hop, throwing
+    /// ``AIModelRegistryError/unknownModel(name:closest:)`` and never substituting another model.
     public func resolve(_ nameOrAlias: String) throws(AIModelRegistryError) -> AIModelDeclaration {
         if let declared = declarations[nameOrAlias] { return declared }
         if let target = aliases[nameOrAlias], let declared = declarations[target] { return declared }
@@ -176,11 +129,8 @@ public struct AIModelRegistry: Sendable, Equatable {
     /// The alias names this registry carries, sorted.
     public var aliasNames: [String] { aliases.keys.sorted() }
 
-    /// The models that declare `capability`, by id, retired ones EXCLUDED — a
-    /// withdrawn model is resolvable but never offered (BR-MD-07).
-    ///
-    /// This is how a caller asks for what it needs (BR-MD-04): a capability,
-    /// never a model family.
+    /// The models that declare `capability`, by id, retired ones excluded: a withdrawn model resolves
+    /// but is never offered.
     public func models(providing capability: AIModelCapability) -> [AIModelDeclaration] {
         declaredIDs
             .compactMap { declarations[$0] }
@@ -207,13 +157,8 @@ public struct AIModelRegistry: Sendable, Equatable {
 
     // MARK: - "Did you mean"
 
-    /// The `limit` declared ids nearest to `name` by edit distance, nearest
-    /// first, ties broken alphabetically so the suggestion is the same on every
-    /// run.
-    ///
-    /// No distance CEILING on purpose: a refusal that suggests nothing is a
-    /// refusal the operator has to go and look things up for, and the registry
-    /// is the thing that knows the list.
+    /// The `limit` declared ids nearest to `name` by edit distance, ties broken alphabetically, with no
+    /// distance ceiling so a refusal always has something to suggest.
     static func closest(to name: String, among candidates: [String], limit: Int = 3) -> [String] {
         candidates
             .map { (id: $0, distance: editDistance(name, $0)) }

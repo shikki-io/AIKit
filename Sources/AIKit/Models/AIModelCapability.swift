@@ -1,23 +1,9 @@
 import Foundation
 
 // MARK: - AIModelCapability
-//
-// Spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128), W1, BR-MD-04.
-//
-// WHAT A MODEL CAN DO, TYPED — and the whole of what AIKit knows about any
-// model. A caller asks for a capability, never for a model family: asking the
-// registry for everything that carries ``AIModelCapability/tools`` is a
-// question AIKit can answer about a model it has never heard of, and matching
-// a prefix against a vendor's naming scheme is not.
-//
-// The values below are a CLOSED vocabulary — AIKit's half of the contract. The
-// ids they describe are data (BR-MD-01): they arrive from `providers.toml` and
-// no string in this file, or in the two beside it, names one.
 
-/// One thing a declared model can do.
-///
-/// Declared as data, never inferred from a model's name. The raw value is the
-/// word written in a `capabilities = [...]` list in `providers.toml`.
+/// One thing a declared model can do, as the word written in a `capabilities = [...]` list.
+/// A caller asks for a capability, never for a model family.
 public enum AIModelCapability: String, CaseIterable, Sendable, Codable, Hashable {
 
     /// Answers a prompt with text.
@@ -32,24 +18,17 @@ public enum AIModelCapability: String, CaseIterable, Sendable, Codable, Hashable
     /// Carries a tool list and can answer with a tool call.
     case tools
 
-    /// Thinks before answering, and may separate that thinking from the answer
-    /// (`reasoning_content`). Paired with the declaration's own `reasoning`
-    /// flag, which must agree with it — see ``AIModelDeclaration``.
+    /// Thinks before answering, and may separate that thinking from the answer.
+    /// Must agree with the declaration's own `reasoning` flag.
     case reasoning
 
-    /// Every capability this kit knows, in declaration order, as a reader of a
-    /// refusal needs them: the list a remedy prints.
+    /// Every capability this kit knows, in declaration order: the list a remedy prints.
     public static var vocabulary: String {
         allCases.map(\.rawValue).joined(separator: ", ")
     }
 
-    /// Resolves the capability `name` declares.
-    ///
-    /// - Parameters:
-    ///   - name: the word as the operator wrote it.
-    ///   - entry: the `[models.<id>]` entry it was read from, so a refusal says
-    ///     WHERE the unknown word is and not only that one exists.
-    /// - Throws: ``AIModelRegistryError/unknownCapability(entry:value:known:)``.
+    /// Resolves the capability `name` declares in `entry`, refusing an unknown word
+    /// and naming where it was written.
     public static func named(_ name: String, entry: String) throws(AIModelRegistryError) -> AIModelCapability {
         guard let capability = AIModelCapability(rawValue: name) else {
             throw .unknownCapability(entry: entry, value: name, known: vocabulary)
