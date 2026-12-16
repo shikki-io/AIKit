@@ -164,10 +164,15 @@ final class StubTransport: Sendable {
                 try data.write(to: destination)
 
             case .failWithResumeToken(let resumeToken):
-                throw URLError(
-                    .networkConnectionLost,
-                    userInfo: [NSURLSessionDownloadTaskResumeData: resumeToken]
-                )
+                #if canImport(FoundationNetworking)
+                    _ = resumeToken
+                    throw URLError(.networkConnectionLost)
+                #else
+                    throw URLError(
+                        .networkConnectionLost,
+                        userInfo: [NSURLSessionDownloadTaskResumeData: resumeToken]
+                    )
+                #endif
 
             case .failWithoutToken:
                 throw URLError(.timedOut)
@@ -930,6 +935,7 @@ struct ModelDownloaderResumeTests {
         #expect(try store.token(for: destination.url) == nil)
     }
 
+    #if !canImport(FoundationNetworking)
     @Test("the resume token is read off the error URLSession throws")
     func theTokenIsReadOffTheError() {
         let token = Data("resume-me".utf8)
@@ -940,7 +946,9 @@ struct ModelDownloaderResumeTests {
         #expect(ModelDownloader.resumeToken(from: URLError(.timedOut)) == nil)
         #expect(ModelDownloader.resumeToken(from: AIKitError.downloadFailed("HTTP 500")) == nil)
     }
+    #endif
 
+    #if !canImport(FoundationNetworking)
     @Test("an interrupted transfer resumes from its token")
     func anInterruptedTransferResumes() async throws {
         let sandbox = try Sandbox(scope: "resume-interrupted")
@@ -971,6 +979,7 @@ struct ModelDownloaderResumeTests {
             "a finished file has nothing left to resume"
         )
     }
+    #endif
 
     @Test("a stale token does not wedge the file: one restart from the start")
     func aStaleTokenDoesNotWedgeTheFile() async throws {
@@ -992,6 +1001,7 @@ struct ModelDownloaderResumeTests {
         #expect(try DownloadResumeStore().token(for: destination.url) == nil)
     }
 
+    #if !canImport(FoundationNetworking)
     @Test("a second failure after a restart is the news, and its token is kept")
     func aSecondFailureIsReported() async throws {
         let sandbox = try Sandbox(scope: "resume-twice")
@@ -1009,6 +1019,7 @@ struct ModelDownloaderResumeTests {
         #expect(transport.calls.count == 2, "exactly one restart, never a loop")
         #expect(try DownloadResumeStore().token(for: destination.url) == fresh)
     }
+    #endif
 
     @Test("a transfer that never fails stores nothing")
     func aCleanTransferStoresNothing() async throws {
@@ -1023,6 +1034,7 @@ struct ModelDownloaderResumeTests {
         #expect(try DownloadResumeStore().token(for: destination.url) == nil)
     }
 
+    #if !canImport(FoundationNetworking)
     @Test("an interrupted registry download resumes and is verified before registration")
     func aRegistryDownloadResumesAndVerifies() async throws {
         let paths = try TestPathLayer(scope: "registry-resume")
@@ -1065,4 +1077,5 @@ struct ModelDownloaderResumeTests {
         #expect(stored.descriptor.id == id)
         #expect(try Data(contentsOf: stored.localPath) == payload)
     }
+    #endif
 }
