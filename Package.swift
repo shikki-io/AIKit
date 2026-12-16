@@ -107,9 +107,18 @@ let mlxTargets: [Target] =
             ],
             swiftSettings: swift62Settings
         ),
+        .target(
+            name: "AIKitVisionTestSupport",
+            swiftSettings: swift62Settings
+        ),
         .testTarget(
             name: "AIKitVisionTests",
-            dependencies: ["AIKitVision"],
+            dependencies: ["AIKitVision", "AIKitVisionTestSupport"],
+            swiftSettings: swift62Settings
+        ),
+        .testTarget(
+            name: "AIKitVisionBenchmarkTests",
+            dependencies: ["AIKitVision", "AIKitVisionTestSupport"],
             swiftSettings: swift62Settings
         ),
     ]
