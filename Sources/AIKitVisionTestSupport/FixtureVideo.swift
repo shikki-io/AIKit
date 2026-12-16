@@ -6,7 +6,6 @@ import Foundation
 
 public enum FixtureVideo {
 
-    /// A synthetic 30 fps video of `frameCount` square frames in a temporary file, each frame a deterministic gradient.
     public static func render(frameCount: Int = 60, size: Int = 240) async throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appending(path: "vjepa-fixture-\(UUID().uuidString)")
@@ -39,7 +38,6 @@ public enum FixtureVideo {
         writer.startSession(atSourceTime: .zero)
 
         for i in 0..<frameCount {
-            // Poll the input until it is ready — simpler and deterministic than a callback queue.
             while !input.isReadyForMoreMediaData {
                 try await Task.sleep(nanoseconds: 2_000_000)
             }
@@ -64,9 +62,6 @@ public enum FixtureVideo {
             adaptor.append(buf, withPresentationTime: pts)
         }
         input.markAsFinished()
-        // Awaited, not blocked on: a DispatchSemaphore here parks a cooperative
-        // thread, and with the suite's parallel tests the pool runs out of
-        // threads and the run hangs at 0% CPU.
         await writer.finishWriting()
         return url
     }
