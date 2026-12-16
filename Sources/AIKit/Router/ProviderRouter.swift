@@ -184,11 +184,21 @@ public struct ProviderRouter: Sendable {
         to fanOutProviders: [any AIProvider],
         deadline: ContinuousClock.Instant
     ) async throws -> [AIProviderOutcome] {
+        try await fanOut(request, to: fanOutProviders, deadline: deadline, clock: ContinuousClock())
+    }
+
+    /// ``fanOut(_:to:deadline:)`` measured on the given clock.
+    func fanOut<C: Clock>(
+        _ request: AIRequest,
+        to fanOutProviders: [any AIProvider],
+        deadline: C.Instant,
+        clock: C
+    ) async throws -> [AIProviderOutcome] where C.Duration == Duration, C.Instant: Sendable {
         guard !fanOutProviders.isEmpty else { return [] }
         try Task.checkCancellation()
 
         let model = request.model?.description
-        let budget = ContinuousClock.now.duration(to: deadline)
+        let budget = clock.now.duration(to: deadline)
 
         guard budget > .zero else {
             return fanOutProviders.map { provider in
@@ -210,8 +220,8 @@ public struct ProviderRouter: Sendable {
                             provider,
                             request: request,
                             deadline: deadline,
-                            budget: budget,
-                            requestedModel: model
+                            clock: clock,
+                            budget: budget
                         )
                     )
                 }
@@ -239,14 +249,14 @@ public struct ProviderRouter: Sendable {
     }
 
     /// One branch: ask this provider, racing its answer against the shared deadline.
-    private static func ask(
+    private static func ask<C: Clock>(
         _ provider: any AIProvider,
         request: AIRequest,
-        deadline: ContinuousClock.Instant,
-        budget: Duration,
-        requestedModel: String?
-    ) async throws -> AIProviderOutcome {
-        let clock = ContinuousClock()
+        deadline: C.Instant,
+        clock: C,
+        budget: Duration
+    ) async throws -> AIProviderOutcome where C.Duration == Duration, C.Instant: Sendable {
+        let requestedModel = request.model?.description
         let started = clock.now
 
         func outcome(_ verdict: AIProviderOutcome.Verdict, model: String?) -> AIProviderOutcome {
