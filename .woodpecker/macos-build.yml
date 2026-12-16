@@ -95,6 +95,9 @@ steps:
         fi
       - export PATH="$$(pwd)/bin:$$PATH" && kagami --version
 
+  # The kagami steps run with the agent user's real home. The local backend gives every step a HOME under
+  # /var/folders, which kagami's history guard rightly refuses as a sweep zone, and the guard has no override.
+
   # The unit scopes and the ratchets, in one run. kagami builds the package
   # itself; `--strict` is what makes an empty or shrunken suite a failure
   # instead of a silent exit 0, and each scope's `expected_test_min` is the
@@ -109,7 +112,7 @@ steps:
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - export PATH="$$(pwd)/bin:$$PATH"
-      - kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
     depends_on: [kagami-cli]
 
   # The MLX half and the public-surface ratchet, after the cheap scopes: both
@@ -132,5 +135,5 @@ steps:
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - export PATH="$$(pwd)/bin:$$PATH"
-      - kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
     depends_on: [kagami-gate]
