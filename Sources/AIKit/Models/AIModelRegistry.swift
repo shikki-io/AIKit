@@ -41,6 +41,15 @@ public enum AIModelRegistryError: Error, LocalizedError, Equatable, Sendable {
     /// A price field is below zero.
     case negativePrice(entry: String, field: String, value: Double)
 
+    /// A `vision-embedding` model declares no `[models.<id>.source]`.
+    case missingSource(entry: String)
+
+    /// A source checksum that is not 64 hex digits.
+    case badChecksum(entry: String, value: String)
+
+    /// A source size that is zero or negative.
+    case nonPositiveSize(entry: String, value: Int64)
+
     public var errorDescription: String? {
         switch self {
         case .unknownModel(let name, let closest):
@@ -69,6 +78,13 @@ public enum AIModelRegistryError: Error, LocalizedError, Equatable, Sendable {
             "\(entry): reasoning = \(flag) but the capabilities list "
                 + (flag ? "does not carry" : "carries") + " '\(AIModelCapability.reasoning.rawValue)'. "
                 + "They are two spellings of one fact — make them agree."
+        case .missingSource(let entry):
+            "\(entry): a vision-embedding model runs locally but declares no [models.\"\(entry)\".source]. "
+                + "Remedy: add repo, file, sha256 and size_bytes."
+        case .badChecksum(let entry, let value):
+            "\(entry): source.sha256 '\(value)' is not 64 hex digits. Remedy: copy it from the repository's file page."
+        case .nonPositiveSize(let entry, let value):
+            "\(entry): source.size_bytes is \(value). It is the file's size in bytes, so it must be above zero."
         case .negativePrice(let entry, let field, let value):
             "\(entry): price.\(field) is \(value). A rate is USD per million tokens: zero is free, below zero is "
                 + "not a price."

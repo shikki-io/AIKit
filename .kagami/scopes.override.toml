@@ -459,8 +459,21 @@ test_target_name = "AIKitVisionTests"
 # repository's registry fails its own validator.
 module_patterns = ["AIKitVisionTests"]
 pre_pr_default = false
-timeout_seconds = 600
+timeout_seconds = 1200
 description = "Vision embeddings (DINOv2, V-JEPA 2, embedding store, battle arena), moved from Irori. Run: kagami test --scope AIKitVision"
+
+[[scopes]]
+# Wall-clock benchmarks, kept out of every gating scope: a latency threshold on a shared agent fails on load, not on a defect.
+# They assert correctness and record the measured milliseconds on stderr. Run by hand with AIKIT_MLX_TESTS=1.
+name = "AIKitVisionBench"
+language = "swift"
+package_path = "."
+test_target_name = "AIKitVisionBenchmarkTests"
+module_patterns = ["AIKitVisionBenchmarkTests"]
+expected_test_min = 1
+pre_pr_default = false
+timeout_seconds = 1800
+description = "Vision latency benchmarks: reference and MLX 16-frame pipelines. Not a gate. Run: AIKIT_MLX_TESTS=1 kagami test --scope AIKitVisionBench"
 
 [[scopes]]
 # The neutral image-comparison protocol AIKit owns (spec: perceptual diff as an AIKit capability).

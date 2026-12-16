@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: model ids live in data, not in AIKit
+## 0.11.0 (2026-12-16): model ids live in data, and a real DINOv2 backend
 
 **Additive.** Nothing is removed yet — `ProviderModelCatalog`, `AnthropicFamily` and `HistoricalAnthropicId` still ship and still work. They go in a major, after no consumer names them (BR-MD-08, W5 of the same spec).
 
@@ -9,6 +9,17 @@
 - **`AIModelRegistry`** — single-hop resolution of an id or an alias. Injected, never a `static let default`: a default would be a model list living in AIKit again, which is the failure this spec removes (the `fable` alias pointed at a superseded id for weeks because the kit was the thing that had to be edited).
 - **`AIModelRegistryError`** — every refusal names the entry and states the remedy, and an unknown name carries the closest declared ids. Nothing ever falls back to another model. Its own type rather than cases on `AIKitError`, because `FallbackEligibility` switches over `AIKitError` to decide whether to ask the next provider, and a misspelt model id has no next provider.
 - A source ratchet keeps the three registry files free of any `claude-`, `gpt-` or `gemini-` literal.
+
+### A real DINOv2 backend
+
+#### Added: a real DINOv2 backend, and vision models declared as data
+
+- **`MLXDINOv2Backend`** runs the Hugging Face `Dinov2Model` ViT-S/14 (22M parameters, 384-d) on MLX from `model.safetensors`, with the position embeddings resampled bicubically to the input grid. It conforms to the new **`DINOv2PatchTokenBackend`**, which also returns every patch token (`DINOv2PatchTokens`); `DINOv2Node.embedTokens(image:)` and `DINOv2LayoutAnalyzer.analyze(tokens:)` read them. `MockDINOv2Backend` stays for tests.
+- **Vision models are data in the one registry** (spec c6411128): `AIModelCapability.visionEmbedding` (`"vision-embedding"`) and an optional `AIModelDeclaration.source` (`AIModelSource`: `repo`, `file`, `revision`, `sha256`, `size_bytes`). A vision-embedding model without a source, a checksum that is not 64 hex digits or a non-positive size is refused naming the entry. `VisionModelCatalog` is a filter over `AIModelRegistry`, not a second registry. `VisionModelResolver` writes the weights into the Hugging Face cache layout (`blobs/<sha256>`, `snapshots/<commit>/<file>`, `refs/<revision>`), verifying the sha256 before linking.
+
+#### Removed
+
+- `DINOv2ModelDescriptor` and its `.vits14` entry, which pointed at an unpublished CoreML file with a placeholder checksum.
 
 ## 0.10.0 (2026-12-15): the tool loop reaches the MCP surface, reasoning models, the 5.5 Claude generation, ShellKit 0.14.0
 

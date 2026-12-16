@@ -53,10 +53,10 @@ struct DINOv2NodeTests {
     // MARK: - TDDP 25/26 — shape contract
 
     @Test("DINOv2Node.embed returns [1, 384] embedding")
-    func embedReturnsShape() throws {
+    func embedReturnsShape() async throws {
         let node = Self.makeNode()
         let image = Self.makeSolidImage()
-        let embedding = try node.embed(image: image)
+        let embedding = try await node.embed(image: image)
         #expect(embedding.featureDim == 384)
         #expect(embedding.data.count == 384)
     }
@@ -68,21 +68,21 @@ struct DINOv2NodeTests {
     }
 
     @Test("DINOv2Node embedding is deterministic for identical inputs")
-    func deterministic() throws {
+    func deterministic() async throws {
         let node = Self.makeNode()
         let image = Self.makeSolidImage(gray: 200)
-        let a = try node.embed(image: image)
-        let b = try node.embed(image: image)
+        let a = try await node.embed(image: image)
+        let b = try await node.embed(image: image)
         #expect(a.data == b.data)
     }
 
     @Test("DINOv2Node embeddings differ for different images")
-    func differentImagesDifferentEmbeddings() throws {
+    func differentImagesDifferentEmbeddings() async throws {
         let node = Self.makeNode()
         let darker = Self.makeSolidImage(gray: 30)
         let lighter = Self.makeSolidImage(gray: 220)
-        let a = try node.embed(image: darker)
-        let b = try node.embed(image: lighter)
+        let a = try await node.embed(image: darker)
+        let b = try await node.embed(image: lighter)
         #expect(a.data != b.data)
     }
 

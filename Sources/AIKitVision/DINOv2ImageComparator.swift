@@ -19,8 +19,8 @@ public struct DINOv2ImageComparator: ImageComparing {
     public func compare(reference: Data, candidate: Data) async throws -> ImageComparison {
         let referenceImage = try Self.decode(reference, side: .reference)
         let candidateImage = try Self.decode(candidate, side: .candidate)
-        let referenceEmbedding = try node.embed(image: referenceImage)
-        let candidateEmbedding = try node.embed(image: candidateImage)
+        let referenceEmbedding = try await node.embed(image: referenceImage)
+        let candidateEmbedding = try await node.embed(image: candidateImage)
         let cosine = Double(DINOv2VisualQC.cosineSimilarity(referenceEmbedding.data, candidateEmbedding.data))
         return ImageComparison(
             similarity: cosine,

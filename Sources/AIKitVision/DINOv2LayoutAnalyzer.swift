@@ -96,7 +96,36 @@ public struct DINOv2LayoutAnalyzer: Sendable {
     }
 
     public func analyze(image: CGImage) throws -> DINOv2Layout {
-        let rows = try Self.rowLuminance(image: image, size: targetSize)
+        layout(fromRowSignal: try Self.rowLuminance(image: image, size: targetSize))
+    }
+
+    /// The layout read from a DINOv2 patch-token grid instead of luminance: each row of patches is scored by how far its
+    /// mean token sits from the page's mean token (cosine distance), and rows that score alike form a band.
+    public func analyze(tokens: DINOv2PatchTokens) -> DINOv2Layout {
+        let dim = tokens.featureDim, side = tokens.gridSide
+        guard side > 0, tokens.patches.count == side * side * dim else { return DINOv2Layout(regions: []) }
+        var rowMeans = [[Float]](repeating: [Float](repeating: 0, count: dim), count: side)
+        var page = [Float](repeating: 0, count: dim)
+        for row in 0..<side {
+            for column in 0..<side {
+                let start = (row * side + column) * dim
+                for d in 0..<dim {
+                    rowMeans[row][d] += tokens.patches[start + d] / Float(side)
+                    page[d] += tokens.patches[start + d] / Float(side * side)
+                }
+            }
+        }
+        func norm(_ v: [Float]) -> Float { max(v.reduce(0) { $0 + $1 * $1 }.squareRoot(), 1e-12) }
+        let pageNorm = norm(page)
+        let signal = rowMeans.map { mean -> Float in
+            var dot: Float = 0
+            for d in 0..<dim { dot += mean[d] * page[d] }
+            return 1 - dot / (norm(mean) * pageNorm)
+        }
+        return layout(fromRowSignal: signal)
+    }
+
+    func layout(fromRowSignal rows: [Float]) -> DINOv2Layout {
         guard !rows.isEmpty else { return DINOv2Layout(regions: []) }
 
         // Group contiguous rows within 0.08 luminance of each other.

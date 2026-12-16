@@ -94,4 +94,29 @@ struct DINOv2LayoutAnalyzerTests {
     }
 }
 
+@Suite("DINOv2LayoutAnalyzer from patch tokens")
+struct DINOv2LayoutAnalyzerTokenTests {
+
+    @Test("two token regions with different content give two bands, split where the content changes")
+    func bandsFollowTheTokens() {
+        let side = 16, dim = 4
+        var patches: [Float] = []
+        for row in 0..<side {
+            for _ in 0..<side {
+                patches += row < 6 ? [1, 0, 0, 0] : [0.2, 1, 1, 0]
+            }
+        }
+        let tokens = DINOv2PatchTokens(featureDim: dim, gridSide: side, classToken: [0, 0, 0, 0], patches: patches)
+        let layout = DINOv2LayoutAnalyzer().analyze(tokens: tokens)
+        #expect(layout.regions.count == 2)
+        #expect(abs(layout.regions[0].rect.maxY - 6.0 / 16.0) < 1e-4)
+    }
+
+    @Test("a token grid of the wrong length yields no regions")
+    func malformedGrid() {
+        let tokens = DINOv2PatchTokens(featureDim: 4, gridSide: 16, classToken: [0, 0, 0, 0], patches: [1, 2, 3])
+        #expect(DINOv2LayoutAnalyzer().analyze(tokens: tokens).regions.isEmpty)
+    }
+}
+
 #endif

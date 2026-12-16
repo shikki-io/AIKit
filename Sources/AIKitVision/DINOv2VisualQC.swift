@@ -58,8 +58,8 @@ public struct DINOv2VisualQC: Sendable {
         reference: CGImage,
         threshold: Float = DINOv2VisualQC.defaultThreshold
     ) async throws -> DINOv2VisualQCResult {
-        let currentEmbedding = try node.embed(image: current)
-        let referenceEmbedding = try node.embed(image: reference)
+        let currentEmbedding = try await node.embed(image: current)
+        let referenceEmbedding = try await node.embed(image: reference)
         let sim = Self.cosineSimilarity(currentEmbedding.data, referenceEmbedding.data)
         let passed = sim >= threshold
         // Regression confidence: linearly maps `(threshold - similarity)` into [0, 1],

@@ -288,14 +288,18 @@ AIKit  enum.case  AIModelCapability.embedding
 AIKit  enum.case  AIModelCapability.reasoning
 AIKit  enum.case  AIModelCapability.tools
 AIKit  enum.case  AIModelCapability.transcription
+AIKit  enum.case  AIModelCapability.visionEmbedding
 AIKit  enum.case  AIModelRegistryError.aliasShadowsDeclaredModel(alias:)
 AIKit  enum.case  AIModelRegistryError.aliasToRetiredModel(alias:target:)
 AIKit  enum.case  AIModelRegistryError.aliasToUndeclaredModel(alias:target:closest:)
+AIKit  enum.case  AIModelRegistryError.badChecksum(entry:value:)
 AIKit  enum.case  AIModelRegistryError.blankField(entry:field:)
 AIKit  enum.case  AIModelRegistryError.duplicateModel(id:)
+AIKit  enum.case  AIModelRegistryError.missingSource(entry:)
 AIKit  enum.case  AIModelRegistryError.negativePrice(entry:field:value:)
 AIKit  enum.case  AIModelRegistryError.noCapabilities(entry:)
 AIKit  enum.case  AIModelRegistryError.nonPositiveBudget(entry:field:value:)
+AIKit  enum.case  AIModelRegistryError.nonPositiveSize(entry:value:)
 AIKit  enum.case  AIModelRegistryError.reasoningContradiction(entry:flag:)
 AIKit  enum.case  AIModelRegistryError.unknownCapability(entry:value:known:)
 AIKit  enum.case  AIModelRegistryError.unknownModel(name:closest:)
@@ -469,6 +473,7 @@ AIKit  func.op  AIModelDeclaration.!=(_:_:)
 AIKit  func.op  AIModelPrice.!=(_:_:)
 AIKit  func.op  AIModelRegistry.!=(_:_:)
 AIKit  func.op  AIModelRegistryError.!=(_:_:)
+AIKit  func.op  AIModelSource.!=(_:_:)
 AIKit  func.op  AIOutput.!=(_:_:)
 AIKit  func.op  AIProviderAttempt.!=(_:_:)
 AIKit  func.op  AIProviderEntry.!=(_:_:)
@@ -572,11 +577,13 @@ AIKit  init  AIMessage.init(role:content:images:toolCalls:toolCallId:)
 AIKit  init  AIModelCapability.init(from:)
 AIKit  init  AIModelCapability.init(rawValue:)
 AIKit  init  AIModelDeclaration.init(from:)
-AIKit  init  AIModelDeclaration.init(id:provider:capabilities:contextWindow:maxOutputTokens:reasoning:price:retired:)  [s:5AIKit18AIModelDeclarationV2id8provider12capabilities13contextWindow15maxOutputTokens9reasoning5price7retiredACSS_SSSaySSGS2iSgSbAA0B5PriceVSgSbtAA0B13RegistryErrorOYKcfc]
-AIKit  init  AIModelDeclaration.init(id:provider:capabilities:contextWindow:maxOutputTokens:reasoning:price:retired:)  [s:5AIKit18AIModelDeclarationV2id8provider12capabilities13contextWindow15maxOutputTokens9reasoning5price7retiredACSS_SSShyAA0B10CapabilityOGS2iSgSbAA0B5PriceVSgSbtAA0B13RegistryErrorOYKcfc]
+AIKit  init  AIModelDeclaration.init(id:provider:capabilities:contextWindow:maxOutputTokens:reasoning:price:retired:source:)  [s:5AIKit18AIModelDeclarationV2id8provider12capabilities13contextWindow15maxOutputTokens9reasoning5price7retired6sourceACSS_SSSaySSGS2iSgSbAA0B5PriceVSgSbAA0B6SourceVSgtAA0B13RegistryErrorOYKcfc]
+AIKit  init  AIModelDeclaration.init(id:provider:capabilities:contextWindow:maxOutputTokens:reasoning:price:retired:source:)  [s:5AIKit18AIModelDeclarationV2id8provider12capabilities13contextWindow15maxOutputTokens9reasoning5price7retired6sourceACSS_SSShyAA0B10CapabilityOGS2iSgSbAA0B5PriceVSgSbAA0B6SourceVSgtAA0B13RegistryErrorOYKcfc]
 AIKit  init  AIModelPrice.init(from:)
 AIKit  init  AIModelPrice.init(inputPerMTok:outputPerMTok:)
 AIKit  init  AIModelRegistry.init(models:aliases:)
+AIKit  init  AIModelSource.init(from:)
+AIKit  init  AIModelSource.init(repo:file:revision:sha256:sizeBytes:)
 AIKit  init  AIOutput.init(from:)
 AIKit  init  AIOutput.init(kind:data:mimeType:)
 AIKit  init  AIOutput.init(kind:source:mimeType:)
@@ -755,6 +762,8 @@ AIKit  method  AIModelPrice.prettyJSON(using:)
 AIKit  method  AIModelRegistry.declares(_:)
 AIKit  method  AIModelRegistry.models(providing:)
 AIKit  method  AIModelRegistry.resolve(_:)
+AIKit  method  AIModelSource.compactJSON(using:)
+AIKit  method  AIModelSource.prettyJSON(using:)
 AIKit  method  AIOutput.compactJSON(using:)
 AIKit  method  AIOutput.prettyJSON(using:)
 AIKit  method  AIProvider.complete(request:)
@@ -1066,6 +1075,7 @@ AIKit  property  AIModelDeclaration.price
 AIKit  property  AIModelDeclaration.provider
 AIKit  property  AIModelDeclaration.reasoning
 AIKit  property  AIModelDeclaration.retired
+AIKit  property  AIModelDeclaration.source
 AIKit  property  AIModelPrice.inputPerMTok
 AIKit  property  AIModelPrice.lessPrettyJson
 AIKit  property  AIModelPrice.outputPerMTok
@@ -1077,6 +1087,13 @@ AIKit  property  AIModelRegistryError.failureReason
 AIKit  property  AIModelRegistryError.helpAnchor
 AIKit  property  AIModelRegistryError.localizedDescription
 AIKit  property  AIModelRegistryError.recoverySuggestion
+AIKit  property  AIModelSource.file
+AIKit  property  AIModelSource.lessPrettyJson
+AIKit  property  AIModelSource.prettyJson
+AIKit  property  AIModelSource.repo
+AIKit  property  AIModelSource.revision
+AIKit  property  AIModelSource.sha256
+AIKit  property  AIModelSource.sizeBytes
 AIKit  property  AIOutput.data
 AIKit  property  AIOutput.kind
 AIKit  property  AIOutput.lessPrettyJson
@@ -1489,6 +1506,7 @@ AIKit  struct  AIMessage
 AIKit  struct  AIModelDeclaration
 AIKit  struct  AIModelPrice
 AIKit  struct  AIModelRegistry
+AIKit  struct  AIModelSource
 AIKit  struct  AIOutput
 AIKit  struct  AIProviderAttempt
 AIKit  struct  AIProviderEntry
