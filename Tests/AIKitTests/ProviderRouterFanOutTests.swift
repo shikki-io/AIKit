@@ -1,4 +1,5 @@
 import AIKitTestSupport
+import CoreKit
 import Foundation
 import Testing
 
@@ -56,34 +57,48 @@ struct ProviderRouterFanOutTests {
     func oneDeadlineIsSharedByEveryBranch() async throws {
         let budget = Duration.milliseconds(500)
         let providers = (0..<4).map { NeverAnsweringProvider(id: "stuck-\($0)") }
+        let clock = TestClock()
+        let router = router()
+        let requested = request()
+        let deadline = clock.now.advanced(by: budget)
 
-        let started = ContinuousClock.now
-        let outcomes = try await router().fanOut(request(), to: providers, within: budget)
-        let elapsed = ContinuousClock.now - started
+        let fanOut = Task {
+            try await router.fanOut(requested, to: providers, deadline: deadline, clock: clock)
+        }
+        await clock.waitForSleepers(4)
+        clock.advance(by: budget)
+        let outcomes = try await fanOut.value
 
         #expect(outcomes.count == 4)
         #expect(outcomes.allSatisfy { Self.timedOut($0) })
-        #expect(Set(outcomes.compactMap(Self.reportedBudget)).count == 1)
-        #expect(elapsed < .milliseconds(1500), "elapsed \(elapsed) for a \(budget) budget")
+        #expect(Set(outcomes.compactMap(Self.reportedBudget)) == [budget])
+        #expect(clock.now == TestClock.Instant(offset: budget), "one budget was spent, not four")
     }
 
     @Test("a slow provider times out and the fast ones still answer")
     func aSlowProviderDoesNotBlockTheRest() async throws {
-        let slow = DelayedProvider(id: "cold-mlx", delay: .seconds(60))
+        let clock = TestClock()
+        let slow = VirtualDelayProvider(id: "cold-mlx", delay: .seconds(60), clock: clock)
         let fastA = MockAIProvider(id: "lmstudio-local", capabilities: .textGeneration)
         let fastB = MockAIProvider(id: "anthropic-cloud", capabilities: .textGeneration)
+        let router = router()
+        let requested = request()
+        let deadline = clock.now.advanced(by: .seconds(2))
 
-        let started = ContinuousClock.now
-        let outcomes = try await router().fanOut(
-            request(), to: [slow, fastA, fastB], within: .seconds(2))
-        let elapsed = ContinuousClock.now - started
+        let fanOut = Task {
+            try await router.fanOut(
+                requested, to: [slow, fastA, fastB], deadline: deadline, clock: clock)
+        }
+        await clock.waitForSleepers(1)
+        await clock.settle { fastA.completeCallCount == 1 && fastB.completeCallCount == 1 }
+        clock.advance(by: .seconds(2))
+        let outcomes = try await fanOut.value
 
         #expect(outcomes.map(\.providerID) == ["cold-mlx", "lmstudio-local", "anthropic-cloud"])
         #expect(Self.timedOut(outcomes[0]))
         #expect(outcomes[1].isAnswer)
         #expect(outcomes[2].isAnswer)
         #expect(outcomes[0].cause?.contains("did not answer") == true)
-        #expect(elapsed < .seconds(10), "elapsed \(elapsed)")
     }
 
     @Test("a deadline already spent asks nobody")
@@ -375,6 +390,109 @@ private struct NeverAnsweringProvider: AIProvider {
         try await Task.sleep(for: .seconds(600))
         return AIResponse(
             content: "unreachable",
+            model: "fixture",
+            tokensUsed: TokenUsage(prompt: 1, completion: 1),
+            latencyMs: 1,
+            providerID: id
+        )
+    }
+}
+
+/// A clock that moves only when a test advances it, so a deadline and a
+/// provider's delay are decided by what the test says, never by a busy machine.
+private final class TestClock: Clock, Sendable {
+    struct Instant: InstantProtocol, Sendable {
+        let offset: Duration
+
+        func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
+        func duration(to other: Instant) -> Duration { other.offset - offset }
+        static func < (left: Instant, right: Instant) -> Bool { left.offset < right.offset }
+    }
+
+    private struct Sleeper {
+        let id: Int
+        let wakeAt: Instant
+        let continuation: CheckedContinuation<Void, any Error>
+    }
+
+    private struct State {
+        var now = Instant(offset: .zero)
+        var issued = 0
+        var sleepers: [Sleeper] = []
+    }
+
+    private let state = LockedState(State())
+
+    var now: Instant { state.withLock { $0.now } }
+    var minimumResolution: Duration { .zero }
+    var sleeperCount: Int { state.withLock { $0.sleepers.count } }
+
+    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
+        let id = state.withLock { state -> Int in
+            state.issued += 1
+            return state.issued
+        }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let verdict: Result<Void, any Error>? = state.withLock { state in
+                    if Task.isCancelled { return .failure(CancellationError()) }
+                    if deadline <= state.now { return .success(()) }
+                    state.sleepers.append(Sleeper(id: id, wakeAt: deadline, continuation: continuation))
+                    return nil
+                }
+                if let verdict { continuation.resume(with: verdict) }
+            }
+        } onCancel: {
+            let cancelled = state.withLock { state -> Sleeper? in
+                guard let index = state.sleepers.firstIndex(where: { $0.id == id }) else { return nil }
+                return state.sleepers.remove(at: index)
+            }
+            cancelled?.continuation.resume(throwing: CancellationError())
+        }
+    }
+
+    /// Moves time forward and wakes every sleeper whose moment has come.
+    func advance(by duration: Duration) {
+        let due = state.withLock { state -> [Sleeper] in
+            state.now = state.now.advanced(by: duration)
+            let due = state.sleepers.filter { $0.wakeAt <= state.now }
+            state.sleepers.removeAll { $0.wakeAt <= state.now }
+            return due
+        }
+        for sleeper in due { sleeper.continuation.resume() }
+    }
+
+    /// Returns once `count` sleepers are waiting, so a test advances only after
+    /// the branches it is timing have started.
+    func waitForSleepers(_ count: Int) async {
+        await settle { sleeperCount >= count }
+    }
+
+    /// Returns once the condition holds, then lets any task it released run on.
+    func settle(until condition: () -> Bool) async {
+        var polls = 0
+        while !condition(), polls < 5_000 {
+            try? await Task.sleep(for: .milliseconds(1))
+            polls += 1
+        }
+        for _ in 0..<200 { await Task.yield() }
+    }
+}
+
+/// Answers after a delay measured on a test clock.
+private struct VirtualDelayProvider: AIProvider {
+    let id: String
+    let delay: Duration
+    let clock: TestClock
+
+    var displayName: String { id }
+    var capabilities: AICapabilities { .textGeneration }
+    var status: AIProviderStatus { get async { .ready } }
+
+    func complete(request: AIRequest) async throws -> AIResponse {
+        try await clock.sleep(for: delay)
+        return AIResponse(
+            content: "answered after \(delay)",
             model: "fixture",
             tokensUsed: TokenUsage(prompt: 1, completion: 1),
             latencyMs: 1,
