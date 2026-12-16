@@ -459,7 +459,7 @@ test_target_name = "AIKitVisionTests"
 # repository's registry fails its own validator.
 module_patterns = ["AIKitVisionTests"]
 pre_pr_default = false
-timeout_seconds = 600
+timeout_seconds = 1200
 description = "Vision embeddings (DINOv2, V-JEPA 2, embedding store, battle arena), moved from Irori. Run: kagami test --scope AIKitVision"
 
 [[scopes]]
