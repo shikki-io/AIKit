@@ -24,7 +24,7 @@ private func launch(
 ) async throws -> SpawnedAgentProcess {
     try await AgentProcessDriver.launch(
         AgentProcessLaunch(
-            argv: [NSString.path(withComponents: [NSOpenStepRootDirectory(), "bin", "sh"]), "-c", script], workingDirectory: NSTemporaryDirectory(),
+            argv: [HostPath.sh, "-c", script], workingDirectory: NSTemporaryDirectory(),
             environment: nil, timeout: timeout, label: "agent-test"),
         tracker: tracker)
 }
