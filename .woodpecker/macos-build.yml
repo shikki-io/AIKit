@@ -76,18 +76,23 @@ labels:
   platform: darwin/arm64
 
 steps:
-  # kagami itself, built from the repo that ships it, so the agent needs no
-  # preinstalled copy and the version used is the one shi-qa ships. Installed
-  # under a name on PATH rather than reached by its build path.
+  # kagami, taken from the Mac the agent runs on and cloned only when that Mac has none. shi-qa is
+  # private and the fleet no longer keeps a long-lived token in CI, so an unauthenticated clone cannot
+  # be the normal path. The binary is linked into the workspace so later steps find it on PATH.
   kagami-cli:
     image: bash
     commands:
-      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$HOME/.local/bin:$$PATH"
       - swift --version
-      - test -d "$$(pwd)/kagami" || git clone --depth 1 https://github.com/shikki-io/shi-qa.git "$$(pwd)/kagami"
-      - swift build -c release --product kagami --package-path "$$(pwd)/kagami"
-      - mkdir -p "$$(pwd)/bin"
-      - install "$$(pwd)/kagami/.build/release/kagami" "$$(pwd)/bin/kagami"
+      - |
+        mkdir -p "$$(pwd)/bin"
+        if command -v kagami >/dev/null 2>&1; then
+          ln -sf "$$(command -v kagami)" "$$(pwd)/bin/kagami"
+        else
+          test -d "$$(pwd)/kagami" || git clone --depth 1 https://github.com/shikki-io/shi-qa.git "$$(pwd)/kagami"
+          swift build -c release --product kagami --package-path "$$(pwd)/kagami"
+          install "$$(pwd)/kagami/.build/release/kagami" "$$(pwd)/bin/kagami"
+        fi
       - export PATH="$$(pwd)/bin:$$PATH" && kagami --version
 
   # The unit scopes and the ratchets, in one run. kagami builds the package
