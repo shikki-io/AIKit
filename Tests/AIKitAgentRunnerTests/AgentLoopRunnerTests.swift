@@ -50,8 +50,9 @@ private actor ScriptedModel: AIProvider {
         return replies.count > 1 ? replies.removeFirst() : replies[0]
     }
 
-    static func calling(_ name: String, _ arguments: String) -> AIResponse {
-        reply("", calls: [AIToolCall(id: "c-\(name)", name: name, arguments: arguments)])
+    static func calling(_ name: String, _ arguments: JSONValue = .object([:])) -> AIResponse {
+        let text = (try? JSONCodec().encode(arguments)).flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
+        return reply("", calls: [AIToolCall(id: "c-\(name)", name: name, arguments: text)])
     }
 
     static func reply(_ text: String, calls: [AIToolCall]? = nil) -> AIResponse {
@@ -87,7 +88,7 @@ struct AgentLoopRunnerTests {
     @Test("a tool call is run, its result fed back, and both recorded in order")
     func calledATool() async {
         let model = ScriptedModel([
-            ScriptedModel.calling("echo", #"{"text":"hi"}"#), ScriptedModel.reply("said hi"),
+            ScriptedModel.calling("echo", .object(["text": .string("hi")])), ScriptedModel.reply("said hi"),
         ])
         let outcome = await run(model)
         #expect(outcome.status == .completed)
@@ -99,7 +100,7 @@ struct AgentLoopRunnerTests {
 
     @Test("a tool that reports an error is recorded as a tool error, without the transport prefix")
     func aToolError() async {
-        let model = ScriptedModel([ScriptedModel.calling("broken", "{}"), ScriptedModel.reply("gave up")])
+        let model = ScriptedModel([ScriptedModel.calling("broken"), ScriptedModel.reply("gave up")])
         let outcome = await run(model)
         let error = outcome.entries.first { $0.kind == .toolError }
         #expect(error?.name == "broken")
@@ -109,7 +110,7 @@ struct AgentLoopRunnerTests {
 
     @Test("a model that never stops calling tools ends incomplete on the iteration budget, with its calls kept")
     func iterationBudget() async {
-        let outcome = await run(ScriptedModel([ScriptedModel.calling("echo", #"{"text":"again"}"#)]), maxIterations: 2)
+        let outcome = await run(ScriptedModel([ScriptedModel.calling("echo", .object(["text": .string("again")]))]), maxIterations: 2)
         #expect(outcome.terminalReason == .iterationBudgetSpent)
         #expect(outcome.status == .incomplete)
         #expect(outcome.toolCallCount >= 1)
