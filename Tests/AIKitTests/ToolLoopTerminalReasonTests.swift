@@ -7,7 +7,7 @@ import Testing
 struct ToolLoopTerminalReasonTests {
     private func target() throws -> AIRequestTarget {
         AIRequestTarget(
-            entryID: "local", address: try AIServerAddress(validating: "http://127.0.0.1:1234"),
+            entryID: "local", address: try AIServerAddress(validating: fixtureServerRoot),
             route: "/v1/chat/completions")
     }
 
