@@ -24,3 +24,8 @@
 # them. Never tracked — a crashed run leaves its tree behind.
 .tests/
 
+
+# fleet test scratch and run output — generated, never committed (aligned with CoreKit)
+reports/
+graphify-out/
+build/
