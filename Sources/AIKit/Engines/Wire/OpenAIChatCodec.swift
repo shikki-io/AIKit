@@ -85,7 +85,7 @@ struct OpenAIChatCodec: WireCodec {
         }
 
         return ChatCompletionRequest(
-            model: model,
+            model: model.isEmpty ? nil : model,
             messages: messages,
             temperature: request.temperature,
             maxTokens: request.maxTokens,

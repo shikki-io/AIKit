@@ -236,6 +236,7 @@ AIKit  enum  ResponseFormat
 AIKit  enum  SourceBehavior
 AIKit  enum  ToolLocation
 AIKit  enum  ToolLoopError
+AIKit  enum  ToolLoopTerminalReason
 AIKit  enum  TranslationDecision
 AIKit  enum  VideoFrameRate
 AIKit  enum  VideoPresetRefusal
@@ -443,6 +444,12 @@ AIKit  enum.case  ToolLoopError.duplicateClientID(_:)
 AIKit  enum.case  ToolLoopError.iterationLimit(_:)
 AIKit  enum.case  ToolLoopError.noTools(clients:)
 AIKit  enum.case  ToolLoopError.unknownTool(name:available:)
+AIKit  enum.case  ToolLoopTerminalReason.configurationFailure
+AIKit  enum.case  ToolLoopTerminalReason.iterationBudgetSpent
+AIKit  enum.case  ToolLoopTerminalReason.modelStopped
+AIKit  enum.case  ToolLoopTerminalReason.protocolFailure
+AIKit  enum.case  ToolLoopTerminalReason.transportFailure
+AIKit  enum.case  ToolLoopTerminalReason.wallClockSpent
 AIKit  enum.case  TranslationDecision.askUser
 AIKit  enum.case  TranslationDecision.keepOriginal
 AIKit  enum.case  TranslationDecision.subtitle(language:)
@@ -543,6 +550,7 @@ AIKit  func.op  ToolLocation.!=(_:_:)
 AIKit  func.op  ToolLoopError.!=(_:_:)
 AIKit  func.op  ToolLoopLimits.!=(_:_:)
 AIKit  func.op  ToolLoopResult.!=(_:_:)
+AIKit  func.op  ToolLoopTerminalReason.!=(_:_:)
 AIKit  func.op  ToolProjection.!=(_:_:)
 AIKit  func.op  ToolProjectionWarning.!=(_:_:)
 AIKit  func.op  TranslationDecision.!=(_:_:)
@@ -699,6 +707,9 @@ AIKit  init  TokenUsage.init(prompt:completion:)
 AIKit  init  ToolGrant.init(permits:)
 AIKit  init  ToolJournalEntry.init(from:)
 AIKit  init  ToolLoopLimits.init(maxIterations:wallClock:)
+AIKit  init  ToolLoopTerminalReason.init(classifying:)
+AIKit  init  ToolLoopTerminalReason.init(from:)
+AIKit  init  ToolLoopTerminalReason.init(rawValue:)
 AIKit  init  UsageContext.init(app:task:inputLanguage:outputLanguage:)
 AIKit  init  UsageContext.init(from:)
 AIKit  init  VideoFrameRate.init(from:)
@@ -993,6 +1004,10 @@ AIKit  method  ToolLoop.client(forTool:)
 AIKit  method  ToolLoop.projection(grant:)
 AIKit  method  ToolLoop.run(request:provider:grant:limits:journal:)
 AIKit  method  ToolLoop.tool(named:)
+AIKit  method  ToolLoopTerminalReason.compactJSON(using:)
+AIKit  method  ToolLoopTerminalReason.encode(to:)
+AIKit  method  ToolLoopTerminalReason.hash(into:)
+AIKit  method  ToolLoopTerminalReason.prettyJSON(using:)
 AIKit  method  ToolProjection.resolve(wireName:)
 AIKit  method  UsageContext.compactJSON(using:)
 AIKit  method  UsageContext.prettyJSON(using:)
@@ -1464,6 +1479,10 @@ AIKit  property  ToolLoopResult.iterations
 AIKit  property  ToolLoopResult.messages
 AIKit  property  ToolLoopResult.response
 AIKit  property  ToolLoopResult.toolCallCount
+AIKit  property  ToolLoopTerminalReason.hashValue
+AIKit  property  ToolLoopTerminalReason.lessPrettyJson
+AIKit  property  ToolLoopTerminalReason.prettyJson
+AIKit  property  ToolLoopTerminalReason.rawAttachmentValueRepresentation
 AIKit  property  ToolProjection.functions
 AIKit  property  ToolProjection.tools
 AIKit  property  ToolProjection.warnings
@@ -1620,6 +1639,7 @@ AIKit  type.method  ToolGrant.clients(_:)
 AIKit  type.method  ToolGrant.only(_:)
 AIKit  type.method  ToolJournalEntry.files(in:)
 AIKit  type.method  ToolLoop.bind(clients:)
+AIKit  type.method  ToolLoopTerminalReason.makeFromRawAttachmentValue(_:)
 AIKit  type.method  ToolProjection.project(_:grant:)
 AIKit  type.method  VideoFrameRate.makeFromRawAttachmentValue(_:)
 AIKit  type.method  VideoResolution.makeFromRawAttachmentValue(_:)

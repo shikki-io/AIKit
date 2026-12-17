@@ -18,7 +18,8 @@ struct ToolCallFunctionRequest: Encodable, Sendable {
 
 /// OpenAI-compatible chat completion request body.
 struct ChatCompletionRequest: Encodable, Sendable {
-    let model: String
+    /// Omitted when nil: the server answers with the model it has loaded.
+    let model: String?
     let messages: [ChatMessage]
     let temperature: Double
     let maxTokens: Int
