@@ -23,10 +23,10 @@ struct FleetPackagesManifestTests {
     /// release on Swift 6.2).
     static let requirements: [Requirement] = [
         Requirement(identity: "netkit", url: "https://github.com/obyw-one/NetKit.git", floor: "3.3.0"),
-        Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.21.0"),
-        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.14.0"),
+        Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.23.0"),
+        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.15.0"),
         Requirement(identity: "tomlkit", url: "https://github.com/LebJe/TOMLKit.git", floor: "0.6.0"),
-        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.8.0"),
+        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.11.0"),
     ]
 
     private static let packageRoot = TestPackagePaths.packageRoot()
