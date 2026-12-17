@@ -216,7 +216,8 @@ timeout_seconds = 300
 # The floor is the number that actually executes, so a scope that silently
 # stops discovering its suites exits 2 instead of reporting success forever.
 # Raise this only with a measurement, never to make a red test pass.
-expected_test_min = 835
+# 2026-12-17: 847/847 at 8e73769 (run recorded in kagami history): 835 plus the 7 tests of this change, ToolLoopTerminalReasonTests (5) and OpenAIChatCodecModelTests (2).
+expected_test_min = 847
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]
