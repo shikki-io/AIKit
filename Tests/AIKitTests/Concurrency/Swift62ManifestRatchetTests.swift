@@ -1,3 +1,4 @@
+import CoreKitTestSupport
 import Foundation
 import Testing
 @testable import AIKit
@@ -14,14 +15,7 @@ struct Swift62ManifestRatchetTests {
     // MARK: - Reading the manifest
 
     private static func repositoryRoot() -> URL {
-        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        while dir.pathComponents.count > 1 {
-            if FileManager.default.fileExists(atPath: dir.appending(path: "Package.swift").path) {
-                return dir
-            }
-            dir = dir.deletingLastPathComponent()
-        }
-        fatalError("no Package.swift above \(#filePath)")
+        TestPackagePaths.packageRoot()
     }
 
     private static func manifestLines() throws -> [String] {
@@ -131,11 +125,13 @@ struct Swift62ManifestRatchetTests {
         }
 
         #expect(
-            declared == 8,
+            declared == 14,
             """
-            Found \(declared) target declarations, expected 8 (AIKit, \
+            Found \(declared) target declarations, expected 14 (AIKit, \
             AIKitTestSupport, public-api-render, AIKitLiveTests, AIKitTests, \
-            AIKitPublicSurfaceTests, AIKitMLX, AIKitMLXTests). If a target was \
+            AIKitPublicSurfaceTests, AIKitMLX, AIKitMLXTests, AIKitImageCompare, \
+            AIKitImageCompareTests, AIKitVision, AIKitVisionTestSupport, \
+            AIKitVisionTests, AIKitVisionBenchmarkTests). If a target was \
             added or removed deliberately, change this number WITH the \
             measurement — do not delete the check: a scanner that finds \
             nothing passes forever.

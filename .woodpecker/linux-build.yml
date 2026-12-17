@@ -96,7 +96,9 @@ steps:
   linux-test:
     image: *swift_image
     commands:
-      - set -o pipefail
-      - 'swift test --filter "^AIKitTests\." 2>&1 | tee /tmp/aikit-linux-test.log'
-      - "grep -qE 'Test run with ([6-9][0-9]{2}|[0-9]{4,}) tests in [0-9]+ suites passed' /tmp/aikit-linux-test.log"
+      - |
+        bash -euo pipefail <<'EOS'
+        swift test --filter "^AIKitTests\." 2>&1 | tee /tmp/aikit-linux-test.log
+        grep -qE 'Test run with ([6-9][0-9]{2}|[0-9]{4,}) tests in [0-9]+ suites passed' /tmp/aikit-linux-test.log
+        EOS
     depends_on: [linux-build]

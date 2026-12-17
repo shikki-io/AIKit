@@ -1,0 +1,10 @@
+# lint-rules-baseline: a ceiling per rule and file, read by shi pre-pr LintRules. Shrink only.
+# <path under the package root> <TAB> <rule_id>=<count> ...
+# Regenerate with scripts/write-lint-rules-baseline.sh.
+Sources/AIKit/Tools/ToolLoop+Run.swift	try_optional_fabricated_fallback=1
+Tests/AIKitPublicSurfaceTests/PublicSurfaceTests.swift	hardcoded_path_construction=1
+Tests/AIKitTests/CIScopeCoverageTests.swift	hardcoded_path_construction=2
+Tests/AIKitTests/MockProductBoundaryTests.swift	hardcoded_path_construction=2
+Tests/AIKitTests/ModelStoreTests.swift	hardcoded_path_construction=2
+Tests/AIKitTests/Portability/AIKitPortabilityRatchetTests.swift	test_package_root_from_file_path=1
+Tests/AIKitTests/Wire/ReasoningModelTests.swift	untyped_wire_dictionary=3

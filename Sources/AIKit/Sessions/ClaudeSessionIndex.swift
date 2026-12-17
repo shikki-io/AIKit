@@ -8,7 +8,6 @@ import Foundation
 
 // MARK: - AgentSessionEntry
 //
-// Spec: shi-crash-resilience-db-ssot-session-index-auto-recovery-2026-07-17.md
 // Wave W1 — "Global session picker (kill the CWD trap)"
 //
 // AC-R1: `shi r` from ANY directory must NEVER print "Nothing to resume" while

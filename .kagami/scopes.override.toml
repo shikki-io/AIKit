@@ -179,10 +179,45 @@ timeout_seconds = 300
 # compiler and produces ZERO warnings and ZERO errors, so a manifest can claim
 # approachable concurrency, build green, and have none of it.
 #
+# RE-MEASURED 2026-12-15 at W1 of spec
+# `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128). Two runs of
+# `kagami test --scope AIKitAll --strict` in this worktree, at 391a018:
+#
+#   * 812/812 green with W1's suite REMOVED from the tree
+#     (run 6690CE48-B68F-41E9-820C-5E6604B8EEFA). So 796 was already stale by
+#     16: work landed on develop after the 4179a346 W4 measurement above and
+#     added test functions without the floor following. The gate had been
+#     passing with 16 tests it did not know about.
+#   * 835/835 green with it in
+#     (run 1CD3C928-2BA0-43FA-BD8B-1469ECB56621): +23, and the 23 are exactly
+#     the `@Test` functions the one new file declares
+#     (`grep -c '@Test' Tests/AIKitTests/Models/AIModelRegistryTests.swift`
+#     = 23), which is the cross-check that 812 was not itself stale — had the
+#     base been anything else, the arithmetic would not close.
+#
+# The 23 are `AIModelRegistryTests`: T-MD-01 (an id and an alias resolve to the
+# same declaration, an alias chain is refused rather than walked, a caller asks
+# by capability), T-MD-02 (an unknown name is refused naming it and the closest
+# declared ids, nothing is substituted, the suggestion is deterministic),
+# T-MD-03 (an alias to an undeclared, shadowed or retired model, and a
+# duplicate id, each refused AT CONSTRUCTION), T-MD-04 (an unknown capability,
+# a non-positive context or output budget, a blank field, a reasoning flag
+# contradicting the capability list, a negative rate — each naming the entry —
+# and the decoder running that same validation) and T-MD-05 (the source
+# ratchet).
+#
+# The ratchet was verified to BITE, not merely to pass: with
+# `// planted offender: claude-opus-5-5` appended to
+# Sources/AIKit/Models/AIModelRegistry.swift, T-MD-05 failed and reported
+# `["AIModelRegistry.swift: claude-"]`. It is a TEXT scan because a model-id
+# literal is exactly the thing that compiles cleanly — the stale `fable` alias
+# this spec removes built green for weeks.
+#
 # The floor is the number that actually executes, so a scope that silently
 # stops discovering its suites exits 2 instead of reporting success forever.
 # Raise this only with a measurement, never to make a red test pass.
-expected_test_min = 796
+# 2026-12-17: 847/847 at 8e73769 (run recorded in kagami history): 835 plus the 7 tests of this change, ToolLoopTerminalReasonTests (5) and OpenAIChatCodecModelTests (2).
+expected_test_min = 847
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]
@@ -404,3 +439,51 @@ test_file_patterns = ["**/AIKitTests/Portability/*.swift"]
 expected_test_min = 4
 timeout_seconds = 300
 description = "Every URL-loading file guards for FoundationNetworking; no CoreFoundation or Apple-only framework; latency conversion; T-L-11. Run: kagami test --scope AIKitPortability"
+
+# Moved from Irori's `IroriVision` (2026-11-09). Links mlx-swift, so like
+# AIKitMLX it needs the Metal toolchain and stays out of the pre-PR default.
+# `MLXVisionBackend` tests that need a real device skip themselves.
+# The video fixture awaits AVAssetWriter.finishWriting instead of blocking a
+# cooperative thread on a semaphore: the blocking form hung the whole suite at
+# 0% CPU (it hangs identically in Irori at main).
+[[scopes]]
+name = "AIKitVision"
+# Measured 2026-11-09: 111/115 executed (4 skipped by their own guards).
+expected_test_min = 115
+language = "swift"
+package_path = "."
+test_target_name = "AIKitVisionTests"
+# `module_patterns` beside `test_target_name` for the reason the AIKitLive and
+# AIKitMLX blocks above state: the RUNNER resolves this scope from the target
+# name alone, but `kagami validate-scopes` requires a Swift scope to carry one
+# of modulePatterns / typePatterns / testFilePatterns, and without it this
+# repository's registry fails its own validator.
+module_patterns = ["AIKitVisionTests"]
+pre_pr_default = false
+timeout_seconds = 1200
+description = "Vision embeddings (DINOv2, V-JEPA 2, embedding store, battle arena), moved from Irori. Run: kagami test --scope AIKitVision"
+
+[[scopes]]
+# Wall-clock benchmarks, kept out of every gating scope: a latency threshold on a shared agent fails on load, not on a defect.
+# They assert correctness and record the measured milliseconds on stderr. Run by hand with AIKIT_MLX_TESTS=1.
+name = "AIKitVisionBench"
+language = "swift"
+package_path = "."
+test_target_name = "AIKitVisionBenchmarkTests"
+module_patterns = ["AIKitVisionBenchmarkTests"]
+expected_test_min = 1
+pre_pr_default = false
+timeout_seconds = 1800
+description = "Vision latency benchmarks: reference and MLX 16-frame pipelines. Not a gate. Run: AIKIT_MLX_TESTS=1 kagami test --scope AIKitVisionBench"
+
+[[scopes]]
+# The neutral image-comparison protocol AIKit owns (spec: perceptual diff as an AIKit capability).
+# No MLX, no CoreGraphics: shi-qa's visual QC and shi-design's snapshot engine adapt it on their side.
+name = "AIKitImageCompare"
+language = "swift"
+package_path = "."
+test_target_name = "AIKitImageCompareTests"
+module_patterns = ["AIKitImageCompareTests"]
+expected_test_min = 4
+timeout_seconds = 300
+description = "ImageComparing, ImageComparison and ImageComparisonError. Run: kagami test --scope AIKitImageCompare"

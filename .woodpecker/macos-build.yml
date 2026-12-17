@@ -72,20 +72,31 @@ when:
   event: [pull_request, push, manual]
   branch: [main, develop, "epic/*", "feat/*", "fix/*", "agent/*", "story/*"]
 
+labels:
+  platform: darwin/arm64
+
 steps:
-  # kagami itself, built from the repo that ships it, so the agent needs no
-  # preinstalled copy and the version used is the one shi-qa ships. Installed
-  # under a name on PATH rather than reached by its build path.
+  # kagami, taken from the Mac the agent runs on and cloned only when that Mac has none. shi-qa is
+  # private and the fleet no longer keeps a long-lived token in CI, so an unauthenticated clone cannot
+  # be the normal path. The binary is linked into the workspace so later steps find it on PATH.
   kagami-cli:
-    platform: darwin/arm64
     image: bash
     commands:
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$HOME/.local/bin:$$PATH"
       - swift --version
-      - test -d "${CI_WORKSPACE}/kagami" || git clone --depth 1 https://github.com/shikki-io/shi-qa.git "${CI_WORKSPACE}/kagami"
-      - swift build -c release --product kagami --package-path "${CI_WORKSPACE}/kagami"
-      - mkdir -p "${CI_WORKSPACE}/bin"
-      - install "${CI_WORKSPACE}/kagami/.build/release/kagami" "${CI_WORKSPACE}/bin/kagami"
-      - export PATH="${CI_WORKSPACE}/bin:$PATH" && kagami --version
+      - |
+        mkdir -p "$$(pwd)/bin"
+        if command -v kagami >/dev/null 2>&1; then
+          ln -sf "$$(command -v kagami)" "$$(pwd)/bin/kagami"
+        else
+          test -d "$$(pwd)/kagami" || git clone --depth 1 https://github.com/shikki-io/shi-qa.git "$$(pwd)/kagami"
+          swift build -c release --product kagami --package-path "$$(pwd)/kagami"
+          install "$$(pwd)/kagami/.build/release/kagami" "$$(pwd)/bin/kagami"
+        fi
+      - export PATH="$$(pwd)/bin:$$PATH" && kagami --version
+
+  # The kagami steps run with the agent user's real home. The local backend gives every step a HOME under
+  # /var/folders, which kagami's history guard rightly refuses as a sweep zone, and the guard has no override.
 
   # The unit scopes and the ratchets, in one run. kagami builds the package
   # itself; `--strict` is what makes an empty or shrunken suite a failure
@@ -97,11 +108,11 @@ steps:
   # `pre_pr_default = false`, and `CIScopeCoverageTests` fails if this list
   # drifts from the registry.
   kagami-gate:
-    platform: darwin/arm64
     image: bash
     commands:
-      - export PATH="${CI_WORKSPACE}/bin:$PATH"
-      - kagami test --scope AIKitAll,AIKitPortability,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - export PATH="$$(pwd)/bin:$$PATH"
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
     depends_on: [kagami-cli]
 
   # The MLX half and the public-surface ratchet, after the cheap scopes: both
@@ -110,14 +121,21 @@ steps:
   # the allowlist holds AIKitMLX's symbols — so this job is the only place they
   # can run.
   #
-  # `AIKitMLX` carries `pre_pr_default = false` because it needs the selected
-  # Xcode's MetalToolchain component, which a laptop may not have. A CI agent
-  # that can run `AIKitPublicSurface` can run this, because that scope builds
-  # the same target; if the component is missing both fail together, naming it.
+  # `AIKitMLX` and `AIKitVision` carry `pre_pr_default = false` because they
+  # need the selected Xcode's MetalToolchain component, which a laptop may not
+  # have. A CI agent that can run `AIKitPublicSurface` can run them, because
+  # that scope builds AIKitMLX too; if the component is missing they fail
+  # together, naming it.
+  #
+  # `AIKitVision` joins this step rather than `kagami-gate`: it links mlx-swift
+  # (MLX, MLXNN, MLXRandom), so it shares the Metal compile the other two pay
+  # for instead of forcing a second one in the cheap lane.
+  # AIKIT_MLX_TESTS=1 runs the tests that need the Metal library and the real DINOv2 weights, which download once
+  # (88 MB) into the agent user's home and are cached afterwards. Without it they skip and the scope still reads green.
   kagami-mlx:
-    platform: darwin/arm64
     image: bash
     commands:
-      - export PATH="${CI_WORKSPACE}/bin:$PATH"
-      - kagami test --scope AIKitMLX,AIKitPublicSurface --strict
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - export PATH="$$(pwd)/bin:$$PATH"
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" AIKIT_MLX_TESTS=1 kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
     depends_on: [kagami-gate]

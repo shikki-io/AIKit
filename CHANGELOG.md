@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.12.0 (2026-12-17): the run vocabulary lives here, and an entry that names no model leaves the choice to the server
+
+**Additive.** No API is removed or changed in a way that breaks a caller.
+
+- **`ToolLoopTerminalReason`** — why a tool-loop run ended, as one closed vocabulary (`init(classifying:)` maps a `ToolLoopError`), so a host no longer keeps its own copy of the strings. Public surface regenerated in `AIKitPublicAPI.txt`.
+- **An entry that names no model leaves the choice to the server.** `ChatCompletionRequest.model` is optional and `OpenAIChatCodec` omits it when the entry's model is empty, so a single-model server (LM Studio, llama.cpp) answers with the model it has loaded instead of refusing an empty name.
+- **The skill and lint gates now run on this repository.** `.shikki/skills-declared.json` declares the four fleet skills and `.swiftlint-ratchet.yml` carries the fleet's six rules with a shrink-only baseline (10 existing sites in 7 files); before this, `shi pre-pr` skipped both here.
+- **Fleet floors raised to the latest releases:** CoreKit 0.23.0, ShellKit 0.15.0, SwiftMCP 0.11.0. BackendKit stays at 0.2.0 until 0.3.0 is released.
+
+## 0.11.0 (2026-12-16): model ids live in data, and a real DINOv2 backend
+
+**Additive.** Nothing is removed yet — `ProviderModelCatalog`, `AnthropicFamily` and `HistoricalAnthropicId` still ship and still work. They go in a major, after no consumer names them (BR-MD-08, W5 of the same spec).
+
+- **`AIModelDeclaration` / `AIModelPrice`** — one model as the operator declared it: id, provider, typed capabilities, context window, output budget, price (USD per million tokens, optional) and `retired`. Its initializers are the one validation seam, and `init(from:)` runs the same path, so a decoded declaration cannot be one the typed seam would refuse. The wire keys are snake_case, as a `[models.<id>]` table in `providers.toml` is written.
+- **`AIModelCapability`** — the closed vocabulary a caller asks by (`completion`, `embedding`, `transcription`, `tools`, `reasoning`), so nothing matches a model-name prefix to guess what a model does.
+- **`AIModelRegistry`** — single-hop resolution of an id or an alias. Injected, never a `static let default`: a default would be a model list living in AIKit again, which is the failure this spec removes (the `fable` alias pointed at a superseded id for weeks because the kit was the thing that had to be edited).
+- **`AIModelRegistryError`** — every refusal names the entry and states the remedy, and an unknown name carries the closest declared ids. Nothing ever falls back to another model. Its own type rather than cases on `AIKitError`, because `FallbackEligibility` switches over `AIKitError` to decide whether to ask the next provider, and a misspelt model id has no next provider.
+- A source ratchet keeps the three registry files free of any `claude-`, `gpt-` or `gemini-` literal.
+
+### A real DINOv2 backend
+
+#### Added: a real DINOv2 backend, and vision models declared as data
+
+- **`MLXDINOv2Backend`** runs the Hugging Face `Dinov2Model` ViT-S/14 (22M parameters, 384-d) on MLX from `model.safetensors`, with the position embeddings resampled bicubically to the input grid. It conforms to the new **`DINOv2PatchTokenBackend`**, which also returns every patch token (`DINOv2PatchTokens`); `DINOv2Node.embedTokens(image:)` and `DINOv2LayoutAnalyzer.analyze(tokens:)` read them. `MockDINOv2Backend` stays for tests.
+- **Vision models are data in the one registry** (spec c6411128): `AIModelCapability.visionEmbedding` (`"vision-embedding"`) and an optional `AIModelDeclaration.source` (`AIModelSource`: `repo`, `file`, `revision`, `sha256`, `size_bytes`). A vision-embedding model without a source, a checksum that is not 64 hex digits or a non-positive size is refused naming the entry. `VisionModelCatalog` is a filter over `AIModelRegistry`, not a second registry. `VisionModelResolver` writes the weights into the Hugging Face cache layout (`blobs/<sha256>`, `snapshots/<commit>/<file>`, `refs/<revision>`), verifying the sha256 before linking.
+
+#### Removed
+
+- `DINOv2ModelDescriptor` and its `.vits14` entry, which pointed at an unpublished CoreML file with a placeholder checksum.
+
 ## 0.10.0 (2026-12-15): the tool loop reaches the MCP surface, reasoning models, the 5.5 Claude generation, ShellKit 0.14.0
 
 Minor, additive for a consumer; it raises two requirements: **ShellKit `from: "0.14.0"`** (#41) and **SwiftMCP `from: "0.8.0"`** (#49).

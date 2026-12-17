@@ -1,10 +1,9 @@
 import Foundation
-@testable import AIKit
 import Testing
+@testable import AIKit
 
 // MARK: - ConcurrencyCapTests
 //
-// W4 tests for `BudgetLedger` — the per-provider concurrency-cap half.
 //
 // Covers:
 //   - Below-cap acquisitions never suspend.

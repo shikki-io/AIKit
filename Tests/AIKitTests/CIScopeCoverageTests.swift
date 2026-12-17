@@ -85,19 +85,21 @@ struct CIScopeCoverageTests {
         )
     }
 
-    @Test("the two live scopes are the only ones the gate leaves out, and they say why")
+    @Test("the live scopes and the benchmark scope are the only ones the gate leaves out, and they say why")
     func onlyTheLiveScopesAreOptIn() throws {
         let (_, optIn) = try Self.declaredScopes()
         #expect(
-            optIn == ["AIKitLive", "AIKitVoiceLive", "AIKitMLX"],
+            optIn == ["AIKitLive", "AIKitVoiceLive", "AIKitMLX", "AIKitVision", "AIKitVisionBench"],
             """
             the set of opt-in (`pre_pr_default = false`) scopes changed to \
             \(optIn.sorted().joined(separator: ", ")). AIKitLive needs a running LM \
             Studio server and AIKitVoiceLive needs an audio loopback, so neither can \
-            run on a CI agent; AIKitMLX needs the selected Xcode's MetalToolchain, so \
-            it is opt-in for a laptop but IS gated in CI beside AIKitPublicSurface, \
-            which builds the same target. A new entry here needs the same kind of \
-            reason written down.
+            run on a CI agent; AIKitMLX and AIKitVision need the selected Xcode's \
+            MetalToolchain, so they are opt-in for a laptop but ARE gated in CI beside \
+            AIKitPublicSurface, which builds AIKitMLX too. AIKitVisionBench holds the \
+            wall-clock benchmarks, which record a latency and never gate it: a timing \
+            threshold on a shared agent fails on load, not on a defect. A new entry \
+            here needs the same kind of reason written down.
             """
         )
     }
