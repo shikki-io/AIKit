@@ -19,6 +19,10 @@
 # same agent label — so the two leaves of this dependency pair are proven by
 # the same machine class and a failure cannot be blamed on a different Linux.
 
+# Private dependencies: SwiftMCP 0.11.0 and later depend on the private shikki-io/shikki-plugin-api, which a bare
+# container cannot clone. The steps read a repository secret `github_read_token` (read access to the shikki-io
+# repositories) and rewrite github.com URLs with it; without the secret the clone fails as it did on #58.
+
 when:
   event: [pull_request, push, manual]  # manual = the "run pipeline" button
   branch: [main, develop, "epic/*", "feat/*", "fix/*", "agent/*", "story/*"]
@@ -48,7 +52,11 @@ steps:
   # target form is the one that names what it builds.
   linux-build:
     image: *swift_image
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_read_token
     commands:
+      - if [ -n "$$GITHUB_TOKEN" ]; then git config --global url."https://x-access-token:$${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"; fi
       - swift --version
       - swift build --target AIKit
 
@@ -95,7 +103,11 @@ steps:
   # does not fail the pipeline, and far above the 0 the trap produces.
   linux-test:
     image: *swift_image
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_read_token
     commands:
+      - if [ -n "$$GITHUB_TOKEN" ]; then git config --global url."https://x-access-token:$${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"; fi
       - |
         bash -euo pipefail <<'EOS'
         swift test --filter "^AIKitTests\." 2>&1 | tee /tmp/aikit-linux-test.log

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 (2026-12-17): the run vocabulary lives here, and an entry that names no model leaves the choice to the server
+
+**Additive.** No API is removed or changed in a way that breaks a caller.
+
+- **`ToolLoopTerminalReason`** — why a tool-loop run ended, as one closed vocabulary (`init(classifying:)` maps a `ToolLoopError`), so a host no longer keeps its own copy of the strings. Public surface regenerated in `AIKitPublicAPI.txt`.
+- **An entry that names no model leaves the choice to the server.** `ChatCompletionRequest.model` is optional and `OpenAIChatCodec` omits it when the entry's model is empty, so a single-model server (LM Studio, llama.cpp) answers with the model it has loaded instead of refusing an empty name.
+- **The skill and lint gates now run on this repository.** `.shikki/skills-declared.json` declares the four fleet skills and `.swiftlint-ratchet.yml` carries the fleet's six rules with a shrink-only baseline (10 existing sites in 7 files); before this, `shi pre-pr` skipped both here.
+- **Fleet floors raised to the latest releases:** CoreKit 0.23.0, ShellKit 0.15.0, SwiftMCP 0.11.0. BackendKit stays at 0.2.0 until 0.3.0 is released.
+
 ## 0.11.0 (2026-12-16): model ids live in data, and a real DINOv2 backend
 
 **Additive.** Nothing is removed yet — `ProviderModelCatalog`, `AnthropicFamily` and `HistoricalAnthropicId` still ship and still work. They go in a major, after no consumer names them (BR-MD-08, W5 of the same spec).
