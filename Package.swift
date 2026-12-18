@@ -25,7 +25,7 @@ let mlxDependencies: [Package.Dependency] =
         .package(url: "https://github.com/ml-explore/mlx-swift-lm", from: "3.33.0"),
         .package(url: "https://github.com/ml-explore/mlx-swift", from: "0.33.0"),
         .package(url: "https://github.com/huggingface/swift-transformers", from: "1.4.0"),
-        .package(url: "https://github.com/obyw-one/BackendKit.git", from: "0.2.0"),
+        .package(url: "https://github.com/obyw-one/BackendKit.git", from: "0.3.0"),
     ]
     : []
 
@@ -140,6 +140,10 @@ let package = Package(
             targets: ["AIKitTestSupport"]
         ),
         .library(
+            name: "AIKitAgentRunner",
+            targets: ["AIKitAgentRunner"]
+        ),
+        .library(
             name: "AIKitImageCompare",
             targets: ["AIKitImageCompare"]
         ),
@@ -157,6 +161,25 @@ let package = Package(
     targets: [
         .target(
             name: "AIKitImageCompare",
+            swiftSettings: swift62Settings
+        ),
+        .target(
+            name: "AIKitAgentRunner",
+            dependencies: [
+                "AIKit",
+                .product(name: "CoreKit", package: "CoreKit"),
+                .product(name: "SwiftMCPCore", package: "SwiftMCP"),
+            ],
+            swiftSettings: swift62Settings
+        ),
+        .testTarget(
+            name: "AIKitAgentRunnerTests",
+            dependencies: [
+                "AIKitAgentRunner",
+                "AIKit",
+                .product(name: "CoreKit", package: "CoreKit"),
+                .product(name: "SwiftMCPCore", package: "SwiftMCP"),
+            ],
             swiftSettings: swift62Settings
         ),
         .testTarget(

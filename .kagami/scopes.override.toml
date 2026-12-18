@@ -487,3 +487,13 @@ module_patterns = ["AIKitImageCompareTests"]
 expected_test_min = 4
 timeout_seconds = 300
 description = "ImageComparing, ImageComparison and ImageComparisonError. Run: kagami test --scope AIKitImageCompare"
+
+[[scopes]]
+name = "AIKitAgentRunner"
+language = "swift"
+package_path = "."
+test_target_name = "AIKitAgentRunnerTests"
+module_patterns = ["AIKitAgentRunnerTests"]
+expected_test_min = 8
+timeout_seconds = 300
+description = "AgentLoopRunner: a prompt through a provider and MCP tools under AIKit's tool loop, with the transcript entries and the terminal reason. Run: kagami test --scope AIKitAgentRunner"
