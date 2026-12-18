@@ -1,5 +1,5 @@
 {
-  "originHash" : "63ae263905e994968ded5998f0fa06e75a3b59cbba60db95f80994e870d2b2e0",
+  "originHash" : "9e957135b02fc7f9ae2b2c83e72ce0986ba16d48a9e3dfd50b9bddd2061b453e",
   "pins" : [
     {
       "identity" : "async-kit",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/obyw-one/BackendKit.git",
       "state" : {
-        "revision" : "84443b2814cb7797f9b7514e6c14a9272f508c8e",
-        "version" : "0.2.0"
+        "revision" : "26db620d51c5485c602b88e7b83e74792a981d2d",
+        "version" : "0.3.0"
       }
     },
     {

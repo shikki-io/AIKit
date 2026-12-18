@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 (2026-12-18): AIKitAgentRunner, the loop a host runs an agent with
+
+**Additive.** A new product; nothing existing changes for a caller.
+
+- **`AIKitAgentRunner`** — a new library product with its own test target. `AgentLoopRunner.run(prompt:provider:clients:configuration:)` runs a prompt through any `AIProvider` and the tools of any MCP clients under `ToolLoop`, and returns an `AgentLoopOutcome` that is always complete: `terminalReason` (`ToolLoopTerminalReason`), `status` (`completed`, `incomplete`, `failed`), the final text, the transcript entries, the tool-call count and the failure text. A failure is an outcome, never a throw that loses the evidence. `AgentLoopConfiguration` carries the system prompt, sampling, limits and tool grant; `AgentLoopOutcome.configurationFailure(prompt:detail:)` records a run the host could not form.
+- **`AgentTranscriptEntry`** — the six entry kinds (`prompt`, `assistant`, `toolCall`, `toolResult`, `toolError`, `error`) with the 8000-character cap announced in the entry, in the JSON shape shikki records today, so a host such as shikki or shikki-client keeps its own workspace tools, seat limits and transcript location and no longer copies the loop.
+- **Fleet floor raised:** BackendKit 0.3.0, the release that fixes the 0.2.0 build break.
+
 ## 0.12.0 (2026-12-17): the run vocabulary lives here, and an entry that names no model leaves the choice to the server
 
 **Additive.** No API is removed or changed in a way that breaks a caller.
