@@ -109,18 +109,15 @@
 #        exports AIKitError; these are its two new cases.
 #
 #    W28 (shikki onto the four doors) made the Claude model identity public
-#    again, in this door because it names models a caller can ask for:
-#      * ProviderModelCatalog (+ `default`, `canonical(for:)`, `resolve(_:)`,
-#        `allCanonicalIds`, `merging(operatorAliases:)`), AnthropicFamily —
-#        the ONE place a canonical Claude id and its aliases (`opus`,
-#        `claude-sonnet`, …) are spelled. AIKit itself needs it for the CLI
-#        family's model aliases; shikki needs the same ids for its cost table
-#        and its category router. Internal would force shikki to copy the
-#        table, i.e. a second source of truth that drifts on the next model.
-#      * HistoricalAnthropicId — frozen ids kept for cost telemetry, read by
-#        shikki's cost catalog.
-#      * ProviderModelCapability — the prefix tiers shikki's cost router
-#        matches models against; same reason, one list.
+#    here. W5 of spec c6411128 took it back out: ProviderModelCatalog,
+#    AnthropicFamily and HistoricalAnthropicId are DELETED, because a model
+#    list living in a kit is the thing that goes stale (the `fable` alias
+#    pointed at a superseded id for weeks). What a caller asks for now is a
+#    declaration from the registry below, built from the operator's own
+#    `providers.toml`. Retired ids are declarations with `retired = true`, so
+#    cost telemetry still prices what it recorded.
+#      * ProviderModelCapability — the prefix tiers a cost router matches
+#        models against; one list, still here.
 #
 #    W1 of spec `model-ids-live-in-data-not-in-aikit-2026-12-15` (c6411128)
 #    adds the typed model DECLARATION and its registry, which belong to DOOR 1
@@ -142,8 +139,9 @@
 #        AIKitError, because `FallbackEligibility` switches over AIKitError to
 #        decide whether to ask the next provider, and a misspelt model id has
 #        no next provider: it has a line to fix.
-#    These do NOT replace ProviderModelCatalog yet — W5 of that spec deletes it,
-#    after no shikki file names it (BR-MD-08).
+#    These REPLACE the deleted catalog: W5 removed it once no shikki file named
+#    it (BR-MD-08), and ModelAliasMap(registry:) feeds the CLI family's aliases
+#    from the same declarations.
 #
 # 4. TOOLS AND CAPABILITIES — what a provider may call, and what a device can do.
 #    AITool, AIToolCall, AICapabilities, MLXVideoPreset, VideoResolution,
@@ -210,13 +208,11 @@ AIKit  enum  AIRoutingRejection
 AIKit  enum  AIServerAddress.Reach
 AIKit  enum  AgentProcessDriver
 AIKit  enum  AgentProcessError
-AIKit  enum  AnthropicFamily
 AIKit  enum  BudgetLedger.LedgerError
 AIKit  enum  ClaudeSessionIndex
 AIKit  enum  DeviceClass
 AIKit  enum  DeviceRowProvenance
 AIKit  enum  FallbackEligibility
-AIKit  enum  HistoricalAnthropicId
 AIKit  enum  HostPlatform
 AIKit  enum  LocalModelStoreError
 AIKit  enum  MediaLanguageResolver
@@ -231,7 +227,6 @@ AIKit  enum  ModelFileDigest
 AIKit  enum  ModelFormat
 AIKit  enum  ModelHub
 AIKit  enum  ModelStoreError
-AIKit  enum  ProviderModelCapability
 AIKit  enum  ResponseFormat
 AIKit  enum  SourceBehavior
 AIKit  enum  ToolLocation
@@ -348,15 +343,6 @@ AIKit  enum.case  AIServerAddress.Reach.loopback
 AIKit  enum.case  AIServerAddress.Reach.privateNetwork
 AIKit  enum.case  AIServerAddress.Reach.remote
 AIKit  enum.case  AgentProcessError.exitedWithoutPid
-AIKit  enum.case  AnthropicFamily.fable51
-AIKit  enum.case  AnthropicFamily.fable52
-AIKit  enum.case  AnthropicFamily.haiku45
-AIKit  enum.case  AnthropicFamily.haiku55
-AIKit  enum.case  AnthropicFamily.mythos52
-AIKit  enum.case  AnthropicFamily.opus5
-AIKit  enum.case  AnthropicFamily.opus55
-AIKit  enum.case  AnthropicFamily.sonnet5
-AIKit  enum.case  AnthropicFamily.sonnet55
 AIKit  enum.case  BudgetLedger.LedgerError.budgetExhausted(provider:spent:cap:)
 AIKit  enum.case  DeviceClass.iPadM1
 AIKit  enum.case  DeviceClass.iPadM2
@@ -504,7 +490,6 @@ AIKit  func.op  AITool.!=(_:_:)
 AIKit  func.op  AIToolCall.!=(_:_:)
 AIKit  func.op  AgentProcessError.!=(_:_:)
 AIKit  func.op  AgentSessionEntry.!=(_:_:)
-AIKit  func.op  AnthropicFamily.!=(_:_:)
 AIKit  func.op  BoundTool.!=(_:_:)
 AIKit  func.op  BudgetLedger.LedgerError.!=(_:_:)
 AIKit  func.op  BudgetLedger.SlotPermit.!=(_:_:)
@@ -540,7 +525,6 @@ AIKit  func.op  ModelStore.Receipt.!=(_:_:)
 AIKit  func.op  ModelStoreError.!=(_:_:)
 AIKit  func.op  PerformanceStat.!=(_:_:)
 AIKit  func.op  ProjectedTool.!=(_:_:)
-AIKit  func.op  ProviderModelCatalog.!=(_:_:)
 AIKit  func.op  ProviderPreferences.!=(_:_:)
 AIKit  func.op  ResponseFormat.!=(_:_:)
 AIKit  func.op  SourceBehavior.!=(_:_:)
@@ -632,8 +616,6 @@ AIKit  init  AIToolCall.init(from:)
 AIKit  init  AIToolCall.init(id:name:arguments:)
 AIKit  init  AgentProcessLaunch.init(argv:workingDirectory:environment:timeout:label:)
 AIKit  init  AgentSessionEntry.init(sessionID:jsonlPath:projectSlug:cwd:mtime:sizeBytes:firstMessageTopic:)
-AIKit  init  AnthropicFamily.init(from:)
-AIKit  init  AnthropicFamily.init(rawValue:)
 AIKit  init  BudgetLedger.init(hardStopTokens:concurrencyCaps:)
 AIKit  init  ClaudeSessionIndexProvider.init()
 AIKit  init  DefaultModelRegistry.init(localStore:modelStore:planner:consent:)
@@ -694,7 +676,6 @@ AIKit  init  PerformanceStat.init(avgLatencyMs:avgTokensPerSecond:qualityScore:t
 AIKit  init  PerformanceStat.init(from:)
 AIKit  init  PerformanceStore.init(paths:)
 AIKit  init  PerformanceStore.init(storePath:)
-AIKit  init  ProviderModelCatalog.init(canonical:aliases:)
 AIKit  init  ProviderPreferences.init(from:)
 AIKit  init  ProviderPreferences.init(preferLocal:maxLatencyMs:maxCostPerRequest:requiredCapabilities:)
 AIKit  init  ProviderRouter.init(providers:performanceStore:)
@@ -837,10 +818,6 @@ AIKit  method  AgentSessionEntry.ageSeconds(now:)
 AIKit  method  AgentSessionEntry.ageString(now:)
 AIKit  method  AgentSessionIndexProvider.resumeInvocation(sessionID:)
 AIKit  method  AgentSessionIndexProvider.scanSessions(limit:)
-AIKit  method  AnthropicFamily.compactJSON(using:)
-AIKit  method  AnthropicFamily.encode(to:)
-AIKit  method  AnthropicFamily.hash(into:)
-AIKit  method  AnthropicFamily.prettyJSON(using:)
 AIKit  method  BudgetLedger.acquireSlot(for:)
 AIKit  method  BudgetLedger.activeSlotCount(for:)
 AIKit  method  BudgetLedger.assertIsolated(_:file:line:)
@@ -969,9 +946,6 @@ AIKit  method  PerformanceStore.bestModel(for:)
 AIKit  method  PerformanceStore.clear()
 AIKit  method  PerformanceStore.record(model:context:latencyMs:tokensPerSecond:qualityScore:)
 AIKit  method  PerformanceStore.stats(for:context:)
-AIKit  method  ProviderModelCatalog.canonical(for:)
-AIKit  method  ProviderModelCatalog.merging(operatorAliases:)
-AIKit  method  ProviderModelCatalog.resolve(_:)
 AIKit  method  ProviderPreferences.compactJSON(using:)
 AIKit  method  ProviderPreferences.prettyJSON(using:)
 AIKit  method  ProviderRouter.candidates(for:policy:providers:)
@@ -1243,10 +1217,6 @@ AIKit  property  AgentSessionEntry.sessionID
 AIKit  property  AgentSessionEntry.sizeBytes
 AIKit  property  AgentSessionEntry.sizeString
 AIKit  property  AgentSessionIndexProvider.providerID
-AIKit  property  AnthropicFamily.hashValue
-AIKit  property  AnthropicFamily.lessPrettyJson
-AIKit  property  AnthropicFamily.prettyJson
-AIKit  property  AnthropicFamily.rawAttachmentValueRepresentation
 AIKit  property  BoundTool.clientID
 AIKit  property  BoundTool.descriptor
 AIKit  property  BoundTool.name
@@ -1424,9 +1394,6 @@ AIKit  property  PerformanceStat.totalInvocations
 AIKit  property  ProjectedTool.bound
 AIKit  property  ProjectedTool.function
 AIKit  property  ProjectedTool.wireName
-AIKit  property  ProviderModelCatalog.aliases
-AIKit  property  ProviderModelCatalog.allCanonicalIds
-AIKit  property  ProviderModelCatalog.canonical
 AIKit  property  ProviderPreferences.lessPrettyJson
 AIKit  property  ProviderPreferences.maxCostPerRequest
 AIKit  property  ProviderPreferences.maxLatencyMs
@@ -1574,7 +1541,6 @@ AIKit  struct  ModelVerificationReceipt
 AIKit  struct  PerformanceHistoryDocument
 AIKit  struct  PerformanceStat
 AIKit  struct  ProjectedTool
-AIKit  struct  ProviderModelCatalog
 AIKit  struct  ProviderPreferences
 AIKit  struct  ProviderRouter
 AIKit  struct  SpawnedAgentProcess
@@ -1606,7 +1572,6 @@ AIKit  type.method  AIProviderSettings.parse(toml:file:)
 AIKit  type.method  AIReasoningEffort.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIServerAddress.Reach.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AgentProcessDriver.launch(_:tracker:)
-AIKit  type.method  AnthropicFamily.makeFromRawAttachmentValue(_:)
 AIKit  type.method  ClaudeSessionIndex.decodeSlug(_:fileManager:)
 AIKit  type.method  ClaudeSessionIndex.makeEntry(jsonlPath:projectSlug:)
 AIKit  type.method  ClaudeSessionIndex.scan(root:maxAge:limit:now:)
@@ -1669,11 +1634,6 @@ AIKit  type.property  ClaudeSessionIndex.defaultRoot
 AIKit  type.property  DeviceCapability.deviceTable
 AIKit  type.property  DeviceCapability.estimatedTokPerSecFloor
 AIKit  type.property  ExternalModelLibrary.knownForHost
-AIKit  type.property  HistoricalAnthropicId.all
-AIKit  type.property  HistoricalAnthropicId.haiku45Short
-AIKit  type.property  HistoricalAnthropicId.opus46
-AIKit  type.property  HistoricalAnthropicId.opus48
-AIKit  type.property  HistoricalAnthropicId.sonnet46
 AIKit  type.property  HostPlatform.current
 AIKit  type.property  LocalModelDirectory.placement
 AIKit  type.property  LocalModelFile.placement
@@ -1687,9 +1647,6 @@ AIKit  type.property  ModelRepositoryDirectory.placement
 AIKit  type.property  ModelRepositoryFile.placement
 AIKit  type.property  ModelVerificationReceipt.placement
 AIKit  type.property  PerformanceHistoryDocument.placement
-AIKit  type.property  ProviderModelCapability.codeCapablePrefixes
-AIKit  type.property  ProviderModelCapability.frontierPrefixes
-AIKit  type.property  ProviderModelCatalog.default
 AIKit  type.property  ToolGrant.all
 AIKit  type.property  VisionDatabaseFile.placement
 AIKit  typealias  AIProviderEntry.EntryID

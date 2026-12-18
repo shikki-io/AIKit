@@ -217,7 +217,11 @@ timeout_seconds = 300
 # stops discovering its suites exits 2 instead of reporting success forever.
 # Raise this only with a measurement, never to make a red test pass.
 # 2026-12-17: 847/847 at 8e73769 (run recorded in kagami history): 835 plus the 7 tests of this change, ToolLoopTerminalReasonTests (5) and OpenAIChatCodecModelTests (2).
-expected_test_min = 847
+# 2026-12-18, LOWERED to 842 by W5 of spec c6411128: ProviderModelCatalogTests
+# (11 tests) was deleted with the type it covered, and 6 replace it — a net −5.
+# A floor is lowered ONLY when the tests it counted were deliberately removed
+# with their subject, never because a suite stopped being discovered.
+expected_test_min = 842
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]
