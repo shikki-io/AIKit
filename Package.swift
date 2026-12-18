@@ -140,6 +140,10 @@ let package = Package(
             targets: ["AIKitTestSupport"]
         ),
         .library(
+            name: "AIKitAgentRunner",
+            targets: ["AIKitAgentRunner"]
+        ),
+        .library(
             name: "AIKitImageCompare",
             targets: ["AIKitImageCompare"]
         ),
@@ -157,6 +161,25 @@ let package = Package(
     targets: [
         .target(
             name: "AIKitImageCompare",
+            swiftSettings: swift62Settings
+        ),
+        .target(
+            name: "AIKitAgentRunner",
+            dependencies: [
+                "AIKit",
+                .product(name: "CoreKit", package: "CoreKit"),
+                .product(name: "SwiftMCPCore", package: "SwiftMCP"),
+            ],
+            swiftSettings: swift62Settings
+        ),
+        .testTarget(
+            name: "AIKitAgentRunnerTests",
+            dependencies: [
+                "AIKitAgentRunner",
+                "AIKit",
+                .product(name: "CoreKit", package: "CoreKit"),
+                .product(name: "SwiftMCPCore", package: "SwiftMCP"),
+            ],
             swiftSettings: swift62Settings
         ),
         .testTarget(
