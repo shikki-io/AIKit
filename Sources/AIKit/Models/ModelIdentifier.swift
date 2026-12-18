@@ -4,7 +4,7 @@ import Foundation
 public struct ModelIdentifier: Sendable, Codable, Hashable {
     /// Provider key, e.g. "lmstudio", "ollama", a ``ModelHub``, "openai".
     public var provider: String
-    /// Model ID within the provider, e.g. "nvidia/nemotron-3-nano-4b" or "gpt-5.4-mini".
+    /// Model ID within the provider, exactly as the operator declared it.
     public var modelId: String
 
     public init(provider: String, modelId: String) {
