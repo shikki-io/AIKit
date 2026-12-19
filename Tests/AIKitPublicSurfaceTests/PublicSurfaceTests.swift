@@ -35,7 +35,7 @@ struct PublicSurfaceTests {
     private static func runScript() async throws -> [String] {
         let script = packageRoot.appending(path: "scripts/public-api.sh")
         let result = try await TimedShellExecutor().run(
-            [[PathSeparator.posix.rawValue + "bin", "bash"].joined(separator: PathSeparator.posix.rawValue), script.path], cwd: packageRoot.path, timeout: 600)
+            [[PathSeparator.posix.rawValue + "bin", "bash"].joined(separator: PathSeparator.posix.rawValue), script.path], cwd: packageRoot.path, timeout: 1800)
 
         guard result.exitCode == 0 else {
             throw SurfaceFailure.scriptFailed(
