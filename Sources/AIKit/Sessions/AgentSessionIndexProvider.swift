@@ -8,7 +8,7 @@ import Foundation
 // MARK: - AgentSessionIndexProvider
 //
 // Provider-agnostic session-store abstraction (PR #1401 review, moved out of
-// the claude-specific file on the second review pass). FINAL HOME: the AIKit
+// the file specific to one provider on the second review pass). FINAL HOME: the AIKit
 // with the extraction epic (plan 34bd228b); parked in ShiKit/Agent/ (the
 // provider-resolution area, next to LaunchProviderResolver) until then.
 
