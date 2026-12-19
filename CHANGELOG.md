@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased): the hard-coded model catalog is gone
+## 1.0.0 (2026-12-19): the hard-coded model catalog is gone
 
 **Breaking.** `ProviderModelCatalog`, `AnthropicFamily` and `HistoricalAnthropicId` are deleted. AIKit now declares no model id and no alias anywhere: a model is data the operator writes, and `AIModelRegistry` resolves it (BR-MD-01, BR-MD-08).
 
@@ -8,6 +8,7 @@
 - **`ModelAliasMap(registry:)`** — a CLI-subprocess provider takes its aliases from the declared models instead of a list travelling beside them. `ProviderConfig.CLISubprocess(binary:argsTemplate:defaultModel:registry:env:cwd:)` is the registry-fed path; the dictionary-fed init stays for a settings row that still carries `model_aliases`.
 - **The literal ratchet now walks the whole of `Sources/AIKit`**, not the three registry files, and it strips the declared `AIProviderID` raw values first — so `claude-code` stays a provider kind while `claude-opus-5-5` is a model id that may not be written here.
 - **Version.** This is 1.0.0, not 0.14.0: a consumer pinned `from: "0.13.0"` must not absorb a deletion silently, and on a 0.x that pin would have done exactly that.
+- **CI.** The macOS jobs take one of the Mac's build slots and skip scopes already green at the same commit; the public-surface test allows 30 minutes for a cold build.
 
 ## 0.13.0 (2026-12-18): AIKitAgentRunner, the loop a host runs an agent with
 
