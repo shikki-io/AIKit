@@ -33,7 +33,7 @@ struct PublicSurfaceTests {
     private static let rendered = Task { try await runScript() }
 
     private static func runScript() async throws -> [String] {
-        let script = packageRoot.appending(path: "scripts/public-api.sh")
+        let script = packageRoot.appending(path: "scripts").appending(path: "public-api.sh")
         let result = try await TimedShellExecutor().run(
             [[PathSeparator.posix.rawValue + "bin", "bash"].joined(separator: PathSeparator.posix.rawValue), script.path], cwd: packageRoot.path, timeout: 1800)
 
