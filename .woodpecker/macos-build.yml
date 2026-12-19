@@ -103,6 +103,9 @@ steps:
   # instead of a silent exit 0, and each scope's `expected_test_min` is the
   # floor it is held to.
   #
+  # `mac-gate.sh` runs the command in one of the Mac's two build slots. REUSE_GREEN=1 leaves out, on a
+  # pull request only, the scopes already green at this exact commit in this Mac's kagami history.
+  #
   # Comma-separated and not `--all`: see the header. `AIKitLive` and
   # `AIKitVoiceLive` are the two declared scopes deliberately absent, both
   # `pre_pr_default = false`, and `CIScopeCoverageTests` fails if this list
@@ -112,7 +115,7 @@ steps:
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - export PATH="$$(pwd)/bin:$$PATH"
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AIKitAgentRunner,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" REUSE_GREEN=1 scripts/ci/mac-gate.sh kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AIKitAgentRunner,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
     depends_on: [kagami-cli]
 
   # The MLX half and the public-surface ratchet, after the cheap scopes: both
@@ -131,11 +134,12 @@ steps:
   # (MLX, MLXNN, MLXRandom), so it shares the Metal compile the other two pay
   # for instead of forcing a second one in the cheap lane.
   # AIKIT_MLX_TESTS=1 runs the tests that need the Metal library and the real DINOv2 weights, which download once
-  # (88 MB) into the agent user's home and are cached afterwards. Without it they skip and the scope still reads green.
+  # (88 MB) into the agent user's home and are cached afterwards. Without it they skip and the scope still reads green,
+  # so this step never sets REUSE_GREEN: a green recorded without that variable proves nothing here.
   kagami-mlx:
     image: bash
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - export PATH="$$(pwd)/bin:$$PATH"
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" AIKIT_MLX_TESTS=1 kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" AIKIT_MLX_TESTS=1 scripts/ci/mac-gate.sh kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
     depends_on: [kagami-gate]
