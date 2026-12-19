@@ -55,6 +55,27 @@
             self.cwd = cwd
         }
 
+        /// Build a config whose aliases come from the operator's declared models.
+        ///
+        /// This is the registry-fed path: no alias list travels beside the model table.
+        init(
+            binary: String,
+            argsTemplate: [String],
+            defaultModel: String,
+            registry: AIModelRegistry,
+            env: [String: String] = [:],
+            cwd: String? = nil
+        ) throws(AIModelRegistryError) {
+            self.init(
+                binary: binary,
+                argsTemplate: argsTemplate,
+                defaultModel: defaultModel,
+                modelAliases: try ModelAliasMap(registry: registry),
+                env: env,
+                cwd: cwd
+            )
+        }
+
         /// Parse a TOML-shaped table.
         init(dictionary: [String: JSONValue]) throws {
             if case .string(let kind) = dictionary["kind"],
