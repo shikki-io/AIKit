@@ -1,4 +1,5 @@
 import AIKit
+import CoreKit
 import Foundation
 import MLX
 
@@ -124,8 +125,12 @@ actor MLXInProcessProvider: AIProvider {
     func complete(request: AIRequest) async throws -> AIResponse {
         let startTime = ContinuousClock.now
         var content = ""
+        var collected: [AIToolCall] = []
         for try await chunk in try await stream(request: request) {
             content += chunk.delta
+            if let toolCalls = chunk.toolCalls {
+                collected += toolCalls
+            }
         }
         let elapsed = startTime.duration(to: .now)
         let latencyMs = elapsed.wholeMilliseconds
@@ -135,6 +140,7 @@ actor MLXInProcessProvider: AIProvider {
             model: modelName,
             tokensUsed: TokenUsage(prompt: nil, completion: nil),
             latencyMs: latencyMs,
+            toolCalls: collected.isEmpty ? nil : collected,
             providerID: id
         )
     }
@@ -293,7 +299,10 @@ struct MLXContainerSession: MLXModelSession {
         let task = Task {
             do {
                 let input = try await container.prepare(
-                    input: UserInput(chat: Self.turns(for: request))
+                    input: UserInput(
+                        chat: Self.turns(for: request),
+                        tools: Self.toolSpecs(for: request.tools)
+                    )
                 )
                 for await event in try await container.generate(
                     input: input,
@@ -306,8 +315,13 @@ struct MLXContainerSession: MLXModelSession {
                         }
                     case .info:
                         continue
-                    case .toolCall:
-                        continue
+                    case .toolCall(let call):
+                        continuation.yield(
+                            AIChunk(
+                                delta: "",
+                                toolCalls: [Self.aiToolCall(from: call)]
+                            )
+                        )
                     case .rejectedToolCall, .reasoning, .steering:
                         continue
                     }
@@ -334,6 +348,70 @@ struct MLXContainerSession: MLXModelSession {
         #else
             false
         #endif
+    }
+
+    private static func sendable(_ value: CoreKit.JSONValue) -> any Sendable {
+        switch value {
+        case .null:
+            return "null"
+        case .bool(let bool):
+            return bool
+        case .integer(let int):
+            return int
+        case .double(let double):
+            return double
+        case .string(let string):
+            return string
+        case .array(let array):
+            return array.map { sendable($0) }
+        case .object(let object):
+            return object.mapValues { sendable($0) }
+        }
+    }
+
+    /// Convert AIKit tools into the OpenAI-shaped specs MLX expects.
+    static func toolSpecs(for tools: [AITool]?) -> [ToolSpec]? {
+        guard let tools, !tools.isEmpty else { return nil }
+
+        return tools.map { tool in
+            let schema: [String: any Sendable]
+            do {
+                let decoded = try JSONCodec().decode(
+                    [String: CoreKit.JSONValue].self,
+                    from: Data(tool.parametersSchema.utf8)
+                )
+                schema = decoded.mapValues { sendable($0) }
+            } catch {
+                schema = [
+                    "type": "object",
+                    "properties": [String: any Sendable](),
+                ]
+            }
+
+            let function: [String: any Sendable] = [
+                "name": tool.name,
+                "description": tool.description,
+                "parameters": schema,
+            ]
+            return ["type": "function", "function": function]
+        }
+    }
+
+    /// Convert an MLX tool call into the AIKit representation.
+    static func aiToolCall(from call: ToolCall) -> AIToolCall {
+        let arguments: String
+        do {
+            let data = try JSONCodec().encode(call.function.arguments)
+            arguments = String(bytes: data, encoding: .utf8) ?? "{}"
+        } catch {
+            arguments = "{}"
+        }
+
+        return AIToolCall(
+            id: call.id,
+            name: call.function.name,
+            arguments: arguments
+        )
     }
 
     /// Map a request onto MLX's chat turns.

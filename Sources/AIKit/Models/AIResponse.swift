@@ -170,9 +170,11 @@ public struct TokenUsage: Sendable, Codable, Equatable {
 public struct AIChunk: Sendable {
     public var delta: String
     public var isComplete: Bool
+    public var toolCalls: [AIToolCall]?
 
-    public init(delta: String, isComplete: Bool = false) {
+    public init(delta: String, isComplete: Bool = false, toolCalls: [AIToolCall]? = nil) {
         self.delta = delta
         self.isComplete = isComplete
+        self.toolCalls = toolCalls
     }
 }
