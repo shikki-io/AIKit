@@ -583,13 +583,18 @@ struct LocalSeatLimiterTests {
 struct MLXContainerSessionToolConversionTests {
     @Test("toolSpecs preserves the function name and parameter properties")
     func toolSpecsPreserveFunctionAndProperties() throws {
-        let schema = """
-        {"type":"object","properties":{"status":{"type":"string"},"limit":{"type":"integer"}}}
-        """
+        let schema: [String: MLXLMCommon.JSONValue] = [
+            "type": .string("object"),
+            "properties": .object([
+                "status": .object(["type": .string("string")]),
+                "limit": .object(["type": .string("integer")]),
+            ]),
+        ]
+        let schemaText = String(bytes: try JSONCodec().encode(schema), encoding: .utf8) ?? ""
         let tool = AITool(
             name: "get_plans",
             description: "Get plans",
-            parametersSchema: schema
+            parametersSchema: schemaText
         )
 
         let specs = MLXContainerSession.toolSpecs(for: [tool])
