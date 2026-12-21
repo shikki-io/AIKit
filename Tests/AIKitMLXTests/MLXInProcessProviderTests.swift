@@ -583,7 +583,7 @@ struct LocalSeatLimiterTests {
 struct MLXContainerSessionToolConversionTests {
     @Test("toolSpecs preserves the function name and parameter properties")
     func toolSpecsPreserveFunctionAndProperties() throws {
-        let schema: [String: MLXLMCommon.JSONValue] = [
+        let schema: [String: CoreKit.JSONValue] = [
             "type": .string("object"),
             "properties": .object([
                 "status": .object(["type": .string("string")]),

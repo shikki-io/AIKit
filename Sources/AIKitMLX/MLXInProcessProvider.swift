@@ -350,13 +350,13 @@ struct MLXContainerSession: MLXModelSession {
         #endif
     }
 
-    private static func sendable(_ value: MLXLMCommon.JSONValue) -> any Sendable {
+    private static func sendable(_ value: CoreKit.JSONValue) -> any Sendable {
         switch value {
         case .null:
             return "null"
         case .bool(let bool):
             return bool
-        case .int(let int):
+        case .integer(let int):
             return int
         case .double(let double):
             return double
@@ -377,7 +377,7 @@ struct MLXContainerSession: MLXModelSession {
             let schema: [String: any Sendable]
             do {
                 let decoded = try JSONCodec().decode(
-                    [String: MLXLMCommon.JSONValue].self,
+                    [String: CoreKit.JSONValue].self,
                     from: Data(tool.parametersSchema.utf8)
                 )
                 schema = decoded.mapValues { sendable($0) }
