@@ -616,13 +616,14 @@ struct MLXContainerSessionToolConversionTests {
 
     @Test("aiToolCall preserves the id, name, and JSON arguments")
     func aiToolCallPreservesArguments() throws {
+        let input: [String: any Sendable] = [
+            "status": "in_progress",
+            "limit": 5,
+        ]
         let call = MLXLMCommon.ToolCall(
             function: .init(
                 name: "get_plans",
-                arguments: [
-                    "status": MLXLMCommon.JSONValue.string("in_progress"),
-                    "limit": MLXLMCommon.JSONValue.int(5),
-                ]
+                arguments: input
             ),
             id: "c1"
         )
@@ -631,10 +632,10 @@ struct MLXContainerSessionToolConversionTests {
         #expect(result.id == "c1")
         #expect(result.name == "get_plans")
         let arguments = try JSONCodec().decode(
-            [String: MLXLMCommon.JSONValue].self,
+            [String: CoreKit.JSONValue].self,
             from: Data(result.arguments.utf8)
         )
-        #expect(arguments["status"] == MLXLMCommon.JSONValue.string("in_progress"))
-        #expect(arguments["limit"] == MLXLMCommon.JSONValue.int(5))
+        #expect(arguments["status"] == .string("in_progress"))
+        #expect(arguments["limit"] == .integer(5))
     }
 }
