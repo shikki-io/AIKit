@@ -578,3 +578,58 @@ struct LocalSeatLimiterTests {
         #expect(try await seats.acquire(model: "devstral-24b", sizeBytes: 13_000), "a released seat is reusable")
     }
 }
+
+@Suite("MLXContainerSession tool conversion")
+struct MLXContainerSessionToolConversionTests {
+    @Test("toolSpecs preserves the function name and parameter properties")
+    func toolSpecsPreserveFunctionAndProperties() throws {
+        let schema = """
+        {"type":"object","properties":{"status":{"type":"string"},"limit":{"type":"integer"}}}
+        """
+        let tool = AITool(
+            name: "get_plans",
+            description: "Get plans",
+            parametersSchema: schema
+        )
+
+        let specs = MLXContainerSession.toolSpecs(for: [tool])
+        #expect(specs?.count == 1)
+        let function = specs?.first?["function"] as? [String: any Sendable]
+        #expect(function?["name"] as? String == "get_plans")
+        let parameters = function?["parameters"] as? [String: any Sendable]
+        let properties = parameters?["properties"] as? [String: any Sendable]
+        let propertyNames = properties.map { Set($0.keys) }
+        #expect(propertyNames?.contains("status") == true)
+        #expect(propertyNames?.contains("limit") == true)
+    }
+
+    @Test("toolSpecs returns nil for nil and empty tool lists")
+    func toolSpecsReturnNilForNoTools() {
+        #expect(MLXContainerSession.toolSpecs(for: nil) == nil)
+        #expect(MLXContainerSession.toolSpecs(for: []) == nil)
+    }
+
+    @Test("aiToolCall preserves the id, name, and JSON arguments")
+    func aiToolCallPreservesArguments() throws {
+        let call = MLXLMCommon.ToolCall(
+            function: .init(
+                name: "get_plans",
+                arguments: [
+                    "status": MLXLMCommon.JSONValue.string("in_progress"),
+                    "limit": MLXLMCommon.JSONValue.int(5),
+                ]
+            ),
+            id: "c1"
+        )
+
+        let result = MLXContainerSession.aiToolCall(from: call)
+        #expect(result.id == "c1")
+        #expect(result.name == "get_plans")
+        let arguments = try JSONCodec().decode(
+            [String: MLXLMCommon.JSONValue].self,
+            from: Data(result.arguments.utf8)
+        )
+        #expect(arguments["status"] == MLXLMCommon.JSONValue.string("in_progress"))
+        #expect(arguments["limit"] == MLXLMCommon.JSONValue.int(5))
+    }
+}
