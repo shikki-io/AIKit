@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (2026-12-21): the on-device model uses tools
+
+**Additive.** The public surface only grows; existing callers compile unchanged.
+
+- **Tool specs and tool calls (PR #66).** `AIKitMLX` now passes the request's tools to the model as OpenAI-shaped tool specs (`toolSpecs(for:)`), and returns the model's tool calls: streamed as `AIChunk` values carrying `toolCalls`, and collected into `AIResponse.toolCalls` by `complete()`. Before, MLX dropped tools and tool calls, so a local model could not use tools.
+- **`AIChunk.toolCalls`** — an optional `[AIToolCall]`, the last `init` parameter, defaulting to `nil`. `AIKitPublicAPI.txt` is updated.
+- **JSON types.** AIKit's JSON type is CoreKit's `JSONValue`; `MLXLMCommon.JSONValue` appears only where MLX hands a tool call's arguments to AIKit.
+- **Version.** This is 1.1.0, a minor, because the public surface only grows.
+
 ## 1.0.0 (2026-12-19): the hard-coded model catalog is gone
 
 **Breaking.** `ProviderModelCatalog`, `AnthropicFamily` and `HistoricalAnthropicId` are deleted. AIKit now declares no model id and no alias anywhere: a model is data the operator writes, and `AIModelRegistry` resolves it (BR-MD-01, BR-MD-08).

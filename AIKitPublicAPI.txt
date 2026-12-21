@@ -549,7 +549,7 @@ AIKit  init  AICapabilities.init(_:)
 AIKit  init  AICapabilities.init(arrayLiteral:)
 AIKit  init  AICapabilities.init(from:)
 AIKit  init  AICapabilities.init(rawValue:)
-AIKit  init  AIChunk.init(delta:isComplete:)
+AIKit  init  AIChunk.init(delta:isComplete:toolCalls:)
 AIKit  init  AIInput.init(from:)
 AIKit  init  AIInput.init(kind:data:mimeType:)
 AIKit  init  AIInput.init(kind:source:mimeType:)
@@ -1009,6 +1009,7 @@ AIKit  property  AICapabilities.rawAttachmentValueRepresentation
 AIKit  property  AICapabilities.rawValue
 AIKit  property  AIChunk.delta
 AIKit  property  AIChunk.isComplete
+AIKit  property  AIChunk.toolCalls
 AIKit  property  AIInput.data
 AIKit  property  AIInput.kind
 AIKit  property  AIInput.lessPrettyJson
