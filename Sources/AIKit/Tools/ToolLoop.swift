@@ -20,6 +20,8 @@ public enum ToolLoopError: Error, Equatable, Sendable, LocalizedError {
     case iterationLimit(Int)
     /// The wall clock ran out before the model stopped calling tools.
     case deadlineExceeded(Duration)
+    /// The system prompt and the projected toolset cost more than the run may spend on every turn.
+    case promptBudgetExceeded(characters: Int, budget: Int, tools: Int)
 
     public var errorDescription: String? {
         switch self {
@@ -53,6 +55,15 @@ public enum ToolLoopError: Error, Equatable, Sendable, LocalizedError {
             "The model was still calling tools after \(limit) iterations; the loop stopped (BR-TL-09). Raise the limit or narrow the task."
         case .deadlineExceeded(let limit):
             "The loop did not finish within \(limit); it stopped (BR-TL-09). Raise the wall clock or narrow the task."
+        case .promptBudgetExceeded(let characters, let budget, let tools):
+            """
+            The system prompt and \(tools) projected tool(s) cost \(characters) characters and this run may spend \
+            \(budget). Every turn re-sends the whole prefix, so this is refused before the first one rather than \
+            paid repeatedly. Remedy: narrow the toolset with ToolGrant.only(_:) or ToolGrant.clients(_:), or raise \
+            ToolLoopLimits.maxPromptCharacters knowing what the prefill costs. Measured 2026-12-23: binding \
+            shikki-db, shikki-cli and moto whole is 62 tools and ~60,000 characters, and on Qwen 4 35B-A3B a cold \
+            prefill runs about 5.5 s per 1,000 tokens.
+            """
         }
     }
 }
@@ -79,12 +90,6 @@ public struct ToolLoop: Sendable {
     public let tools: [BoundTool]
     private let clients: [String: any MCPToolClient]
     private let routes: [String: String]
-
-    private init(tools: [BoundTool], clients: [String: any MCPToolClient], routes: [String: String]) {
-        self.tools = tools
-        self.clients = clients
-        self.routes = routes
-    }
 
     /// Binds every tool the given clients export.
     public static func bind(clients: [any MCPToolClient]) async throws(ToolLoopError) -> ToolLoop {
