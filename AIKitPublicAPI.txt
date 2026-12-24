@@ -147,6 +147,33 @@
 #    AITool, AIToolCall, AICapabilities, MLXVideoPreset, VideoResolution,
 #    VideoFrameRate, VideoPresetRefusal.
 #
+#    W12 (spec f8a3c2d9) added a PROMPT AND TOOL-RESULT BUDGET to the loop. It
+#    belongs to this door because a budget is a statement about what a provider
+#    may be asked to read, not a new kind of conversation. Each symbol, with why
+#    it is public rather than internal:
+#      * ToolLoopLimits.maxPromptCharacters / .maxToolResultCharacters — the
+#        budget itself. ToolLoopLimits IS the caller's budget value and is
+#        already public; internal fields on it would mean the budget cannot be
+#        set by the caller who pays for it. Both carry defaults, so every
+#        existing `ToolLoopLimits(maxIterations:wallClock:)` call site still
+#        compiles — the allowlist loses that memberwise rendering, not the API.
+#      * ToolLoopError.promptBudgetExceeded(characters:budget:tools:) — a
+#        refusal the caller must tell apart from an iteration or wall-clock
+#        limit, carrying the three figures needed to act (what it cost, what was
+#        allowed, which tools made it up). An error case a caller cannot read is
+#        a silent failure, the argument BR-AIL-22 already made for rejections.
+#      * TrimmedText and .text / .wasTrimmed / .originalCharacterCount /
+#        .trimming(_:to:note:) / .toolResultNote(dropped:total:) — trimming must
+#        be VISIBLE. Internal would hand the caller a shortened string with no
+#        way to tell a trimmed result from a genuinely short one, which is the
+#        same silent skip. shikki renders `wasTrimmed` and the original cost to
+#        the operator, and the two type methods are what make a trim and its
+#        note one rule rather than each consumer inventing its own wording.
+#      * ToolProjection.characterCount — what the projected toolset costs. The
+#        budget is checked against exactly this number, so a caller sizing its
+#        own toolset must read the same figure the loop uses; internal would
+#        force every consumer to re-derive it and drift from the check.
+#
 # AIKitMLX exports its family registration and nothing else: AIKitMLX.family
 # and AIKitMLX.register(into:store:device:). MLXInProcessProvider,
 # MLXContainerSession, MLXHubDownloader, MLXModelSession, MLXSessionLoader,
@@ -429,6 +456,7 @@ AIKit  enum.case  ToolLoopError.discoveryFailed(client:reason:)
 AIKit  enum.case  ToolLoopError.duplicateClientID(_:)
 AIKit  enum.case  ToolLoopError.iterationLimit(_:)
 AIKit  enum.case  ToolLoopError.noTools(clients:)
+AIKit  enum.case  ToolLoopError.promptBudgetExceeded(characters:budget:tools:)
 AIKit  enum.case  ToolLoopError.unknownTool(name:available:)
 AIKit  enum.case  ToolLoopTerminalReason.configurationFailure
 AIKit  enum.case  ToolLoopTerminalReason.iterationBudgetSpent
@@ -538,6 +566,7 @@ AIKit  func.op  ToolLoopTerminalReason.!=(_:_:)
 AIKit  func.op  ToolProjection.!=(_:_:)
 AIKit  func.op  ToolProjectionWarning.!=(_:_:)
 AIKit  func.op  TranslationDecision.!=(_:_:)
+AIKit  func.op  TrimmedText.!=(_:_:)
 AIKit  func.op  UsageContext.!=(_:_:)
 AIKit  func.op  VideoFrameRate.!=(_:_:)
 AIKit  func.op  VideoPresetRefusal.!=(_:_:)
@@ -687,7 +716,7 @@ AIKit  init  TokenUsage.init(from:)
 AIKit  init  TokenUsage.init(prompt:completion:)
 AIKit  init  ToolGrant.init(permits:)
 AIKit  init  ToolJournalEntry.init(from:)
-AIKit  init  ToolLoopLimits.init(maxIterations:wallClock:)
+AIKit  init  ToolLoopLimits.init(maxIterations:wallClock:maxPromptCharacters:maxToolResultCharacters:)
 AIKit  init  ToolLoopTerminalReason.init(classifying:)
 AIKit  init  ToolLoopTerminalReason.init(from:)
 AIKit  init  ToolLoopTerminalReason.init(rawValue:)
@@ -1442,6 +1471,8 @@ AIKit  property  ToolLoopError.helpAnchor
 AIKit  property  ToolLoopError.localizedDescription
 AIKit  property  ToolLoopError.recoverySuggestion
 AIKit  property  ToolLoopLimits.maxIterations
+AIKit  property  ToolLoopLimits.maxPromptCharacters
+AIKit  property  ToolLoopLimits.maxToolResultCharacters
 AIKit  property  ToolLoopLimits.wallClock
 AIKit  property  ToolLoopResult.iterations
 AIKit  property  ToolLoopResult.messages
@@ -1451,6 +1482,7 @@ AIKit  property  ToolLoopTerminalReason.hashValue
 AIKit  property  ToolLoopTerminalReason.lessPrettyJson
 AIKit  property  ToolLoopTerminalReason.prettyJson
 AIKit  property  ToolLoopTerminalReason.rawAttachmentValueRepresentation
+AIKit  property  ToolProjection.characterCount
 AIKit  property  ToolProjection.functions
 AIKit  property  ToolProjection.tools
 AIKit  property  ToolProjection.warnings
@@ -1458,6 +1490,9 @@ AIKit  property  ToolProjectionWarning.clientID
 AIKit  property  ToolProjectionWarning.description
 AIKit  property  ToolProjectionWarning.reason
 AIKit  property  ToolProjectionWarning.tool
+AIKit  property  TrimmedText.originalCharacterCount
+AIKit  property  TrimmedText.text
+AIKit  property  TrimmedText.wasTrimmed
 AIKit  property  UsageContext.app
 AIKit  property  UsageContext.inputLanguage
 AIKit  property  UsageContext.lessPrettyJson
@@ -1553,6 +1588,7 @@ AIKit  struct  ToolLoopLimits
 AIKit  struct  ToolLoopResult
 AIKit  struct  ToolProjection
 AIKit  struct  ToolProjectionWarning
+AIKit  struct  TrimmedText
 AIKit  struct  UsageContext
 AIKit  struct  VisionDatabaseFile
 AIKit  type.method  AICapabilities.makeFromRawAttachmentValue(_:)
@@ -1607,6 +1643,8 @@ AIKit  type.method  ToolJournalEntry.files(in:)
 AIKit  type.method  ToolLoop.bind(clients:)
 AIKit  type.method  ToolLoopTerminalReason.makeFromRawAttachmentValue(_:)
 AIKit  type.method  ToolProjection.project(_:grant:)
+AIKit  type.method  TrimmedText.toolResultNote(dropped:total:)
+AIKit  type.method  TrimmedText.trimming(_:to:note:)
 AIKit  type.method  VideoFrameRate.makeFromRawAttachmentValue(_:)
 AIKit  type.method  VideoResolution.makeFromRawAttachmentValue(_:)
 AIKit  type.property  AICapabilities.embedding
