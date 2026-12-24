@@ -886,6 +886,11 @@ AIKit  method  HostPlatform.compactJSON(using:)
 AIKit  method  HostPlatform.encode(to:)
 AIKit  method  HostPlatform.hash(into:)
 AIKit  method  HostPlatform.prettyJSON(using:)
+# InProcessMCPToolClient.call(_:) is NOT AIKit's door: it is SwiftMCP's own generic
+# `call<Contract: MCPToolContract>(_:)`, a public extension on MCPToolClient added in
+# SwiftMCP 0.15.0 (MCPToolClient+Typed.swift). Every public conformer surfaces it and no
+# conformer can withdraw it, so it enters the allowlist with the protocol, not by choice.
+AIKit  method  InProcessMCPToolClient.call(_:)
 AIKit  method  InProcessMCPToolClient.call(tool:arguments:)
 AIKit  method  InProcessMCPToolClient.describe(tool:)
 AIKit  method  InProcessMCPToolClient.listTools()

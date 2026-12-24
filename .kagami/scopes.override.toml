@@ -221,7 +221,7 @@ timeout_seconds = 300
 # (11 tests) was deleted with the type it covered, and 6 replace it — a net −5.
 # A floor is lowered ONLY when the tests it counted were deliberately removed
 # with their subject, never because a suite stopped being discovered.
-expected_test_min = 851
+expected_test_min = 852
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]
