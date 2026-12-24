@@ -1704,3 +1704,17 @@ AIKit  typealias  PerformanceHistoryDocument.Document
 AIKitMLX  enum  AIKitMLX
 AIKitMLX  type.method  AIKitMLX.register(into:store:device:downloadPlanner:downloadConsent:)
 AIKitMLX  type.property  AIKitMLX.family
+# The MLX load path is public from 1.2.1. MLXLMCommon 3.33's `loadModelContainer` requires a
+# `TokenizerLoader` on EVERY overload, including the local-directory one, so a consumer had no
+# route around these two and `#hubDownloader()` cannot compile outside (it imports a HuggingFace
+# module swift-transformers 1.4.0 does not ship). `TransformersTokenizerLoader` gets an explicit
+# `public init()`: the implicit one is internal, and without it the promotion is unusable.
+AIKitMLX  init  MLXHubDownloader.init(store:planner:consent:index:transfer:onHashProgress:)
+AIKitMLX  init  TransformersTokenizerLoader.init()
+AIKitMLX  method  MLXHubDownloader.download(id:revision:matching:useLatest:progressHandler:)
+AIKitMLX  method  TransformersTokenizerLoader.load(from:)
+AIKitMLX  struct  MLXHubDownloader
+AIKitMLX  struct  TransformersTokenizerLoader
+AIKitMLX  typealias  MLXHubDownloader.FileIndex
+AIKitMLX  typealias  MLXHubDownloader.FileTransfer
+AIKitMLX  typealias  MLXHubDownloader.HashProgress
