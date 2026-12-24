@@ -4,15 +4,15 @@ import MLXLMCommon
 import Tokenizers
 
 /// `MLXLMCommon.Downloader` backed by AIKit's one model root and its checksums.
-public struct MLXHubDownloader: Downloader {
+struct MLXHubDownloader: Downloader {
 
     /// Everything the hub says a repository contains, with each file's
     /// published checksum.
-    public typealias FileIndex =
+    typealias FileIndex =
         @Sendable (_ repository: String, _ revision: String) async throws -> [ModelFile]
 
     /// Move one file's bytes to `destination`, reporting `(written, total)`.
-    public typealias FileTransfer =
+    typealias FileTransfer =
         @Sendable (
             _ repository: String,
             _ revision: String,
@@ -22,7 +22,7 @@ public struct MLXHubDownloader: Downloader {
         ) async throws -> Void
 
     /// Told `(file path, bytes hashed, bytes total)` while a file is verified.
-    public typealias HashProgress = @Sendable (String, Int64, Int64) -> Void
+    typealias HashProgress = @Sendable (String, Int64, Int64) -> Void
 
     private let store: ModelStore
     private let planner: ModelDownloadPlanner
@@ -32,7 +32,7 @@ public struct MLXHubDownloader: Downloader {
     private let onHashProgress: HashProgress?
 
     /// - Parameters:
-    public init(
+    init(
         store: ModelStore,
         planner: ModelDownloadPlanner = ModelDownloadPlanner(),
         consent: ModelDownloadConsent = .none,
@@ -61,7 +61,7 @@ public struct MLXHubDownloader: Downloader {
     }
 
     /// The local directory holding every file of `id` that `patterns` selects.
-    public func download(
+    func download(
         id: String,
         revision: String?,
         matching patterns: [String],
@@ -192,14 +192,10 @@ extension ModelStore.Receipt {
 }
 
 /// `MLXLMCommon.TokenizerLoader` over swift-transformers' `AutoTokenizer`.
-public struct TransformersTokenizerLoader: TokenizerLoader {
-
-    /// The implicit memberwise initialiser is internal, so without this a public struct is
-    /// unconstructible by the consumers this promotion exists for.
-    public init() {}
+struct TransformersTokenizerLoader: TokenizerLoader {
 
     /// Load the tokenizer from a model directory.
-    public func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
+    func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
         let upstream = try await Tokenizers.AutoTokenizer.from(modelFolder: directory)
         return TransformersTokenizerBridge(upstream)
     }
