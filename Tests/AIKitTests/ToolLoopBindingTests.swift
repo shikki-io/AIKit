@@ -56,6 +56,31 @@ private struct SuspendingMCPToolClient: MCPToolClient {
     }
 }
 
+/// The same suspending client, as an ACTOR rather than a struct.
+///
+/// Every client in these tests is a struct, and so every call to `listTools()` is a direct call. The real transports
+/// are actors, so each call is a cross-actor hop through an existential. Measured 2026-12-24: `ToolLoop.bind` over
+/// two real stdio clients failed while a task group of the same shape, over the same two clients, succeeded — the
+/// actor hop is the one variable those runs did not share.
+private actor SuspendingActorMCPToolClient: MCPToolClient {
+    nonisolated let id: String
+    private let declared: [MCPToolDescriptor]
+
+    init(id: String, tools: [MCPToolDescriptor]) {
+        self.id = id
+        self.declared = tools
+    }
+
+    func listTools() async throws -> [MCPToolDescriptor] {
+        try await Task.sleep(for: .milliseconds(20))
+        return declared
+    }
+
+    func call(tool name: String, arguments: JSONValue?) async throws -> JSONValue {
+        ToolResultBuilder.success("stub result")
+    }
+}
+
 // MARK: - Fixtures
 
 /// A tool with no declared input schema — the common shape of an MCP export.
@@ -145,6 +170,23 @@ struct ToolLoopBindingTests {
             Only the clients whose discovery answered are bound. Every existing multi-client test uses a client that \
             never suspends, so a lost answer could not show: a real server's answer arrives on a later hop, and the \
             slot keeps the "never asked" the pre-fill put there — reported as the WRONG client refusing.
+            """)
+    }
+
+    @Test("T-TL-01c: ACTOR clients whose discovery suspends all bind, not only the first")
+    func actorClientsThatSuspendAllBind() async throws {
+        let loop = try await ToolLoop.bind(clients: [
+            SuspendingActorMCPToolClient(id: "shikki-db", tools: [stubTool("shi_spec_get")]),
+            SuspendingActorMCPToolClient(id: "shikki-cli", tools: [stubTool("shi_describe_command")]),
+            SuspendingActorMCPToolClient(id: "moto", tools: [stubTool("moto_search")]),
+        ])
+
+        #expect(
+            loop.tools.map(\.name).sorted() == ["moto_search", "shi_describe_command", "shi_spec_get"],
+            """
+            A real transport is an actor, so discovery is a cross-actor hop through an existential rather than a \
+            direct call. Against the live shikki-db, shikki-cli and moto servers, binding any two failed with the \
+            SECOND client reported as "never asked" while each bound alone — so this is the shape that matters.
             """)
     }
 
