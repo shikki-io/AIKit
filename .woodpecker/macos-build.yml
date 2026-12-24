@@ -149,6 +149,15 @@ steps:
   # the only evidence. `generic/platform=` builds without a simulator runtime,
   # which is what lets a CI agent prove the SDK path compiles at all.
   #
+  # The real HOME and the build slot, both for the reason the header already
+  # gives. The local backend hands each step a HOME under /var/folders, and a
+  # sandbox HOME has no git credentials — so xcodebuild could not clone the
+  # PRIVATE shikki-plugin-api and died at dependency resolution without ever
+  # reaching a compiler (pipeline 185, exit 74). The kagami steps escape it with
+  # the same dscl lookup. `mac-gate.sh` is here for the other half of that
+  # incident: this step ran outside the slot, concurrent with kagami-gate, and
+  # AIKitAll then blew its 900 s cap at 966 s. It serialises behind the gate now.
+  #
   # This is deliberately a BUILD and not a test run: tvOS and visionOS have no
   # simulator booted here, and a build that links the whole package is what
   # catches the real hazard — a target reaching for Process, subprocess
@@ -164,6 +173,6 @@ steps:
     image: bash
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
-      - xcodebuild -scheme AIKit -destination 'generic/platform=tvOS' build
-      - xcodebuild -scheme AIKit -destination 'generic/platform=visionOS' build
-    depends_on: [kagami-cli]
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh xcodebuild -scheme AIKit -destination 'generic/platform=tvOS' build
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh xcodebuild -scheme AIKit -destination 'generic/platform=visionOS' build
+    depends_on: [kagami-gate]
