@@ -5,14 +5,31 @@ import SwiftMCPCore
 
 // MARK: - ToolLoopLimits
 
-/// How far one run may go (BR-TL-09). Both numbers are injected so a caller sizes the loop for its model and device.
+/// How far one run may go (BR-TL-09), and what it may spend on context. Every number is injected so a caller sizes
+/// the loop for its model and device.
+///
+/// The two character limits exist because a local model pays for context in wall-clock seconds, not in money.
+/// Measured 2026-12-23 on Qwen 4 35B-A3B: a 24,050-character prompt took 33.1 s to first token cold against 1.8 s
+/// once the server had the prefix cached, so prefill costs roughly 5.5 s per 1,000 tokens. The prefix is re-sent on
+/// every turn, and one oversized tool result poisons every turn after it.
 public struct ToolLoopLimits: Sendable, Equatable {
     public var maxIterations: Int
     public var wallClock: Duration
+    /// The most the system prompt and the projected toolset may cost together, checked before the first turn.
+    public var maxPromptCharacters: Int
+    /// The most one tool result may add to the conversation before it is trimmed.
+    public var maxToolResultCharacters: Int
 
-    public init(maxIterations: Int = 8, wallClock: Duration = .seconds(300)) {
+    public init(
+        maxIterations: Int = 8,
+        wallClock: Duration = .seconds(300),
+        maxPromptCharacters: Int = 8_000,
+        maxToolResultCharacters: Int = 4_000
+    ) {
         self.maxIterations = maxIterations
         self.wallClock = wallClock
+        self.maxPromptCharacters = maxPromptCharacters
+        self.maxToolResultCharacters = maxToolResultCharacters
     }
 }
 
@@ -55,19 +72,22 @@ extension ToolLoop {
         guard !projection.tools.isEmpty else {
             throw ToolLoopError.noTools(clients: Set(tools.map(\.clientID)).sorted())
         }
+        let prompt = projection.characterCount + (request.systemPrompt?.count ?? 0)
+        guard prompt <= limits.maxPromptCharacters else {
+            throw ToolLoopError.promptBudgetExceeded(
+                characters: prompt, budget: limits.maxPromptCharacters, tools: projection.tools.count)
+        }
         return try await withThrowingTaskGroup(of: ToolLoopResult?.self) { group in
             group.addTask {
                 try await self.turns(
-                    request: request, provider: provider, projection: projection, maxIterations: limits.maxIterations,
-                    journal: journal)
+                    request: request, provider: provider, projection: projection, limits: limits, journal: journal)
             }
             group.addTask {
                 try await Task.sleep(for: limits.wallClock)
                 return nil
             }
             defer { group.cancelAll() }
-            guard let first = try await group.next() else { throw ToolLoopError.deadlineExceeded(limits.wallClock) }
-            guard let result = first else { throw ToolLoopError.deadlineExceeded(limits.wallClock) }
+            guard let first = try await group.next(), let result = first else { throw ToolLoopError.deadlineExceeded(limits.wallClock) }
             return result
         }
     }
@@ -76,9 +96,10 @@ extension ToolLoop {
         request: AIRequest,
         provider: any AIProvider,
         projection: ToolProjection,
-        maxIterations: Int,
+        limits: ToolLoopLimits,
         journal: any RepositoryProtocol<String, ToolJournalEntry>
     ) async throws -> ToolLoopResult {
+        let maxIterations = limits.maxIterations
         var messages = request.messages
         var calls = 0
         for iteration in 1...max(1, maxIterations) {
@@ -103,7 +124,11 @@ extension ToolLoop {
                 } catch {
                     Self.logger.warning("tool journal could not record \(outcome.entry.id): \(error)")
                 }
-                messages.append(AIMessage(role: .tool, content: outcome.entry.result, toolCallId: call.id))
+                let carried = TrimmedText.trimming(
+                    outcome.entry.result,
+                    to: limits.maxToolResultCharacters,
+                    note: TrimmedText.toolResultNote)
+                messages.append(AIMessage(role: .tool, content: carried.text, toolCallId: call.id))
                 calls += 1
             }
         }
@@ -149,11 +174,28 @@ extension ToolLoop {
         return try JSONCodec().decode(JSONValue.self, from: Data(trimmed.utf8))
     }
 
+    /// A reply carrying no content blocks, as the text a model reads.
+    ///
+    /// A server may answer with any JSON, and then the JSON itself is the answer. Encoding a value that was just
+    /// decoded cannot fail in practice, so the failure is reported rather than passed off as an empty string: a
+    /// model given "" cannot tell an empty answer from one that could not be read.
+    private static func jsonText(of reply: JSONValue) -> String {
+        do {
+            let encoded = try JSONCodec().encode(reply)
+            guard let text = String(bytes: encoded, encoding: .utf8) else {
+                return "[the server's reply is not UTF-8 text]"
+            }
+            return text
+        } catch {
+            return "[the server's reply could not be read back as JSON: \(error)]"
+        }
+    }
+
     /// A tool's reply as the text a model reads, and whether the server reported it as an error.
     static func read(_ reply: JSONValue) -> (text: String, isError: Bool) {
         let failed = reply["isError"]?.boolValue ?? false
         guard let blocks = reply["content"]?.arrayValue else {
-            return ((try? JSONCodec().encode(reply)).flatMap { String(bytes: $0, encoding: .utf8) } ?? "", failed)
+            return (jsonText(of: reply), failed)
         }
         let text = blocks.map { block -> String in
             if block["type"]?.stringValue == "text", let text = block["text"]?.stringValue { return text }

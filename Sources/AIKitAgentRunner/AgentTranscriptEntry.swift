@@ -1,3 +1,4 @@
+import AIKit
 import Foundation
 
 /// One line of what an agent run did: the prompt, each answer, each tool call and what came back.
@@ -27,9 +28,13 @@ public struct AgentTranscriptEntry: Sendable, Codable, Equatable {
         self.at = at
     }
 
+    /// Cuts an over-long detail through AIKit's one trimmer, keeping this entry's own wording.
+    ///
+    /// A transcript entry and a tool result carried into a model's context are cut for different reasons and say
+    /// different things about it, but there is one mechanism: ``TrimmedText``.
     static func truncated(_ text: String) -> String {
-        guard text.count > maxDetailCharacters else { return text }
-        let dropped = text.count - maxDetailCharacters
-        return String(text.prefix(maxDetailCharacters)) + "\n… truncated \(dropped) characters"
+        TrimmedText.trimming(text, to: maxDetailCharacters) { dropped, _ in
+            "\n… truncated \(dropped) characters"
+        }.text
     }
 }

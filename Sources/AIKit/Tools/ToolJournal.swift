@@ -17,7 +17,11 @@ public struct ToolJournalEntry: Sendable, Codable, Equatable, Identifiable {
     public let clientID: String?
     /// The arguments exactly as the model wrote them.
     public let arguments: String
-    /// What went back to the model as the tool's result.
+    /// The tool's result in full, whatever the conversation carried.
+    ///
+    /// The journal is evidence and the conversation is context, and since W12 of spec f8a3c2d9 they can differ: a
+    /// result longer than ``ToolLoopLimits/maxToolResultCharacters`` is trimmed on its way into `messages` so it
+    /// cannot crowd out a local model's window, and is recorded here whole so the trim loses nothing auditable.
     public let result: String
     public let isError: Bool
     public let durationMs: Int

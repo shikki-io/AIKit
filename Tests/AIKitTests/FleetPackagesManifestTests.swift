@@ -20,13 +20,13 @@ struct FleetPackagesManifestTests {
 
     /// RAISED with a measurement, which is the only reason a floor in this table ever moves. `git ls-remote --tags` on
     /// each canonical URL: NetKit `v3.2.0` and CoreKit `0.19.0` (2026-11-14), ShellKit `v0.13.0` (2026-12-11, the first
-    /// release on Swift 6.2).
+    /// release on Swift 6.2), SwiftMCP `0.15.0` (2026-12-24, the release that first carries `MCPStdioToolClient`).
     static let requirements: [Requirement] = [
         Requirement(identity: "netkit", url: "https://github.com/obyw-one/NetKit.git", floor: "3.3.0"),
         Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.23.0"),
         Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.15.0"),
         Requirement(identity: "tomlkit", url: "https://github.com/LebJe/TOMLKit.git", floor: "0.6.0"),
-        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.11.0"),
+        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.15.0"),
     ]
 
     private static let packageRoot = TestPackagePaths.packageRoot()

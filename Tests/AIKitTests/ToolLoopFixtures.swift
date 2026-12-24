@@ -70,3 +70,18 @@ actor ScriptedProvider: AIProvider {
             providerID: "scripted")
     }
 }
+
+/// A real `MCPTool` whose answer is far larger than a local model's context can absorb.
+///
+/// 36,155 characters is not an arbitrary size: it is the length of the single shikki-db result that the
+/// 2026-12-22 local-model investigation found being appended to a conversation whole.
+struct FloodTool: MCPTool {
+    static let name = "shi_flood"
+    static let description = "Answers with far more text than a context can hold."
+    static let floodCharacterCount = 36_155
+    static let inputSchema: JSONValue = MCPToolDescriptor.emptyObjectSchema
+
+    func handle(_ params: JSONValue?, context: MCPContext) async throws -> JSONValue {
+        ToolResultBuilder.success(String(repeating: "A", count: Self.floodCharacterCount))
+    }
+}
