@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.2.0 (2026-12-24): the agent loop budgets its prompt and trims its tool results
+
+**Additive.** The public surface only grows; existing callers compile unchanged.
+
+> **Read before adopting: `ToolLoop.bind` binds only ONE MCP client in a RELEASE build.**
+> In a debug build it binds many (measured: 62 tools across three clients = 49 shikki-mcp
+> + 7 `shi mcp-serve` + 6 `moto mcp-serve`). In `-c release` every multi-client
+> combination fails, and `discover` loses every task-group answer after the first, then
+> blames a client with "the client was never asked" — so the client it names is not the
+> one that failed. **This is NOT introduced here:** it reproduces against the released
+> **1.1.0** tag with two trivial `InProcessMCPToolClient` structs and none of this
+> release's code, and #69 does not touch `discover`. The mechanism inside the optimised
+> build is not identified. 1.2.0 is simply the first release to ADVERTISE the loop, which
+> is why it is called out here rather than left in the issue tracker. A host binding a
+> single MCP client is unaffected.
+
+- **A prompt budget and trimmed tool results in `ToolLoop` (PR #69).** The tool prefix is
+  budgeted and tool results are trimmed, so a long tool output can no longer crowd out the
+  conversation it was fetched for.
+- **The W12 budget symbols enter the public allowlist** with their documented shapes;
+  `AIKitPublicAPI.txt` is updated.
+- **SwiftMCP floor -> 0.15.0**, which ships the stdio tool client.
+- **A regression test pins multi-client binding when discovery suspends** — it passes in
+  debug, which is the configuration every kagami scope runs.
+- **Version.** This is 1.2.0, a minor, because the public surface only grows.
+
+### A gate gap this release exposes, worth more than the bug
+
+Every kagami scope runs **debug**; every shipped artefact is **release**. AIKit has 22
+green multi-client binding tests and a shipped loop that cannot bind two clients in the
+configuration users get. This class of defect is invisible to the gate by construction,
+and the gap is fleet-wide rather than AIKit's. Whatever fixes the binding defect should
+bring at least one release-configuration test with it.
+
 ## 1.1.0 (2026-12-21): the on-device model uses tools
 
 **Additive.** The public surface only grows; existing callers compile unchanged.
