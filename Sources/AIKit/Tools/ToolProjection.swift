@@ -61,6 +61,15 @@ public struct ToolProjection: Sendable, Equatable {
     /// The array a request carries.
     public var functions: [AITool] { tools.map(\.function) }
 
+    /// What this projection costs in a request, in characters: every name, description and schema it carries.
+    ///
+    /// Characters rather than tokens because a tokeniser is not available here and a token count would be a guess
+    /// presented as a measurement; the working conversion for the local models in use is about four to one. This is
+    /// re-sent on every turn of a run, so it is the figure that decides whether a local model is usable at all.
+    public var characterCount: Int {
+        functions.reduce(0) { $0 + $1.name.count + $1.description.count + $1.parametersSchema.count }
+    }
+
     /// The tool the model's `wireName` call names.
     public func resolve(wireName: String) -> ProjectedTool? {
         tools.first { $0.wireName == wireName }

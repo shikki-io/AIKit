@@ -36,6 +36,26 @@ private struct StubMCPToolClient: MCPToolClient {
     }
 }
 
+/// A client whose discovery genuinely suspends, as every real transport's does.
+///
+/// ``StubMCPToolClient`` and ``InProcessMCPToolClient`` both answer without ever suspending, so every existing
+/// multi-client binding test runs its task group to completion on one hop. Measured against the real `shikki-mcp`,
+/// `shi mcp-serve` and `moto mcp-serve` on 2026-12-24, binding two clients failed while each bound alone — so the
+/// suspension, not the server, is the condition the tests were missing.
+private struct SuspendingMCPToolClient: MCPToolClient {
+    let id: String
+    var tools: [MCPToolDescriptor] = []
+
+    func listTools() async throws -> [MCPToolDescriptor] {
+        try await Task.sleep(for: .milliseconds(20))
+        return tools
+    }
+
+    func call(tool name: String, arguments: JSONValue?) async throws -> JSONValue {
+        ToolResultBuilder.success("stub result")
+    }
+}
+
 // MARK: - Fixtures
 
 /// A tool with no declared input schema — the common shape of an MCP export.
@@ -109,6 +129,23 @@ struct ToolLoopBindingTests {
                 "shikki-db", "shikki-db", "shikki-cli", "shikki-chat", "shikki-chat",
             ]
         )
+    }
+
+    @Test("T-TL-01b: discovery that SUSPENDS still binds every client, not only the first")
+    func discoveryThatSuspendsBindsEveryClient() async throws {
+        let loop = try await ToolLoop.bind(clients: [
+            SuspendingMCPToolClient(id: "shikki-db", tools: [stubTool("shi_spec_get")]),
+            SuspendingMCPToolClient(id: "shikki-cli", tools: [stubTool("shi_describe_command")]),
+            SuspendingMCPToolClient(id: "moto", tools: [stubTool("moto_search")]),
+        ])
+
+        #expect(
+            loop.tools.map(\.name).sorted() == ["moto_search", "shi_describe_command", "shi_spec_get"],
+            """
+            Only the clients whose discovery answered are bound. Every existing multi-client test uses a client that \
+            never suspends, so a lost answer could not show: a real server's answer arrives on a later hop, and the \
+            slot keeps the "never asked" the pre-fill put there — reported as the WRONG client refusing.
+            """)
     }
 
     @Test("T-TL-01: the loop binds real in-process tools, through the client's own discovery")
