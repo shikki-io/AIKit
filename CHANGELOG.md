@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.0 (2026-12-24): a journal entry a consumer can construct
+
+**Additive.** The public surface grows by one initialiser; existing callers compile unchanged.
+
+### Added
+
+- **`ToolJournalEntry`'s memberwise initialiser is public** (#72). A public type whose memberwise init is internal cannot be built by anyone outside AIKit, so the type was readable and not writable — `init(from:)` was already public, so a consumer could decode one and never construct one.
+
+  This is why the release is **1.3.0 and not 1.2.1**: adding a public initialiser is new public API, and under semver a patch adds none. It was first cut as a patch and corrected before tagging.
+
+### Changed
+
+- **The MLX load path stays internal.** `MLXHubDownloader` and `TransformersTokenizerLoader`, with their `FileIndex` / `FileTransfer` / `HashProgress` typealiases, inits and methods, were briefly promoted to public on this branch and are reverted. `AIKitPublicSurface` pins `AIKitMLX` to exactly three exports — `AIKitMLX`, `register(into:store:device:downloadPlanner:downloadConsent:)` and `family` — as a deliberate boundary under BR-AIL-21, not a budget to spend.
+
+  The promotion answered a real report: `shikki-client` could not satisfy MLXLMCommon 3.33, which requires a `TokenizerLoader` on *every* `loadModelContainer` overload, and `#hubDownloader()` is no escape because it imports a `HuggingFace` module swift-transformers 1.4.0 does not ship. But the client did not solve it by consuming these types — `ShikkiAppKit/Engine/MLXHubBridge.swift` re-implements the path locally against MLXLMCommon. A sweep of shikki, shikki-client, shikki-chat-mcp and the workspaces found **zero** compile-time consumers; every match is inside a doc comment.
+
+  Whether a later release should expose the load path so that duplicate can be deleted, or whether the local bridge is the sanctioned shape, is an open design question filed as backlog `8656cd2f`. It is deliberately not settled by this release.
+
+### Evidence
+
+Gated at `164b15cf9`: `AIKitPublicSurface` 4/4, `AIKitAll` 853/853, 0 failed, 0 build failures.
+
 ## 1.2.0 (2026-12-24): the agent loop budgets its prompt and trims its tool results
 
 **Additive.** The public surface only grows; existing callers compile unchanged.
