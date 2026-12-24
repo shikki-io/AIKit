@@ -115,7 +115,7 @@ steps:
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - export PATH="$$(pwd)/bin:$$PATH"
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" REUSE_GREEN=1 scripts/ci/mac-gate.sh kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AIKitAgentRunner,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver --strict
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" REUSE_GREEN=1 scripts/ci/mac-gate.sh kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AIKitAgentRunner,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver,AIKitApplePlatforms --strict
     depends_on: [kagami-cli]
 
   # The MLX half and the public-surface ratchet, after the cheap scopes: both
@@ -143,3 +143,27 @@ steps:
       - export PATH="$$(pwd)/bin:$$PATH"
       - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" AIKIT_MLX_TESTS=1 scripts/ci/mac-gate.sh kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
     depends_on: [kagami-gate]
+
+  # The platforms the manifest declares but no step had ever built. W2 of spec
+  # f8a3c2d9: a declaration is a promise, and until this step the promise was
+  # the only evidence. `generic/platform=` builds without a simulator runtime,
+  # which is what lets a CI agent prove the SDK path compiles at all.
+  #
+  # This is deliberately a BUILD and not a test run: tvOS and visionOS have no
+  # simulator booted here, and a build that links the whole package is what
+  # catches the real hazard — a target reaching for Process, subprocess
+  # FileHandle or AppKit, none of which exist on either platform.
+  #
+  # Folded into this file rather than a new `build-apple.yml`, which is the
+  # filename the spec's file list names. A second Apple pipeline doubles the
+  # surface where a "runs only on release/*" gap can hide, and this repo has
+  # already paid for one of those: `musl-cross-build` carried that restriction,
+  # so the static-Linux build failed on every release ever cut while develop
+  # stayed green. Read the spec as naming the outcome, not the filename.
+  apple-platforms:
+    image: bash
+    commands:
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - xcodebuild -scheme AIKit -destination 'generic/platform=tvOS' build
+      - xcodebuild -scheme AIKit -destination 'generic/platform=visionOS' build
+    depends_on: [kagami-cli]

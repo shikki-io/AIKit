@@ -74,6 +74,12 @@ let mlxTargets: [Target] =
             ],
             swiftSettings: swift62Settings
         ),
+        // WHY: a consumer LINKS the public surface, which is what checks the platform declarations above.
+        .target(
+            name: "AIKitConsumer",
+            dependencies: ["AIKit", .product(name: "CoreKit", package: "CoreKit")],
+            path: "Sources/AIKitConsumer"
+        ),
         .testTarget(
             name: "AIKitMLXTests",
             dependencies: [
@@ -129,6 +135,9 @@ let package = Package(
     platforms: [
         .macOS(.v14),
         .iOS(.v17),
+        // WHY: the floors shikki-chat-mcp and shikki-client already ship, so a client embedding both does not have to raise either.
+        .tvOS(.v18),
+        .visionOS(.v2),
     ],
     products: [
         .library(
