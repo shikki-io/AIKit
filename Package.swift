@@ -78,7 +78,8 @@ let mlxTargets: [Target] =
         .target(
             name: "AIKitConsumer",
             dependencies: ["AIKit", .product(name: "CoreKit", package: "CoreKit")],
-            path: "Sources/AIKitConsumer"
+            path: "Sources/AIKitConsumer",
+            swiftSettings: swift62Settings
         ),
         .testTarget(
             name: "AIKitMLXTests",
