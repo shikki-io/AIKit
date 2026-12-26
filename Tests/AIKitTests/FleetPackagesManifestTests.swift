@@ -23,12 +23,16 @@ struct FleetPackagesManifestTests {
     /// release on Swift 6.2), SwiftMCP `0.15.0` (2026-12-24, the release that first carries `MCPStdioToolClient`),
     /// NetKit `v3.5.0` (2026-12-25, "one lock primitive for the fleet" — the newest release at the time of the
     /// bump, confirmed with `gh release list --repo obyw-one/NetKit`, not merely the next version number).
+    /// RAISED 2026-12-26, each confirmed the NEWEST release with `gh release list --repo <owner>/<repo>`, which is the
+    /// fleet rule ("from: the latest release", not merely a higher number): CoreKit `0.25.0` (2026-12-25, tracked-work
+    /// facts plane + five deprecations cleared), ShellKit `v0.19.0` (2026-12-26), SwiftMCP `0.19.0` (2026-12-26, one
+    /// schema derivation reachable without being a tool).
     static let requirements: [Requirement] = [
         Requirement(identity: "netkit", url: "https://github.com/obyw-one/NetKit.git", floor: "3.5.0"),
-        Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.23.0"),
-        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.15.0"),
+        Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.25.0"),
+        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.19.0"),
         Requirement(identity: "tomlkit", url: "https://github.com/LebJe/TOMLKit.git", floor: "0.6.0"),
-        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.15.0"),
+        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.19.0"),
     ]
 
     private static let packageRoot = TestPackagePaths.packageRoot()
