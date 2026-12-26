@@ -341,10 +341,15 @@ public struct ModelDownloadPlanner: Sendable {
 
     /// Bytes the volume holding `url` reports available for important usage.
     /// nil is "unknown" (logged when the read fails), never counted as enough or as too little.
+    ///
+    /// tvOS is Darwin but has no `volumeAvailableCapacityForImportantUsageKey`, so a plain
+    /// `canImport(Darwin)` test compiles everywhere except there — which is why the platform went
+    /// undeclared rather than declared-and-broken. It takes the portable key, which answers a slightly
+    /// more pessimistic number: capacity without the purgeable space the OS would reclaim under pressure.
     public static func availableCapacity(at url: URL) -> Int64? {
         let probe = nearestExistingAncestor(of: url)
         do {
-            #if canImport(Darwin)
+            #if canImport(Darwin) && !os(tvOS)
             let values = try probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
             return values.volumeAvailableCapacityForImportantUsage
             #else
