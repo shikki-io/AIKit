@@ -210,6 +210,10 @@
 # share — a protocol requirement and its default implementation, or two
 # overloads — carries its mangled USR in brackets, the only thing that always
 # tells them apart.
+# InProcessMCPToolClient.call(_:) is NOT AIKit's door: it is SwiftMCP's own generic
+# `call<Contract: MCPToolContract>(_:)`, a public extension on MCPToolClient added in
+# SwiftMCP 0.15.0 (MCPToolClient+Typed.swift). Every public conformer surfaces it and no
+# conformer can withdraw it, so it enters the allowlist with the protocol, not by choice.
 
 AIKit  class  AIProviderRepository
 AIKit  class  BudgetLedger
@@ -887,10 +891,6 @@ AIKit  method  HostPlatform.compactJSON(using:)
 AIKit  method  HostPlatform.encode(to:)
 AIKit  method  HostPlatform.hash(into:)
 AIKit  method  HostPlatform.prettyJSON(using:)
-# InProcessMCPToolClient.call(_:) is NOT AIKit's door: it is SwiftMCP's own generic
-# `call<Contract: MCPToolContract>(_:)`, a public extension on MCPToolClient added in
-# SwiftMCP 0.15.0 (MCPToolClient+Typed.swift). Every public conformer surfaces it and no
-# conformer can withdraw it, so it enters the allowlist with the protocol, not by choice.
 AIKit  method  InProcessMCPToolClient.call(_:)
 AIKit  method  InProcessMCPToolClient.call(tool:arguments:)
 AIKit  method  InProcessMCPToolClient.describe(tool:)
@@ -1557,6 +1557,8 @@ AIKit  type.property  AICapabilities.embedding
 AIKit  type.property  AICapabilities.imageGeneration
 AIKit  type.property  AICapabilities.inpainting
 AIKit  type.property  AICapabilities.ocr
+AIKit  type.property  AICapabilities.streamingInput
+AIKit  type.property  AICapabilities.streamingOutput
 AIKit  type.property  AICapabilities.synthesis
 AIKit  type.property  AICapabilities.textGeneration
 AIKit  type.property  AICapabilities.textToVoice

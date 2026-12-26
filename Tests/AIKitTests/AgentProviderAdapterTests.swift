@@ -160,20 +160,20 @@ struct AgentProviderAdapterTests {
         #expect(!adapter.capabilities.contains(.toolUse))
     }
 
-    @Test("streaming falls back to one complete chunk")
-    func streamYieldsTheWholeAnswer() async throws {
+    @Test("streaming is refused, because an agent returns its whole answer at once")
+    func streamIsRefused() async throws {
         let adapter = makeSUT(agent: StubAgent(output: "one shot"))
 
-        var chunks: [AIChunk] = []
-        for try await chunk in try await adapter.stream(
-            request: AIRequest(messages: [AIMessage(role: .user, content: "go")])
-        ) {
-            chunks.append(chunk)
+        // WHY: this test used to assert the opposite — that `stream` yielded one chunk
+        // holding the finished answer. W39 (BR-AIL-26) deleted that, because a caller
+        // cannot tell a fabricated chunk from a model emitting tokens, and this adapter
+        // wraps an agent that hands back a whole string. The refusal is the same idiom
+        // `complete` already uses for media it cannot carry.
+        await #expect(throws: AIKitError.streamingNotSupported) {
+            _ = try await adapter.stream(
+                request: AIRequest(messages: [AIMessage(role: .user, content: "go")])
+            )
         }
-
-        #expect(chunks.count == 1)
-        #expect(chunks.first?.delta == "one shot")
-        #expect(chunks.first?.isComplete == true)
     }
 
     @Test("the adapter is a provider a router can hold")
