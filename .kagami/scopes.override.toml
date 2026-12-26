@@ -221,7 +221,11 @@ timeout_seconds = 300
 # (11 tests) was deleted with the type it covered, and 6 replace it — a net −5.
 # A floor is lowered ONLY when the tests it counted were deliberately removed
 # with their subject, never because a suite stopped being discovered.
-expected_test_min = 853
+# W39 of spec ai-layer-aikit-core-2026-10-31 (BR-AIL-26) adds
+# `StreamingCapabilityTests`, 4 tests: 853 -> 857. The floor is raised in the
+# same commit as the suite because a suite the filter never reaches still
+# reports a green run, and only the floor turns that silence into a failure.
+expected_test_min = 857
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]

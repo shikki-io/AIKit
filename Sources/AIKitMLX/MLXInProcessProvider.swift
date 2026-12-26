@@ -98,7 +98,7 @@ actor MLXInProcessProvider: AIProvider {
         device: DeviceCapability = .current(),
         id: String? = nil,
         displayName: String? = nil,
-        capabilities: AICapabilities = [.textGeneration, .synthesis],
+        capabilities: AICapabilities = [.textGeneration, .synthesis, .streamingOutput],
         downloader: (any Downloader)? = nil,
         loadSession: MLXSessionLoader? = nil,
         seats: LocalSeatLimiter = .shared

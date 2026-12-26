@@ -76,6 +76,11 @@ struct HTTPAIProvider: AIProvider, Sendable {
         if codec.capabilities.tools {
             capabilities.insert(.toolUse)
         }
+        // WHY: the codec already states whether its wire carries a stream, so the
+        // provider's declared capability is derived from it rather than assumed (BR-AIL-26).
+        if codec.capabilities.streaming {
+            capabilities.insert(.streamingOutput)
+        }
         if codec.capabilities.inputKinds.contains(.image) {
             capabilities.insert(.vision)
         }

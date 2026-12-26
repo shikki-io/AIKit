@@ -33,10 +33,22 @@ public protocol AIProvider: Sendable {
 }
 
 /// Default streaming implementation that wraps complete() for providers
-/// that do not support native streaming.
+/// that declare ``AICapabilities/streamingOutput`` without implementing a
+/// native stream.
+///
+/// W39, BR-AIL-26. This used to serve EVERY provider, which made the question
+/// "can this one stream?" unanswerable: a CLI subprocess that buffers a whole
+/// answer and a model emitting tokens both returned a sequence, and only one
+/// of them was streaming. The gate below does not add a capability — it stops
+/// the package claiming one it does not have.
 extension AIProvider {
     @concurrent
     public func stream(request: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error> {
+        // WHY: thrown on the call rather than on first iteration, so a caller that
+        // builds a stream and never iterates still learns the provider cannot stream.
+        guard capabilities.contains(.streamingOutput) else {
+            throw AIKitError.streamingNotSupported
+        }
         let response = try await complete(request: request)
         return AsyncThrowingStream { continuation in
             continuation.yield(AIChunk(delta: response.content, isComplete: true))
