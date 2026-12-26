@@ -125,14 +125,14 @@ struct Swift62ManifestRatchetTests {
         }
 
         #expect(
-            declared == 16,
+            declared == 17,
             """
-            Found \(declared) target declarations, expected 16 (AIKit, \
+            Found \(declared) target declarations, expected 17 (AIKit, \
             AIKitTestSupport, public-api-render, AIKitLiveTests, AIKitTests, \
             AIKitPublicSurfaceTests, AIKitMLX, AIKitMLXTests, AIKitImageCompare, \
             AIKitImageCompareTests, AIKitVision, AIKitVisionTestSupport, \
             AIKitVisionTests, AIKitVisionBenchmarkTests, AIKitAgentRunner, \
-            AIKitAgentRunnerTests). If a target was \
+            AIKitAgentRunnerTests, AIKitConsumer). If a target was \
             added or removed deliberately, change this number WITH the \
             measurement — do not delete the check: a scanner that finds \
             nothing passes forever.
@@ -198,8 +198,14 @@ struct Swift62ManifestRatchetTests {
                     || trimmed.hasPrefix(".visionOS(")
             }
         #expect(
-            declaredPlatforms.count == 2,
-            "Package.swift declares \(declaredPlatforms.count) platforms, expected 2: \(declaredPlatforms)"
+            declaredPlatforms.count == 4,
+            """
+            Package.swift declares \(declaredPlatforms.count) platforms, expected 4: \(declaredPlatforms).
+            Raised from 2 by spec f8a3c2d9 W2, which ADDS tvOS 18 and visionOS 2. The loop above is the \
+            half that still ratchets: it fails if macOS 14 or iOS 17 ever stops being declared, so a \
+            floor cannot be raised to silence a dependency. Adding a platform widens support; raising \
+            one drops devices, and only the second is what this suite was written to stop.
+            """
         )
     }
 
