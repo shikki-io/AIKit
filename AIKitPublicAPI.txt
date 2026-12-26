@@ -71,6 +71,16 @@
 #        `.attempt` bridges a failed branch back to `AIProviderAttempt` so a
 #        caller reports "nobody answered" with the kit's existing error.
 #
+#    W40 (BR-AIL-25) added ONE type, and it belongs to this door because a
+#    caller holds it exactly where it holds any other provider:
+#      * WarmingProvider — any provider with its model made resident before the
+#        first answer. Public because a composition root BUILDS one; everything
+#        it does afterwards is `AIProvider`, and a caller cannot tell it is
+#        wrapped (BR-AIL-24). Its warm-up is a closure rather than a protocol so
+#        the kit gains no second notion of residency: for an LM Studio host it is
+#        `LMStudioProvider.load(model:contextLength:ttl:)`, which already carries
+#        the time-to-live. The once-gate it uses is internal.
+#
 # 3. GET MODELS — the catalogue, the store, and what this device can load.
 #    ModelRegistry, DefaultModelRegistry, ModelFilter, ModelDescriptor,
 #    ModelIdentifier, ModelDomain, ModelFormat, ModelStore, ModelFile,
@@ -732,6 +742,7 @@ AIKit  init  VideoFrameRate.init(rawValue:)
 AIKit  init  VideoResolution.init(from:)
 AIKit  init  VideoResolution.init(rawValue:)
 AIKit  init  VisionDatabaseFile.init()
+AIKit  init  WarmingProvider.init(wrapping:warmUp:)
 AIKit  method  AICLISubprocessOptions.compactJSON(using:)
 AIKit  method  AICLISubprocessOptions.prettyJSON(using:)
 AIKit  method  AICapabilities.compactJSON(using:)
@@ -1029,6 +1040,8 @@ AIKit  method  VideoResolution.encode(to:)
 AIKit  method  VideoResolution.hash(into:)
 AIKit  method  VideoResolution.prettyJSON(using:)
 AIKit  method  VisionDatabaseFile.location()
+AIKit  method  WarmingProvider.complete(request:)
+AIKit  method  WarmingProvider.stream(request:)
 AIKit  property  AICLISubprocessOptions.argsTemplate
 AIKit  property  AICLISubprocessOptions.binary
 AIKit  property  AICLISubprocessOptions.environment
@@ -1418,6 +1431,10 @@ AIKit  property  VideoResolution.height
 AIKit  property  VideoResolution.pixelsPerFrame
 AIKit  property  VideoResolution.rawAttachmentValueRepresentation
 AIKit  property  VideoResolution.width
+AIKit  property  WarmingProvider.capabilities
+AIKit  property  WarmingProvider.displayName
+AIKit  property  WarmingProvider.id
+AIKit  property  WarmingProvider.status
 AIKit  protocol  AIProvider
 AIKit  protocol  AgentProcessTracking
 AIKit  protocol  AgentSessionIndexProvider
@@ -1497,6 +1514,7 @@ AIKit  struct  ToolProjectionWarning
 AIKit  struct  TrimmedText
 AIKit  struct  UsageContext
 AIKit  struct  VisionDatabaseFile
+AIKit  struct  WarmingProvider
 AIKit  type.method  AICapabilities.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIKitEnvKey.makeFromRawAttachmentValue(_:)
 AIKit  type.method  AIKitNode.makeFromRawAttachmentValue(_:)
