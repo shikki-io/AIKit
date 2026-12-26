@@ -501,3 +501,17 @@ module_patterns = ["AIKitAgentRunnerTests"]
 expected_test_min = 8
 timeout_seconds = 300
 description = "AgentLoopRunner: a prompt through a provider and MCP tools under AIKit's tool loop, with the transcript entries and the terminal reason. Run: kagami test --scope AIKitAgentRunner"
+
+[[scopes]]
+# AIKitApplePlatforms — W2 of spec f8a3c2d9. Reads Package.swift and the Apple
+# pipeline as text: the manifest is the claim, and a test that asked the built
+# product which platforms it supports could only ever agree with itself.
+name = "AIKitApplePlatforms"
+language = "swift"
+package_path = "."
+test_target_name = "AIKitTests"
+type_patterns = ["ApplePlatformManifestTests"]
+test_file_patterns = ["**/AIKitTests/ApplePlatformManifestTests.swift"]
+expected_test_min = 4
+timeout_seconds = 600
+description = "AIKit declares tvOS and visionOS, a consumer target links the surface so the declaration is checked rather than asserted, and the Apple pipeline actually builds both. Run: kagami test --scope AIKitApplePlatforms"
