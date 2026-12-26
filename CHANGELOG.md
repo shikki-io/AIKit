@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 (2026-12-26): tvOS and visionOS
+
+**Additive.** Two platforms join the declaration; existing callers compile unchanged.
+
+### Added
+
+- **tvOS and visionOS are declared** (#75). A client embedding AIKit next to shikki-chat-mcp no longer has to raise its own floor or drop a platform. `AIKitConsumer` links the public surface for each platform, and the macOS pipeline builds both destinations with `generic/platform=` (no simulator runtime needed). Scope `AIKitApplePlatforms` (4 tests) proves the declaration.
+
+### Dependencies
+
+- NetKit `from: "3.5.0"` (#76), the latest release; the fleet-manifest test table moves with it.
+
 ## 1.3.0 (2026-12-24): a journal entry a consumer can construct
 
 **Additive.** The public surface grows by one initialiser; existing callers compile unchanged.
