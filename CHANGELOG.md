@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.0 (2026-12-27): prettyJson follows CoreKit
+
+**Source break.** Callers using `prettyJson` or `lessPrettyJson` on an AIKit
+type will not compile until they move to CoreKit's `prettyJSON()`.
+
+### Removed (source break)
+
+- **`prettyJson` and `lessPrettyJson` are no longer re-exported** (#78). They
+  were inherited from CoreKit's `Encodable` extension, which **CoreKit 0.25.0
+  removes**; AIKit re-exported it, so all 50 of its `Codable` types lost both
+  members at once — 100 public symbols, among them `AIRequest`, `AIResponse`,
+  `AIMessage`, `AITool`, `TokenUsage` and `ModelDescriptor`.
+
+  **Migration:** use CoreKit's `prettyJSON()`. The call sites most affected are
+  logging and debugging, where `request.prettyJson` was the common idiom, so the
+  number of touched lines is usually larger than the number of types involved.
+
+  AIKit's own source is unchanged by this release: the surface moved because the
+  dependency floor did.
+
+
 ## 1.4.0 (2026-12-26): tvOS and visionOS
 
 **Additive.** Two platforms join the declaration; existing callers compile unchanged.
