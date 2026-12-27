@@ -63,6 +63,7 @@ extension ProviderRouter {
         providers fallbackProviders: [any AIProvider],
         backends: [String: AIProviderBackend],
         timeout: TimeInterval? = nil,
+        ceiling: (@Sendable () async throws -> Void)? = nil,
         isTimeout: @Sendable (any Error) -> Bool = { AIProviderBackend.isTimeout($0) },
         onSkip: @Sendable (String) -> Void = { _ in }
     ) async throws -> AIResponse {
@@ -95,7 +96,8 @@ extension ProviderRouter {
             }
 
             do {
-                return try await provider.complete(request: request)
+                return try await Self.answer(
+                    from: provider, request: request, timeout: timeout, ceiling: ceiling)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -115,5 +117,57 @@ extension ProviderRouter {
         }
 
         throw AIKitError.allProvidersFailed(attempts)
+    }
+}
+
+extension ProviderRouter {
+
+    /// Thrown when the ceiling ends a call that was still running.
+    public struct CeilingReached: Error, LocalizedError, Equatable {
+        public let providerID: String
+        public let seconds: TimeInterval?
+        public var errorDescription: String? {
+            let bound = seconds.map { "\(Int($0))s" } ?? "the caller's budget"
+            return "\(providerID) did not answer within \(bound)"
+        }
+    }
+
+    /// One provider's answer, ABANDONED if the ceiling arrives first.
+    ///
+    /// W45 checked the deadline only BETWEEN providers, which never interrupts a
+    /// call in flight — a provider that goes quiet hung the caller forever. The
+    /// race is the enforcement; the between-providers check is only an optimisation
+    /// that avoids starting a call there is no time left for.
+    ///
+    /// `ceiling` lets a caller whose budget runs on ITS OWN clock drive the bound:
+    /// shikki's pickup budget is tested with a manual clock, so hardwiring
+    /// `ContinuousClock` here makes that budget untestable and, worse, unenforced.
+    static func answer(
+        from provider: any AIProvider,
+        request: AIRequest,
+        timeout: TimeInterval?,
+        ceiling: (@Sendable () async throws -> Void)?
+    ) async throws -> AIResponse {
+        guard timeout != nil || ceiling != nil else {
+            return try await provider.complete(request: request)
+        }
+        let id = provider.id
+        return try await withThrowingTaskGroup(of: AIResponse?.self) { group in
+            group.addTask { try await provider.complete(request: request) }
+            group.addTask {
+                if let ceiling {
+                    try await ceiling()
+                } else if let timeout {
+                    try await Task.sleep(for: .seconds(timeout))
+                }
+                return nil
+            }
+            defer { group.cancelAll() }
+            while let finished = try await group.next() {
+                if let response = finished { return response }
+                throw CeilingReached(providerID: id, seconds: timeout)
+            }
+            throw CeilingReached(providerID: id, seconds: timeout)
+        }
     }
 }
