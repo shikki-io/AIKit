@@ -42,7 +42,10 @@ public struct AIProviderInventory: Sendable, Equatable {
 /// enumerate" as "I have nothing" would skip every provider that has no model
 /// list, which is the opposite of what the caller asked.
 public protocol AIModelInventory: Sendable {
-    func installedModels() async throws -> [String]?
+    /// - Parameter timeout: a SHORT bound. This is a liveness question, not a
+    ///   generation call: inheriting a provider's request timeout (minutes, on a
+    ///   budgeted path) turns one unreachable host into a hung caller.
+    func installedModels(timeout: TimeInterval) async throws -> [String]?
 }
 
 extension ProviderRouter {
@@ -60,6 +63,7 @@ extension ProviderRouter {
     public func availableProviders(
         _ providers: [any AIProvider],
         models declaredModel: [String: String] = [:],
+        probeTimeout: TimeInterval = 3,
         onSkip: @Sendable (String) -> Void = { _ in }
     ) async -> AIProviderInventory {
         var usable: [String] = []
@@ -72,7 +76,7 @@ extension ProviderRouter {
                 continue
             }
             do {
-                guard let installed = try await inventory.installedModels() else {
+                guard let installed = try await inventory.installedModels(timeout: probeTimeout) else {
                     usable.append(provider.id)      // nil ⇒ not applicable ⇒ kept
                     continue
                 }

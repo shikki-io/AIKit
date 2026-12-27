@@ -227,10 +227,14 @@ struct OpenAIModelRow: Sendable, Codable, Equatable {
 /// property that reads as a constant would surprise every one of them.
 extension HTTPAIProvider: AIModelInventory {
 
-    func installedModels() async throws -> [String]? {
+    func installedModels(timeout: TimeInterval) async throws -> [String]? {
         let address = try entry.serverAddress()
         let endpoint = OpenAIEndPoint.models(address: address, credential: credential)
-        let request = try network.createRequest(endPoint: endpoint)
+        var request = try network.createRequest(endPoint: endpoint)
+        // The probe's own bound, NOT the entry's request timeout: on a budgeted
+        // pickup stage that is the ceiling plus a minute, and an unreachable host
+        // would park the caller for all of it.
+        request.timeoutInterval = timeout
         let reply = try await network.send(request)
         guard 200..<300 ~= reply.status else {
             throw AIKitError.http(

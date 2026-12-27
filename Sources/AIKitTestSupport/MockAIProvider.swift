@@ -160,7 +160,7 @@ extension MockAIProvider: AIModelInventory {
 
     /// Answers ``installedModelsResult``, or throws ``inventoryFailure``.
     /// Defaults to `nil` so an existing test's mock stays usable without change.
-    public func installedModels() async throws -> [String]? {
+    public func installedModels(timeout: TimeInterval) async throws -> [String]? {
         if let inventoryFailure { throw inventoryFailure }
         return installedModelsResult
     }
