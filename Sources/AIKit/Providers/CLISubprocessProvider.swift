@@ -118,27 +118,43 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
 
         enum SubprocessError: Error, Sendable, Equatable {
             /// The CLI process exited with a non-zero status.
-            case nonZeroExit(providerID: AIProviderID, exitCode: Int32, stderr: String)
+            case nonZeroExit(providerID: String, exitCode: Int32, stderr: String)
             /// The CLI process exceeded `timeout` and was killed.
-            case timeout(providerID: AIProviderID, limit: TimeInterval)
+            case timeout(providerID: String, limit: TimeInterval)
             /// `Process.run` failed (binary missing, permissions, etc.).
-            case launchFailed(providerID: AIProviderID, reason: String)
+            case launchFailed(providerID: String, reason: String)
             /// The ledger refused the run because the provider's monthly budget
             /// is already exhausted.
-            case budgetExhausted(providerID: AIProviderID, spent: Int, cap: Int)
+            case budgetExhausted(providerID: String, spent: Int, cap: Int)
         }
 
-        /// Stable id of the provider being fronted. Used for ledger accounting
-        /// and error attribution.
-        let providerID: AIProviderID
+        /// The routing id this run is ACCOUNTED against, when there is one.
+        ///
+        /// `nil` for an operator-defined CLI whose id is not a routing id. Such
+        /// a provider still runs; it is simply not metered, and `run` says so
+        /// rather than charging the wrong budget.
+        let providerID: AIProviderID?
+
+        /// The provider's own id, exactly as the settings row spells it.
+        let entryID: String
 
         /// ``AgentProviding/id`` — the routing id's own spelling, so a failed attempt in a `FallbackProviderChain`
         /// names this CLI rather than the type that ran it.
-        var id: String { providerID.rawValue }
+        var id: String { entryID }
 
-        /// Binary + fixed arguments. The prompt is passed on stdin, so no prompt-shaped placeholder is required in
-        /// `arguments`.
+        /// Binary + fixed arguments.
+        ///
+        /// With `.stdin` delivery these carry no prompt: it is piped. With
+        /// `.argv` the prompt is ALREADY rendered into this array by the
+        /// factory, the only place that knows the template.
         let arguments: [String]
+
+        /// How the prompt reaches the child: piped, or already in `arguments`.
+        ///
+        /// Most CLIs read a piped prompt. Some — `claude -p <prompt>` among
+        /// them — take it as an argument, and ignore a piped one, which shows
+        /// up as an empty answer rather than as a misuse.
+        let promptDelivery: AICLIPromptDelivery
 
         /// Working directory for the child process (nil = inherit).
         let workingDirectory: String?
@@ -153,8 +169,12 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
 
         /// Create a provider.
         init(
-            providerID: AIProviderID,
+            providerID: AIProviderID?,
+            /// Defaults to the routing id's spelling, so a metered provider
+            /// needs no second name for the same thing.
+            entryID: String? = nil,
             arguments: [String],
+            promptDelivery: AICLIPromptDelivery = .stdin,
             executor: any ShellExecutorProtocol = TimedShellExecutor(),
             ledger: BudgetLedger? = nil,
             workingDirectory: String? = nil,
@@ -165,7 +185,12 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
         ) {
             precondition(!arguments.isEmpty, "CLISubprocessProvider requires at least the binary name in `arguments`")
             self.providerID = providerID
+            precondition(
+                entryID != nil || providerID != nil,
+                "CLISubprocessProvider needs an id: a routing id, an entry id, or both")
+            self.entryID = entryID ?? providerID!.rawValue
             self.arguments = arguments
+            self.promptDelivery = promptDelivery
             self.executor = executor
             self.ledger = ledger
             self.workingDirectory = workingDirectory
@@ -175,7 +200,7 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
         }
 
         func run(prompt: String, timeout: TimeInterval) async throws -> String {
-            if let ledger {
+            if let ledger, let providerID {
                 return try await ledger.withSlot(for: providerID) { _ in
                     try await runSubprocess(prompt: prompt, timeout: timeout, ledger: ledger)
                 }
@@ -191,18 +216,23 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
             let result: ShellCommandResult
             do {
                 result = try await executor.run(
-                    arguments,
+                    promptDelivery == .argv
+                        ? arguments.map {
+                            $0.replacingOccurrences(
+                                of: AICLIPromptDelivery.promptToken, with: prompt)
+                        }
+                        : arguments,
                     cwd: workingDirectory,
                     env: environment.isEmpty ? nil : environment,
                     timeout: timeout,
-                    stdin: Data(prompt.utf8)
+                    stdin: promptDelivery == .stdin ? Data(prompt.utf8) : nil
                 )
             } catch ShellError.timeout(_, let limit) {
-                throw SubprocessError.timeout(providerID: providerID, limit: limit)
+                throw SubprocessError.timeout(providerID: entryID, limit: limit)
             } catch ShellError.launchFailed(_, let underlying) {
-                throw SubprocessError.launchFailed(providerID: providerID, reason: underlying)
+                throw SubprocessError.launchFailed(providerID: entryID, reason: underlying)
             } catch {
-                throw SubprocessError.launchFailed(providerID: providerID, reason: String(describing: error))
+                throw SubprocessError.launchFailed(providerID: entryID, reason: String(describing: error))
             }
 
             guard result.exitCode == 0 else {
@@ -210,20 +240,20 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
                 logger.error(
                     "CLI subprocess non-zero exit",
                     metadata: [
-                        "provider": "\(providerID.rawValue)",
+                        "provider": "\(entryID)",
                         "exit_code": "\(result.exitCode)",
                         "stderr_preview": "\(String(stderr.prefix(200)))",
                     ]
                 )
                 throw SubprocessError.nonZeroExit(
-                    providerID: providerID,
+                    providerID: entryID,
                     exitCode: result.exitCode,
                     stderr: stderr
                 )
             }
 
             let output = result.stdoutString
-            if let ledger {
+            if let ledger, let providerID {
                 let (tokensIn, tokensOut) = tokenEstimator(prompt, output)
                 await ledger.deduct(providerID: providerID, totalTokens: tokensIn + tokensOut)
             }

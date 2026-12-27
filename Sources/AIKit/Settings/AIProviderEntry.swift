@@ -138,6 +138,44 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
     }
 
     /// Decodes one row, VALIDATING its address as it goes (BR-AIL-18).
+
+    /// The row's address, validated against what the family can reach.
+    ///
+    /// Extracted from `init(from:)` unchanged: an HTTP family requires an
+    /// address and an on-host family must not carry one. It lives here so the
+    /// decoder stays within its complexity budget — the rules are the same.
+    private static func decodeAddress(
+        from container: KeyedDecodingContainer<CodingKeys>,
+        family: AIProviderFamily,
+        kind: String,
+        id: String,
+        file: String
+    ) throws -> AIServerAddress? {
+        guard let text = try container.decodeIfPresent(String.self, forKey: .address) else {
+            guard !family.isHTTP else {
+                throw AIKitError.settings(
+                    file: file,
+                    entry: id,
+                    reason: "family '\(kind)' is reached over HTTP and the row names no address"
+                )
+            }
+            return nil
+        }
+        guard family.isHTTP else {
+            throw AIKitError.settings(
+                file: file,
+                entry: id,
+                reason: "family '\(kind)' runs on this host and names an address ('\(text)'). "
+                    + "Drop the address, or write an HTTP family."
+            )
+        }
+        do {
+            return try AIServerAddress(validating: text)
+        } catch {
+            throw AIKitError.settings(file: file, entry: id, reason: error.localizedDescription)
+        }
+    }
+
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let file = Self.fileName(in: decoder)
@@ -154,30 +192,8 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         }
 
         let address: AIServerAddress?
-        if let text = try container.decodeIfPresent(String.self, forKey: .address) {
-            guard family.isHTTP else {
-                throw AIKitError.settings(
-                    file: file,
-                    entry: id,
-                    reason: "family '\(kind)' runs on this host and names an address ('\(text)'). "
-                        + "Drop the address, or write an HTTP family."
-                )
-            }
-            do {
-                address = try AIServerAddress(validating: text)
-            } catch {
-                throw AIKitError.settings(file: file, entry: id, reason: error.localizedDescription)
-            }
-        } else {
-            guard !family.isHTTP else {
-                throw AIKitError.settings(
-                    file: file,
-                    entry: id,
-                    reason: "family '\(kind)' is reached over HTTP and the row names no address"
-                )
-            }
-            address = nil
-        }
+        address = try Self.decodeAddress(
+            from: container, family: family, kind: kind, id: id, file: file)
 
         let options: AIProviderOptions
         if family.carriesCLIOptions {
@@ -317,7 +333,8 @@ public struct AICLISubprocessOptions: Sendable, Equatable, Codable {
 
     /// The binary to spawn, looked up on `PATH`.
     public let binary: String
-    /// Arguments, with `{prompt}` and `{model}` placeholders (``ArgsTemplate``).
+    /// Arguments, with `{model}` always substituted and `{prompt}` only when
+    /// ``promptDelivery`` is `.argv` (``ArgsTemplate``).
     public let argsTemplate: [String]
     /// Short-name to canonical-id map (``ModelAliasMap``).
     public let modelAliases: [String: String]
@@ -325,6 +342,8 @@ public struct AICLISubprocessOptions: Sendable, Equatable, Codable {
     public let environment: [String: String]
     /// Working directory for the child; nil inherits the caller's.
     public let workingDirectory: String?
+    /// Where the prompt goes: piped on stdin (default), or into `argsTemplate`.
+    public let promptDelivery: AICLIPromptDelivery
 
     enum CodingKeys: String, CodingKey {
         case binary
@@ -332,6 +351,7 @@ public struct AICLISubprocessOptions: Sendable, Equatable, Codable {
         case modelAliases = "model_aliases"
         case environment = "env"
         case workingDirectory = "cwd"
+        case promptDelivery = "prompt_delivery"
     }
 
     public init(
@@ -339,13 +359,15 @@ public struct AICLISubprocessOptions: Sendable, Equatable, Codable {
         argsTemplate: [String] = [],
         modelAliases: [String: String] = [:],
         environment: [String: String] = [:],
-        workingDirectory: String? = nil
+        workingDirectory: String? = nil,
+        promptDelivery: AICLIPromptDelivery = .stdin
     ) {
         self.binary = binary
         self.argsTemplate = argsTemplate
         self.modelAliases = modelAliases
         self.environment = environment
         self.workingDirectory = workingDirectory
+        self.promptDelivery = promptDelivery
     }
 
     public init(from decoder: any Decoder) throws {
@@ -364,7 +386,9 @@ public struct AICLISubprocessOptions: Sendable, Equatable, Codable {
             argsTemplate: try container.decodeIfPresent([String].self, forKey: .argsTemplate) ?? [],
             modelAliases: try container.decodeIfPresent([String: String].self, forKey: .modelAliases) ?? [:],
             environment: try container.decodeIfPresent([String: String].self, forKey: .environment) ?? [:],
-            workingDirectory: try container.decodeIfPresent(String.self, forKey: .workingDirectory)
+            workingDirectory: try container.decodeIfPresent(String.self, forKey: .workingDirectory),
+            promptDelivery: try container.decodeIfPresent(
+                AICLIPromptDelivery.self, forKey: .promptDelivery) ?? .stdin
         )
     }
 }
