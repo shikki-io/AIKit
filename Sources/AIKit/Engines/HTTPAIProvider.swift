@@ -1,3 +1,4 @@
+import CoreKit
 import Foundation
 import NetKit
 
@@ -202,5 +203,40 @@ struct HTTPAIProvider: AIProvider, Sendable {
 
     private static func milliseconds(since start: ContinuousClock.Instant) -> Int {
         start.duration(to: .now).wholeMilliseconds
+    }
+}
+
+// MARK: - Inventory
+
+/// The OpenAI `/v1/models` envelope: `{"data": [{"id": "..."}]}`. At file scope
+/// beside `LMStudioModelsReply`, which answers the same question for its host.
+struct OpenAIModelsReply: Sendable, Codable, Equatable {
+    let data: [OpenAIModelRow]
+}
+
+/// One row of that envelope. Only the id is read: the rest varies by host.
+struct OpenAIModelRow: Sendable, Codable, Equatable {
+    let id: String
+}
+
+/// What the host actually holds, asked over the OpenAI-compatible `/v1/models`
+/// that LM Studio, Ollama, mlx-lm and llama.cpp all serve.
+///
+/// Deliberately NOT folded into ``status``, which answers `.ready` without a
+/// request: callers treat `status` as free, and a network round trip behind a
+/// property that reads as a constant would surprise every one of them.
+extension HTTPAIProvider: AIModelInventory {
+
+    func installedModels() async throws -> [String]? {
+        let address = try entry.serverAddress()
+        let endpoint = OpenAIEndPoint.models(address: address, credential: credential)
+        let request = try network.createRequest(endPoint: endpoint)
+        let reply = try await network.send(request)
+        guard 200..<300 ~= reply.status else {
+            throw AIKitError.http(
+                status: reply.status, body: reply.text,
+                target: AIRequestTarget(entry: entry, address: address, route: endpoint.path))
+        }
+        return try JSONCodec().decode(OpenAIModelsReply.self, from: reply.body).data.map(\OpenAIModelRow.id)
     }
 }
