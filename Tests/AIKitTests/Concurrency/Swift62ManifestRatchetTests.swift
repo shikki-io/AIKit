@@ -342,10 +342,10 @@ struct Swift62ManifestRatchetTests {
         }
 
         #expect(
-            checked == 9,
+            checked == 10,
             """
-            Scanned \(checked) heavy async requirements, expected 9 \
-            (AIProvider.complete/stream, ModelRegistry x5, \
+            Scanned \(checked) heavy async requirements, expected 10 \
+            (AIProvider.complete/stream/warmUp, ModelRegistry x5, \
             RuntimeEngine.loadModel/unloadModel). A requirement was added or \
             removed: re-measure and change this number, and do NOT lower it to \
             make the suite pass — the count is what stops the scanner from \

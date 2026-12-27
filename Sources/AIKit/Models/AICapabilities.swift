@@ -39,4 +39,9 @@ public struct AICapabilities: OptionSet, Sendable, Codable, Hashable {
     /// independent: a speech model may take a live microphone and answer once,
     /// and a chat model takes a whole prompt and answers token by token.
     public static let streamingInput  = AICapabilities(rawValue: 1 << 13)
+    /// The host can be asked to hold a model resident before it is used.
+    /// Declared, never assumed — a provider that cannot warm says so, and a
+    /// caller that asked for a warm model is told rather than silently served
+    /// a cold one.
+    public static let warmUp          = AICapabilities(rawValue: 1 << 14)
 }

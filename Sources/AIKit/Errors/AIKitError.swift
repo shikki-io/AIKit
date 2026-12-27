@@ -8,6 +8,7 @@ public enum AIKitError: Error, LocalizedError, Equatable {
     case engineUnavailable(String)
     case requestFailed(String)
     case streamingNotSupported
+    case warmUpNotSupported
     /// Every provider in a fallback list was tried and none answered.
     case allProvidersFailed([AIProviderAttempt])
 
@@ -62,6 +63,8 @@ public enum AIKitError: Error, LocalizedError, Equatable {
             "Request failed: \(reason)"
         case .streamingNotSupported:
             "Streaming is not supported by this provider"
+        case .warmUpNotSupported:
+            "Holding a model resident is not supported by this provider"
         case .allProvidersFailed(let attempts):
             AIProviderAttempt.summary(of: attempts)
         case .invalidServerAddress(let value, let reason):
@@ -195,7 +198,7 @@ public enum FallbackEligibility {
             .invalidServerAddress, .settings,
             .downloadFailed,
             .insufficientSpace, .downloadNeedsConsent,
-            .streamingNotSupported,
+            .streamingNotSupported, .warmUpNotSupported,
             .allProvidersFailed:
             return false
         }

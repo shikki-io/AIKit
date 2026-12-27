@@ -81,6 +81,18 @@
 #        `LMStudioProvider.load(model:contextLength:ttl:)`, which already carries
 #        the time-to-live. The once-gate it uses is internal.
 #
+# WARM-UP (W42 of the ai-layer epic). Holding a model resident is a declared
+# capability with a public door, not an internal favour.
+#   AICapabilities.warmUp            — the host can be asked to hold a model
+#   AIProvider.warmUp(model:ttl:)    — the door; default REFUSES, so a provider
+#                                      that advertises the flag must implement it
+#   AIKitError.warmUpNotSupported    — the refusal, rather than a silent no-op
+#   WarmingProvider.warmUp(model:ttl:) — forwards, so composition keeps the door
+# WHY IT IS PUBLIC: LMStudioProvider.load(model:contextLength:ttl:) already did
+# this, but both the type and the method are internal. shikki could not reach
+# them and grew LocalModelWarmup / WarmingLocalProvider instead. Per decision
+# de4653c7 AIKit is the ONE entry point, so the answer is to open the door here,
+# never to bless a second implementation there.
 # 3. GET MODELS — the catalogue, the store, and what this device can load.
 #    ModelRegistry, DefaultModelRegistry, ModelFilter, ModelDescriptor,
 #    ModelIdentifier, ModelDomain, ModelFormat, ModelStore, ModelFile,
@@ -306,6 +318,7 @@ AIKit  enum.case  AIKitError.settings(file:entry:reason:)
 AIKit  enum.case  AIKitError.streamLineTooLong(cap:target:)
 AIKit  enum.case  AIKitError.streamingNotSupported
 AIKit  enum.case  AIKitError.unsupported(field:family:)
+AIKit  enum.case  AIKitError.warmUpNotSupported
 AIKit  enum.case  AIKitNode.history
 AIKit  enum.case  AIKitNode.models
 AIKit  enum.case  AIKitNode.scratch
@@ -806,6 +819,8 @@ AIKit  method  AIOutput.prettyJSON(using:)
 AIKit  method  AIProvider.complete(request:)
 AIKit  method  AIProvider.stream(request:)  [s:5AIKit10AIProviderP6stream7requestScsyAA7AIChunkVs5Error_pGAA9AIRequestV_tYaKF]
 AIKit  method  AIProvider.stream(request:)  [s:5AIKit10AIProviderPAAE6stream7requestScsyAA7AIChunkVs5Error_pGAA9AIRequestV_tYaKF]
+AIKit  method  AIProvider.warmUp(model:ttl:)  [s:5AIKit10AIProviderP6warmUp5model3ttlySS_s8DurationVSgtYaKF]
+AIKit  method  AIProvider.warmUp(model:ttl:)  [s:5AIKit10AIProviderPAAE6warmUp5model3ttlySS_s8DurationVSgtYaKF]
 AIKit  method  AIProviderEntry.applyingReasoning(to:)
 AIKit  method  AIProviderEntry.compactJSON(using:)
 AIKit  method  AIProviderEntry.encode(to:)
@@ -1042,6 +1057,7 @@ AIKit  method  VideoResolution.prettyJSON(using:)
 AIKit  method  VisionDatabaseFile.location()
 AIKit  method  WarmingProvider.complete(request:)
 AIKit  method  WarmingProvider.stream(request:)
+AIKit  method  WarmingProvider.warmUp(model:ttl:)
 AIKit  property  AICLISubprocessOptions.argsTemplate
 AIKit  property  AICLISubprocessOptions.binary
 AIKit  property  AICLISubprocessOptions.environment
@@ -1585,6 +1601,7 @@ AIKit  type.property  AICapabilities.translation
 AIKit  type.property  AICapabilities.videoGeneration
 AIKit  type.property  AICapabilities.vision
 AIKit  type.property  AICapabilities.voiceToText
+AIKit  type.property  AICapabilities.warmUp
 AIKit  type.property  AIKitNode.mount
 AIKit  type.property  AIKitPaths.nodes
 AIKit  type.property  AIKitPaths.owners

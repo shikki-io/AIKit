@@ -30,6 +30,16 @@ public protocol AIProvider: Sendable {
     /// answer, not once.
     @concurrent
     func stream(request: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error>
+
+    /// Ask the host to hold `model` resident, so the next request does not pay
+    /// the load.
+    ///
+    /// A warm-up is a HINT about placement, never a promise about an answer: it
+    /// says the host was asked, not that a later request will be fast. `ttl` is
+    /// how long the host should keep the model after the last use; `nil` leaves
+    /// that to the host's own policy.
+    @concurrent
+    func warmUp(model: String, ttl: Duration?) async throws
 }
 
 /// Default streaming implementation that wraps complete() for providers
@@ -54,5 +64,18 @@ extension AIProvider {
             continuation.yield(AIChunk(delta: response.content, isComplete: true))
             continuation.finish()
         }
+    }
+
+    /// Default: refuse. A provider that can hold a model resident declares
+    /// ``AICapabilities/warmUp`` and overrides this.
+    ///
+    /// WHY REFUSE RATHER THAN NO-OP: a silent no-op is the defect this door
+    /// exists to remove. shikki grew its own warm-up layer because AIKit's
+    /// lived behind the module wall; a default that quietly did nothing would
+    /// send the same caller home believing a cold host was warm, which is
+    /// worse than the duplication.
+    @concurrent
+    public func warmUp(model: String, ttl: Duration?) async throws {
+        throw AIKitError.warmUpNotSupported
     }
 }

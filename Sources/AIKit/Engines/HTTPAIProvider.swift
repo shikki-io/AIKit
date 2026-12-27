@@ -29,7 +29,7 @@ struct HTTPAIProvider: AIProvider, Sendable {
     ) {
         self.id = entry.id
         self.displayName = displayName ?? "\(entry.id) (\(entry.family.displayName))"
-        self.capabilities = capabilities ?? Self.capabilities(of: codec)
+        self.capabilities = capabilities ?? Self.capabilities(of: codec, entry: entry)
         self.entry = entry
         self.codec = codec
         self.network = network
@@ -71,7 +71,10 @@ struct HTTPAIProvider: AIProvider, Sendable {
     }
 
     /// What a codec's wire can actually serve, as `AICapabilities`.
-    private static func capabilities(of codec: any WireCodec) -> AICapabilities {
+    private static func capabilities(
+        of codec: any WireCodec,
+        entry: AIProviderEntry
+    ) -> AICapabilities {
         var capabilities: AICapabilities = .textGeneration
         if codec.capabilities.tools {
             capabilities.insert(.toolUse)
@@ -84,7 +87,44 @@ struct HTTPAIProvider: AIProvider, Sendable {
         if codec.capabilities.inputKinds.contains(.image) {
             capabilities.insert(.vision)
         }
+        // WHY the family and not the codec: holding a model resident is a HOST
+        // facility (LM Studio's own load endpoint), not a property of the wire
+        // format. An OpenAI-compatible server speaking the same codec has no
+        // such endpoint, so deriving this from the codec would claim a
+        // capability most hosts do not have.
+        if entry.family == .lmStudioNative {
+            capabilities.insert(.warmUp)
+        }
         return capabilities
+    }
+
+    /// Ask LM Studio to hold `model` resident — `POST /api/v1/models/load`.
+    @concurrent
+    public func warmUp(model: String, ttl: Duration?) async throws {
+        guard capabilities.contains(.warmUp) else {
+            throw AIKitError.warmUpNotSupported
+        }
+        let address = try entry.serverAddress()
+        let endpoint = LMStudioEndPoint.loadModel(
+            address: address,
+            credential: credential,
+            body: try EncodedBody(
+                LMStudioModelLoadRequest(
+                    model: model,
+                    contextLength: nil,
+                    // The host counts seconds; Duration is the caller's unit.
+                    ttl: ttl.map { Int($0.components.seconds) }
+                )
+            )
+        )
+        let reply = try await network.send(try network.createRequest(endPoint: endpoint))
+        guard 200..<300 ~= reply.status else {
+            throw AIKitError.http(
+                status: reply.status,
+                body: reply.text,
+                target: AIRequestTarget(entry: entry, address: address, route: endpoint.path)
+            )
+        }
     }
 
     var status: AIProviderStatus {

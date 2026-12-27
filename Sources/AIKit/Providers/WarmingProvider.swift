@@ -86,6 +86,16 @@ public struct WarmingProvider: AIProvider {
         return try await wrapped.stream(request: request)
     }
 
+    /// Forwards an explicit warm-up to the wrapped provider.
+    ///
+    /// WHY FORWARD RATHER THAN RUN THE GATE: this type's own gate exists to warm
+    /// ONCE, lazily, before the first call. A caller reaching for `warmUp`
+    /// directly is asking the host for something specific — a named model, a
+    /// chosen ttl — and is entitled to the host's answer, including its refusal.
+    public func warmUp(model: String, ttl: Duration?) async throws {
+        try await wrapped.warmUp(model: model, ttl: ttl)
+    }
+
     /// Warms, and lets the request proceed when warming failed.
     ///
     /// A refused or unreachable load is not itself an answer failure: the host
