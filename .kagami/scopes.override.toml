@@ -227,7 +227,7 @@ timeout_seconds = 300
 # reports a green run, and only the floor turns that silence into a failure.
 # W40 adds `WarmingProviderTests`, 4 tests. Measured at the W39 head ab54650:
 # AIKitAll ran 861 (run 70D95609), so the floor goes 857 -> 865.
-expected_test_min = 869
+expected_test_min = 873
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]

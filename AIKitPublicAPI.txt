@@ -237,6 +237,7 @@
 # SwiftMCP 0.15.0 (MCPToolClient+Typed.swift). Every public conformer surfaces it and no
 # conformer can withdraw it, so it enters the allowlist with the protocol, not by choice.
 
+AIKit  class  AIProviderHealth
 AIKit  class  AIProviderRepository
 AIKit  class  BudgetLedger
 AIKit  class  DefaultModelRegistry
@@ -530,6 +531,7 @@ AIKit  func.op  AIProviderID.!=(_:_:)
 AIKit  func.op  AIProviderOptions.!=(_:_:)
 AIKit  func.op  AIProviderOutcome.!=(_:_:)
 AIKit  func.op  AIProviderOutcome.Verdict.!=(_:_:)
+AIKit  func.op  AIProviderProbe.!=(_:_:)
 AIKit  func.op  AIProviderRejection.!=(_:_:)
 AIKit  func.op  AIProviderSettings.!=(_:_:)
 AIKit  func.op  AIProviderStatus.!=(_:_:)
@@ -645,9 +647,11 @@ AIKit  init  AIProviderFactory.init(credentials:builders:)
 AIKit  init  AIProviderFamily.init(from:)
 AIKit  init  AIProviderFamily.init(kind:)
 AIKit  init  AIProviderFamily.init(rawValue:)
+AIKit  init  AIProviderHealth.init(providers:now:)
 AIKit  init  AIProviderID.init(from:)
 AIKit  init  AIProviderID.init(rawValue:)
 AIKit  init  AIProviderOutcome.init(providerID:model:latency:verdict:)
+AIKit  init  AIProviderProbe.init(providerID:displayName:status:probedAt:)
 AIKit  init  AIProviderRejection.init(providerID:rejection:)
 AIKit  init  AIProviderRepository.init(settings:source:)
 AIKit  init  AIProviderSet.init(providers:unavailable:)
@@ -833,6 +837,15 @@ AIKit  method  AIProviderFamily.compactJSON(using:)
 AIKit  method  AIProviderFamily.encode(to:)
 AIKit  method  AIProviderFamily.hash(into:)
 AIKit  method  AIProviderFamily.prettyJSON(using:)
+AIKit  method  AIProviderHealth.allLastProbeDates()
+AIKit  method  AIProviderHealth.assertIsolated(_:file:line:)
+AIKit  method  AIProviderHealth.assumeIsolated(_:file:line:)
+AIKit  method  AIProviderHealth.lastProbe(of:)
+AIKit  method  AIProviderHealth.preconditionIsolated(_:file:line:)
+AIKit  method  AIProviderHealth.probeAll()
+AIKit  method  AIProviderHealth.register(_:)
+AIKit  method  AIProviderHealth.withSerialExecutor(_:)  [s:ScA12_ConcurrencyE18withSerialExecutoryqd__qd__Scf_pYaqd_0_YKYCXEYaqd_0_YKs5ErrorRd_0_Ri_d__r0_lF::SYNTHESIZED::s:5AIKit16AIProviderHealthC]
+AIKit  method  AIProviderHealth.withSerialExecutor(_:)  [s:ScA12_ConcurrencyE18withSerialExecutoryqd__qd__Scf_pqd_0_YKXEqd_0_YKs5ErrorRd_0_Ri_d__r0_lF::SYNTHESIZED::s:5AIKit16AIProviderHealthC]
 AIKit  method  AIProviderID.compactJSON(using:)
 AIKit  method  AIProviderID.encode(to:)
 AIKit  method  AIProviderID.hash(into:)
@@ -1167,6 +1180,10 @@ AIKit  property  AIProviderOutcome.model
 AIKit  property  AIProviderOutcome.providerID
 AIKit  property  AIProviderOutcome.response
 AIKit  property  AIProviderOutcome.verdict
+AIKit  property  AIProviderProbe.displayName
+AIKit  property  AIProviderProbe.probedAt
+AIKit  property  AIProviderProbe.providerID
+AIKit  property  AIProviderProbe.status
 AIKit  property  AIProviderRejection.description
 AIKit  property  AIProviderRejection.providerID
 AIKit  property  AIProviderRejection.rejection
@@ -1473,6 +1490,7 @@ AIKit  struct  AIProviderAttempt
 AIKit  struct  AIProviderEntry
 AIKit  struct  AIProviderFactory
 AIKit  struct  AIProviderOutcome
+AIKit  struct  AIProviderProbe
 AIKit  struct  AIProviderRejection
 AIKit  struct  AIProviderSet
 AIKit  struct  AIProviderSettings
