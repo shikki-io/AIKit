@@ -94,6 +94,8 @@ enum ShellRunner {
             return "\(command) exceeded \(Int(limit))s and was killed"
         case .launchFailed(_, let underlying):
             return "Failed to launch \(command): \(underlying)"
+        case .unsupportedPlatform(_, let platform):
+            return "\(command) cannot run on \(platform)"
         }
     }
 }

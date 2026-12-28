@@ -21,6 +21,13 @@ struct FleetPackagesManifestTests {
     /// RAISED with a measurement, which is the only reason a floor in this table ever moves. `git ls-remote --tags` on
     /// each canonical URL: NetKit `v3.2.0` and CoreKit `0.19.0` (2026-11-14), ShellKit `v0.13.0` (2026-12-11, the first
     /// release on Swift 6.2), SwiftMCP `0.15.0` (2026-12-24, the release that first carries `MCPStdioToolClient`),
+    /// ShellKit `0.20.0` (2026-12-27 09:03, the release that first carries
+    /// `ShellError.unsupportedPlatform`): MEASURED by reading
+    /// `Sources/ShellKit/ShellExecutor.swift` at each tag v0.16.0...v0.20.0 — absent
+    /// in 0.16-0.19, present in 0.20.0 — and confirmed latest with
+    /// `gh release list --repo shikki-io/ShellKit`. AIKit's ShellRunner switches
+    /// exhaustively over `ShellError`, so handling that case REQUIRES the floor:
+    /// at 0.15.0 the manifest claimed a compatibility the code no longer has.
     /// NetKit `v3.5.0` (2026-12-25, "one lock primitive for the fleet" — the newest release at the time of the
     /// bump, confirmed with `gh release list --repo obyw-one/NetKit`, not merely the next version number).
     /// RAISED 2026-12-26, each confirmed the NEWEST release with `gh release list --repo <owner>/<repo>`, which is the
@@ -30,7 +37,7 @@ struct FleetPackagesManifestTests {
     static let requirements: [Requirement] = [
         Requirement(identity: "netkit", url: "https://github.com/obyw-one/NetKit.git", floor: "3.5.0"),
         Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.25.0"),
-        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.19.0"),
+        Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.20.0"),
         Requirement(identity: "tomlkit", url: "https://github.com/LebJe/TOMLKit.git", floor: "0.6.0"),
         Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.19.0"),
     ]
