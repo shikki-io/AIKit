@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1 (2026-12-28): AIKit builds again for consumers
+
+### Fixed
+
+- **AIKit 2.0.0 did not compile for an app that resolves ShellKit 0.20.0** (#81).
+  ShellKit 0.20.0 added an error case that AIKit's `ShellRunner` did not handle,
+  and AIKit's own lock file pinned ShellKit 0.19.0, so AIKit's checks stayed
+  green while every consumer resolving the newer ShellKit failed to build.
+  `ShellRunner` now handles the new case, and the ShellKit floor is 0.20.0.
+
 ## 2.0.0 (2026-12-27): prettyJson follows CoreKit
 
 **Source break.** Callers using `prettyJson` or `lessPrettyJson` on an AIKit
