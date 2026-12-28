@@ -169,6 +169,31 @@ steps:
   # already paid for one of those: `musl-cross-build` carried that restriction,
   # so the static-Linux build failed on every release ever cut while develop
   # stayed green. Read the spec as naming the outcome, not the filename.
+  # fresh-resolve - what the deleted floor table could not do.
+  #
+  # AIKit 2.0.0 shipped unbuildable for consumers: ShellKit 0.20.0 added a case to
+  # `ShellError`, AIKit's ShellRunner switches over it exhaustively, and the floor
+  # still said 0.15.0. Every gate stayed green because every gate used AIKit's own
+  # `Package.resolved`, which pinned 0.19.0. A test that read that lock file
+  # certified the one file no consumer ever sees.
+  #
+  # This step moves the lock aside, resolves from scratch and builds, so AIKit is
+  # compiled against the NEWEST releases its floors allow - which is what `from:`
+  # promises and what a consumer actually gets. It proves the floors instead of
+  # copying them. Measured 2026-12-28: red at v2.0.0, green at v2.0.1.
+  #
+  # The lock is moved aside, never deleted, and put back last so no later step and
+  # no commit sees it changed.
+  fresh-resolve:
+    image: bash
+    commands:
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - mv Package.resolved Package.resolved.ci-backup
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh swift package resolve
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh swift build
+      - mv Package.resolved.ci-backup Package.resolved
+    depends_on: [kagami-gate]
+
   apple-platforms:
     image: bash
     commands:
