@@ -1,4 +1,5 @@
 // MARK: - MLXVisionBackend
+// TODO(spec 6e2b10ac W3): assert the Phase 1 latency and memory targets in the benchmark instead of recording them
 
 #if canImport(MLX)
 import Foundation

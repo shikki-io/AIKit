@@ -1,4 +1,5 @@
 // MARK: - RoPE3D
+// TODO(spec 6e2b10ac W2): validate these rotations against the PyTorch reference, cosine distance < 0.001
 
 import Foundation
 

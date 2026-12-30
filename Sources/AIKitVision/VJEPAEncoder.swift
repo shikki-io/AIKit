@@ -1,4 +1,5 @@
 // MARK: - VJEPAEncoder
+// TODO(spec 6e2b10ac W1): replace VJEPAInference's placeholder linear sketch with the real encoder forward pass
 
 import Foundation
 
