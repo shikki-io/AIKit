@@ -514,7 +514,7 @@ public struct DeviceCapability: Sendable, Equatable {
     }
 
     /// Fraction of physical RAM one app may occupy before the system, not the
-    /// process ceiling, starts killing. Measured: Shikki was jetsammed for
+    /// process ceiling, starts killing. Measured: the host app was jetsammed for
     /// `vm-pageshortage` at 5.06 GiB resident on an 8 GiB iPad (63%), and iOS
     /// jetsam is documented to act around 65-70% of total. 0.6 stays under both,
     /// leaves ~4.8 GB on 8 GB (a 3B at 3.2 fits, the 8B at 6.5 does not) and

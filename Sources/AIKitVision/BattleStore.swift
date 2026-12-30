@@ -4,7 +4,7 @@
 //
 // Lives in the SAME SQLite enclave as the embeddings (`the vision enclave file (the injected path layer's `VisionDatabaseFile`)/
 // embeddings.sqlite`) — new table, same file. This matches BR-20 (local
-// enclave, no ShikkiDB) and the Phase 3 dispatch brief.
+// enclave, no database) and the Phase 3 dispatch brief.
 //
 // BR-18 schema:
 //

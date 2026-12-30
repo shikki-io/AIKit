@@ -8,7 +8,7 @@
 // reference backend (used in CI / tests where MLX is unavailable) can
 // both slot in without changing the surface.
 //
-// See: features/shikki-vjepa-mlx-node.md §4 + §5 Phase 1
+// See: the V-JEPA MLX node spec, §4 + §5 Phase 1
 // TDDP steps: 1 (RED) + 2 (GREEN), 7 (RED) + 8 (GREEN), 9 (RED) + 10 (GREEN).
 
 import Foundation
@@ -19,7 +19,7 @@ import Foundation
 ///
 /// Only `vitB16` is in scope for Phase 1 (BR-02). Larger variants
 /// (ViT-L, ViT-H) are reserved for the future distributed inference
-/// path (`shikki-vision-cluster-inference.md`) and MUST NOT be
+/// path (the vision cluster-inference spec) and MUST NOT be
 /// instantiated here.
 public struct VJEPAEncoderConfig: Sendable, Equatable {
     /// Transformer depth. ViT-B = 12.

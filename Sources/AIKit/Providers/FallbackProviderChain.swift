@@ -92,7 +92,7 @@ struct FallbackProviderChain: AgentProviding, Sendable {
     }
 
     /// Instance check: the built-in rules, then the caller's own.
-    /// A caller whose providers throw their own error types — shikki's
+    /// A caller whose providers throw their own error types — the kernel's
     /// `SpecPipelineError`, for one — supplies `extraFallbackEligible`.
     func isFallbackEligible(_ error: any Error) -> Bool {
         Self.isFallbackEligible(error) || extraFallbackEligible(error)

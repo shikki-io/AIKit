@@ -38,7 +38,7 @@
 //   `.runtimeUnavailable` if a probe op fails so `VJEPAInference.makeDefault`
 //   can fall back to `ReferenceVisionBackend` (BR-17).
 //
-// See: features/shikki-vjepa-mlx-node.md §5 Phase 1 deliverable 5 + §10.
+// See: the V-JEPA MLX node spec, §5 Phase 1 deliverable 5 + §10.
 
 #if canImport(MLX)
 import Foundation

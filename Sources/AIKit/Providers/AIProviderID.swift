@@ -3,14 +3,14 @@ import Foundation
 // MARK: - AIProviderID
 //
 // The provider-id vocabulary shared by every CLI/HTTP provider in this package.
-// Moved from shikki (`ShiAIRoutingTypes.swift`, spec
+// Moved in from the kernel (spec
 // shi-multi-ai-provider-routing-with-local-fallback-2026-06-20) so the plumbing
 // that keys on it — BudgetLedger, CLISubprocessProvider — lives here too.
 // `rawValue` is the wire-level provider id (kebab-case) and is unchanged, so
 // persisted values stay readable across the move.
 //
 // Policy that classifies these ids — sovereignty tier, capability tier, privacy
-// class, task profiles — stays in shikki as extensions on this type.
+// class, task profiles — stays with the caller, as extensions on this type.
 
 /// Stable identifier for an AI provider in the routing layer.
 ///

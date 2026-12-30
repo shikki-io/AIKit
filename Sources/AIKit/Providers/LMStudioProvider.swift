@@ -37,7 +37,7 @@ struct LMStudioProvider: AgentProviding, Sendable {
     /// Serves one configured LM Studio entry.
     init(
         entry: AIProviderEntry,
-        logger: Logger = Logger(label: "shikki.lmstudio-provider"),
+        logger: Logger = Logger(label: "aikit.lmstudio-provider"),
         transport: @escaping @Sendable (TimeInterval) -> any AIHTTPTransport
     ) throws(AIKitError) {
         baseURL = try entry.serverAddress().description
@@ -52,7 +52,7 @@ struct LMStudioProvider: AgentProviding, Sendable {
         baseURL: String,
         model: String,
         requestTimeout: TimeInterval = AIProviderEntry.defaultRequestTimeout,
-        logger: Logger = Logger(label: "shikki.lmstudio-provider"),
+        logger: Logger = Logger(label: "aikit.lmstudio-provider"),
         transport: @escaping @Sendable (TimeInterval) -> any AIHTTPTransport
     ) throws(AIKitError) {
         try self.init(

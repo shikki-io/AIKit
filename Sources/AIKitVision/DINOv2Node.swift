@@ -14,7 +14,7 @@
 //
 // The backend abstraction also serves the World Model Phase 1 spec, which
 // already expects a `DINOv2Backend` + `MockDINOv2Backend` (see
-// features/shikki-world-model-hybrid.md §12 item 3).
+// the hybrid world-model spec, §12 item 3).
 
 #if canImport(CoreGraphics)
 import CoreGraphics

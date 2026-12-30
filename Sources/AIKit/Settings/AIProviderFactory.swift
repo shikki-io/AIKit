@@ -134,7 +134,7 @@ public struct AIProviderFactory: Sendable {
         #if canImport(ShellKit)
             // A routing id means the run can be METERED: budget and concurrency
             // are accounted against it. An operator-defined CLI may legitimately
-            // carry an id of its own — shikki's pickup stages name `claude` and
+            // carry an id of its own — the caller's pickup stages name `claude` and
             // `codex-exec` — so a non-routing id is ALLOWED and simply runs
             // unmetered, rather than being refused outright.
             let routingID = AIProviderID(rawValue: entry.id)

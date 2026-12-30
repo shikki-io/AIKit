@@ -234,7 +234,13 @@ timeout_seconds = 300
 # the provider-doors branch's wider suites, and `LocalHTTPDiscoveryDoorTests`
 # plus two `:latest` cases joined. Measured at 209606c: AIKitAll ran 913
 # (run F537B5FF), so the floor goes 902 -> 913.
-expected_test_min = 913
+# 2026-12-30, the operator's #79 review: `ProviderProfileStoreTests` (5) is
+# deleted with the TOML store it pinned, and `ProviderCatalogueResolutionTests`
+# (4) carries over the two behaviours that survive the move plus a conformance
+# to the new port. A DELETED suite is the only reason this floor may fall:
+# measured at the head below, AIKitAll ran 912 (run 3163C63E, which the 913
+# floor correctly recorded as INDETERMINATE rather than green), so 913 -> 912.
+expected_test_min = 912
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]

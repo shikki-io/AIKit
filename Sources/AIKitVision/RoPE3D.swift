@@ -14,7 +14,7 @@
 // pairs) per axis, leaving 4 trailing dims unrotated (parity with the
 // PyTorch reference impl and what the safetensors checkpoint expects).
 //
-// See features/shikki-vjepa-mlx-node.md §4, risk register §12 (RoPE must
+// See the V-JEPA MLX node spec §4, risk register §12 (RoPE must
 // match PyTorch reference). TDDP steps 3 (RED) + 4 (GREEN).
 
 import Foundation

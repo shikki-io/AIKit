@@ -61,8 +61,8 @@ public enum ToolLoopError: Error, Equatable, Sendable, LocalizedError {
             \(budget). Every turn re-sends the whole prefix, so this is refused before the first one rather than \
             paid repeatedly. Remedy: narrow the toolset with ToolGrant.only(_:) or ToolGrant.clients(_:), or raise \
             ToolLoopLimits.maxPromptCharacters knowing what the prefill costs. Measured 2026-12-23: binding \
-            shikki-db, shikki-cli and moto whole is 62 tools and ~60,000 characters, and on Qwen 4 35B-A3B a cold \
-            prefill runs about 5.5 s per 1,000 tokens.
+            three MCP servers whole is 62 tools and ~60,000 characters, and on Qwen 4 35B-A3B a cold prefill runs \
+            about 5.5 s per 1,000 tokens.
             """
         }
     }

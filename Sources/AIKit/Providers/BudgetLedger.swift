@@ -22,7 +22,7 @@ import Foundation
 //      than launch a subprocess we can't afford to record.
 //
 // The ledger DOES NOT persist and holds no configuration of its own: it is a
-// session-scoped admission gate over limits the caller resolved. In shikki the
+// session-scoped admission gate over limits the caller resolved. In the kernel the
 // durable month-to-date record stays with `AIDispatchStore` / `TokenBudgetWatchdog`,
 // which also own loading `ai-budgets.toml`. A caller that wants both calls both.
 //
@@ -62,7 +62,7 @@ public actor BudgetLedger {
 
     /// Hard-stop token count per provider. A provider without an entry is
     /// unbounded. The caller resolves these from its own configuration —
-    /// shikki applies `hardStopAtPct` to the monthly cap in `AIBudgetConfig`.
+    /// The caller applies `hardStopAtPct` to the monthly cap it holds.
     private let hardStopTokens: [AIProviderID: Int]
 
     /// Per-provider concurrency cap. `nil` entry = unbounded parallelism for

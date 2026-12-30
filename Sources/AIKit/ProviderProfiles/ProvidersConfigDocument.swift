@@ -1,15 +1,18 @@
-// ProvidersConfigDocument.swift — the typed model of `settings/providers.toml`.
+// ProvidersConfigDocument.swift — the typed model of the provider catalogue.
 //
 // WHY (operator review on #1656, 2026-09-09): "We don't have a typed model we
 // can use like Codable to encode / decode and init with typed models? How we
 // improve that to have some SSoT for the definition and the usage and the
-// encoder / decoder?" Until now the file had no model at all: five hand-rolled
-// line scanners in ProviderProfileStore read it, every test hand-typed TOML
-// strings, and nothing could WRITE it. This is the one definition; the codec
-// below is the one encoder/decoder (TOMLKit, the fleet's sovereign TOML lib);
-// ProviderProfileStore reads through it and a fixture writes through it.
+// encoder / decoder?" Before it there was no model at all: five hand-rolled
+// line scanners read the catalogue and nothing could WRITE it. This is the one
+// definition.
 //
-// Shape (mirrors the operator file 1:1, snake_case on disk):
+// Operator review on #79: the catalogue's home is an @db table, read through
+// CoreKit's abstract Repository (spec 318abf6c). This type is the Codable
+// model that travels; the port is ``ProviderCatalogueRepository``; the storage
+// adapter is not in this package.
+//
+// Shape (snake_case on the wire, whatever the backend):
 //
 //     active_profile = "local-first"
 //
@@ -27,20 +30,13 @@
 //     fallback_intent = "none"     # the local-only contract
 //     stages.dispatch-impl = { provider = "lmstudio", model = "" }
 //
-// Unknown keys (`models_by_tier`, comments, future knobs) are preserved by
-// being ignored — Codable never fails on extra keys, so an operator file that
-// is richer than this model still loads. Numeric knobs accept an integer OR a
-// float literal: operators write `temperature = 1` as readily as `0.2`, and
-// TOMLKit's decoder is strict about the distinction.
-//
-// `schema_version` is deliberately NOT required yet: the operator file
-// predates the config registry and carries none. `ConfigFileDescriptor`
-// registers providers.toml at schema v1; adding the key is a `shi config`
-// migration, tracked separately, at which point this codec moves onto
-// ``TOMLCodec``.
+// Unknown keys are preserved by being ignored — Codable never fails on extra
+// keys, so a catalogue richer than this model still loads. Numeric knobs
+// accept an integer OR a float literal, because an operator writes
+// `temperature = 1` as readily as `0.2` and a strict decoder refuses to read
+// the first as a Double.
 
 import Foundation
-import TOMLKit
 
 // MARK: - Transcription
 
@@ -68,7 +64,7 @@ public struct TranscriptionEntry: Codable, Sendable, Equatable {
 
 // MARK: - Document
 
-/// The typed `settings/providers.toml`.
+/// The typed provider catalogue: the entries, and the profiles that assign them.
 public struct ProvidersConfigDocument: Codable, Sendable, Equatable {
     /// `active_profile = "…"` at the top level.
     public var activeProfile: String?
@@ -114,7 +110,7 @@ public struct ProvidersConfigDocument: Codable, Sendable, Equatable {
         try c.encodeIfPresent(transcription, forKey: .transcription)
     }
 
-    // MARK: Typed lookups (the vocabulary ProviderProfileStore exposes)
+    // MARK: Typed lookups (the resolving vocabulary; see ProviderCatalogueRepository)
 
     /// The profile a lookup targets: the named one, else `active_profile`,
     /// else the historical default.
@@ -141,33 +137,18 @@ public struct ProvidersConfigDocument: Codable, Sendable, Equatable {
         profile(named: profileName)?.fallbackIntent == "none"
     }
 
-    // MARK: Codec (TOMLKit — the fleet's TOML SSoT)
-
-    /// Decode a providers document from TOML text.
-    public static func decode(toml: String) throws -> ProvidersConfigDocument {
-        // TOMLDecoder is not Sendable — create locally per call.
-        try TOMLDecoder().decode(ProvidersConfigDocument.self, from: toml)
-    }
-
-    /// Decode the document at `path`; nil when the file is absent or unreadable.
-    public static func load(path: String) -> ProvidersConfigDocument? {
-        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
-        return try? decode(toml: text)
-    }
-
-    /// Encode to TOML text. Tables are emitted in standard `[a.b]` form;
-    /// inline `{ … }` tables in an operator-authored file decode identically.
-    public func encodeTOML() throws -> String {
-        try TOMLEncoder().encode(self)
-    }
-
-    /// Encode and write atomically, creating parent directories.
-    public func write(to path: String) throws {
-        let url = URL(fileURLWithPath: path)
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(encodeTOML().utf8).write(to: url, options: .atomic)
-    }
+    // WHY THERE IS NO CODEC HERE. This type used to carry
+    // `decode(toml:)`, `load(path:)`, `encodeTOML()` and `write(to:)` — a
+    // complete TOML store for the provider catalogue. Operator review on #79:
+    // the catalogue migrates into an @db table, read through CoreKit's
+    // abstract Repository as a Codable typed model (spec 318abf6c). The model
+    // stays here because AIKit is the one entry point to every AI provider;
+    // the storage does not, because a package holding its own file reader
+    // beside a database table ends up with two catalogues that disagree.
+    //
+    // It is `Codable`, so the adapter encodes it however its backend wants —
+    // JSON for a row, anything else for a future one — without this package
+    // naming a format.
 }
 
 // MARK: - ProviderEntry
@@ -264,12 +245,11 @@ public struct ProviderEntry: Codable, Sendable, Equatable {
         try c.encodeIfPresent(baseURL, forKey: .baseURL)
         try c.encodeIfPresent(defaultModel, forKey: .defaultModel)
         try c.encodeIfPresent(model, forKey: .model)
-        // DECODED since #1930 but never ENCODED, which made `shi providers discover`
-        // destructive: it decodes providers.toml, sets `default_model`, and writes the
-        // document back, so every `embedding_model` line in the operator's real
-        // settings was silently dropped on the next discover — and `shi indy recall`
-        // would fall straight back to the hash vector it was just fixed to stop using.
-        // A key is only in the model when it travels BOTH ways
+        // DECODED since #1930 but never ENCODED, which made a discover command
+        // destructive: it decoded the catalogue, set `default_model`, wrote the
+        // document back, and silently dropped every `embedding_model` the operator
+        // had set — so recall fell straight back to the hash vector it had just been
+        // fixed to stop using. A key is only in the model when it travels BOTH ways
         // ([[a-wire-fixture-must-be-pinned-to-its-model-in-both-directions]]); found by
         // following review #1930 :466's "check also in all the files of this PR".
         try c.encodeIfPresent(embeddingModel, forKey: .embeddingModel)
@@ -282,8 +262,8 @@ public struct ProviderEntry: Codable, Sendable, Equatable {
         try c.encodeIfPresent(driver, forKey: .driver)
     }
 
-    /// `0.2` or `1` — both are a temperature. TOMLKit refuses to read an
-    /// integer literal as Double, so try both before giving up.
+    /// `0.2` or `1` — both are a temperature. A strict decoder refuses to read
+    /// an integer literal as Double, so try both before giving up.
     private static func flexibleDouble(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) throws -> Double? {
         if let d = try? c.decodeIfPresent(Double.self, forKey: key) { return d }
         if let i = try? c.decodeIfPresent(Int.self, forKey: key) { return Double(i) }
@@ -359,6 +339,6 @@ public struct StageAssignment: Codable, Sendable, Equatable {
 // WHY the example template is not here: `exampleTemplate()` rendered the
 // document `shi providers example` prints and seeds, down to the shi verbs in
 // its own header, and it seeded every local provider with a guessed localhost
-// address. That is a shikki command's output, not the provider configuration
-// model, so it stays in shikki — which extends this public type with its own
+// address. That is a discover command's output, not the provider configuration
+// model, so it stays with the caller — which extends this public type with its own
 // template.

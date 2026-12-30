@@ -1,6 +1,6 @@
-// Migrated from shikki ShiKit (PR #1401 review, third pass): the AI-provider
+// Migrated in from the kernel (PR #1401 review, third pass): the AI-provider
 // SPM owns the session-store contract AND the claude implementation. Origin:
-// shi-crash-resilience-ssot-2026-07-17 W1; shikki consumes via re-export once
+// shi-crash-resilience-ssot-2026-07-17 W1; the kernel consumes via re-export once
 // its AIKit pin bumps (extract-before-consume bridge).
 
 import Foundation

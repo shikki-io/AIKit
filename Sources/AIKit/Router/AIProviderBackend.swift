@@ -140,7 +140,7 @@ extension ProviderRouter {
     /// that avoids starting a call there is no time left for.
     ///
     /// `ceiling` lets a caller whose budget runs on ITS OWN clock drive the bound:
-    /// shikki's pickup budget is tested with a manual clock, so hardwiring
+    /// The kernel's pickup budget is tested with a manual clock, so hardwiring
     /// `ContinuousClock` here makes that budget untestable and, worse, unenforced.
     static func answer(
         from provider: any AIProvider,

@@ -1,15 +1,15 @@
 // MARK: - VJEPANode
 //
-// Wraps `VJEPAInference` as a first-class Shikki provider node:
+// Wraps `VJEPAInference` as a first-class provider node:
 //   - exposes video/frames → embedding over a stable interface,
-//   - publishes heartbeat on `shikki.arena.nodes.heartbeat` as `NodeKind.provider`,
+//   - publishes a heartbeat as `NodeKind.provider`,
 //   - reports model metadata (BR-16): modelName, modelVersion, inputFrames,
 //     embeddingDim, latencyP50Ms, memoryPeakMB.
 //
 // Node-level NATS publishing is delegated to a minimal `VisionNATSPublisher`
-// protocol so ShikkiKit can stay independent of ShikkiQuality and still be
+// protocol so the host can stay independent of the quality layer and still be
 // tested with a recording double. The heartbeat subject is stable and matches
-// existing arena node convention (`shikki.arena.nodes.heartbeat`).
+// existing arena node convention; the host owns the subject, not this module.
 
 import CoreKit
 import Foundation
@@ -24,7 +24,7 @@ public enum VisionMessage: Sendable, Equatable {
 
 /// Minimal NATS publisher used by vision nodes to emit heartbeats.
 ///
-/// Kept local to the vision module so `ShikkiKit` does not depend on the
+/// Kept local to the vision module so the host does not depend on the
 /// quality-server NATS stack. Real builds can wire the same nats.swift
 /// client behind this interface via a thin adapter.
 public protocol VisionNATSPublisher: Sendable {

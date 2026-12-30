@@ -1,6 +1,6 @@
-// Migrated from shikki ShiKit (PR #1401 review, third pass): the AI-provider
+// Migrated in from the kernel (PR #1401 review, third pass): the AI-provider
 // SPM owns the session-store contract AND the claude implementation. Origin:
-// shi-crash-resilience-ssot-2026-07-17 W1; shikki consumes via re-export once
+// shi-crash-resilience-ssot-2026-07-17 W1; the kernel consumes via re-export once
 // its AIKit pin bumps (extract-before-consume bridge).
 
 import CoreKit
@@ -40,7 +40,7 @@ public struct AgentSessionEntry: Equatable, Sendable {
     public let jsonlPath: String
 
     /// The slug directory name under `~/.claude/projects/`
-    /// (e.g. `-Users-jeoffrey--shikki`).
+    /// (e.g. `-Users-alex-code-myproject`).
     public let projectSlug: String
 
     /// Best-effort resolved cwd. Sourced from the `cwd` field inside the
@@ -83,7 +83,7 @@ public struct AgentSessionEntry: Equatable, Sendable {
 
     /// Compact age label (`"5s"`, `"2m"`, `"2h"`, `"3d"`).
     /// Self-contained: AIKit depends on Foundation only — consumers with the
-    /// ShikkiCore formatter family may format `mtime`/`sizeBytes` themselves.
+    /// A caller's formatter family may format `mtime`/`sizeBytes` themselves.
     public func ageString(now: Date = Date()) -> String {
         let s = Int(ageSeconds(now: now))
         if s < 60 { return "\(s)s" }

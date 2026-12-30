@@ -3,7 +3,7 @@ import Foundation
 // MARK: - AgentProviding
 //
 // The provider-agnostic seam: give a prompt, get raw output, or throw.
-// Moved from shikki (`SpecPipeline.swift`, BR-SP-01) with CLISubprocessProvider,
+// Moved in from the kernel (BR-SP-01) with CLISubprocessProvider,
 // FallbackProviderChain and LMStudioProvider, which implement it.
 
 /// Protocol for agent invocation (AI-provider agnostic).

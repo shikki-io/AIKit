@@ -68,7 +68,7 @@ extension AIProvider {
     /// ``AICapabilities/warmUp`` and overrides this.
     ///
     /// WHY REFUSE RATHER THAN NO-OP: a silent no-op is the defect this door
-    /// exists to remove. shikki grew its own warm-up layer because AIKit's
+    /// exists to remove. The kernel grew its own warm-up layer because this package's
     /// lived behind the module wall; a default that quietly did nothing would
     /// send the same caller home believing a cold host was warm, which is
     /// worse than the duplication.

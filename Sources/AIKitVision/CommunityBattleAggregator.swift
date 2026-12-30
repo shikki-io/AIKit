@@ -1,6 +1,6 @@
 // MARK: - CommunityBattleAggregator
 // Spec §5 Phase 3 deliverable 8 — anonymised battle scores publishable to
-// `shikki.community.vision_battles`. Opt-in. No raw embeddings leave the
+// the host's community battles subject. Opt-in. No raw embeddings leave the
 // machine (BR-20 privacy posture preserved).
 //
 // The aggregator rolls per-category `CategoryWinRate` snapshots into a

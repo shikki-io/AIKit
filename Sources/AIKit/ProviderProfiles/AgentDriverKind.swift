@@ -2,7 +2,7 @@
 public enum AgentDriverKind: Codable, Sendable, Equatable {
     case claude
     case opencode
-    /// A value shikki cannot drive; dispatch fails and names it.
+    /// A value no driver can run; dispatch fails and names it.
     case unrecognised(String)
 
     private static let claudeName = "claude"

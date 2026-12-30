@@ -6,7 +6,7 @@
 // `DINOv2ModelDescriptor` used to build its download URL by interpolation and
 // force-unwrap it:
 //
-//     URL(string: "https://huggingface.co/shikki/dinov2-vits14-coreml/resolve/main/…")!
+//     URL(string: "https://huggingface.co/<org>/dinov2-vits14-coreml/resolve/main/…")!
 //
 // That is the exact pattern the operator already ruled on once, in AIKit#18
 // review r4500469694 ("Why this is not part of the hugginface endpoint?"),

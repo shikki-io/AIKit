@@ -22,7 +22,7 @@ enum AIKitConsumer {
 
     /// Round-trips a journal entry through the public `Codable` door.
     ///
-    /// Chosen as the probe because it is what a real client does — shikki-client reads the journal to show
+    /// Chosen as the probe because it is what a real client does — an app reads the journal to show
     /// what the model called — and because it exercises decoding rather than only type resolution.
     static func decodeJournalEntry(from data: Data) throws -> ToolJournalEntry {
         try JSONCodec().decode(ToolJournalEntry.self, from: data)

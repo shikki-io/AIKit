@@ -118,14 +118,33 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
 
         enum SubprocessError: Error, Sendable, Equatable {
             /// The CLI process exited with a non-zero status.
-            case nonZeroExit(providerID: String, exitCode: Int32, stderr: String)
+            case nonZeroExit(entryID: String, exitCode: Int32, stderr: String)
             /// The CLI process exceeded `timeout` and was killed.
-            case timeout(providerID: String, limit: TimeInterval)
+            case timeout(entryID: String, limit: TimeInterval)
             /// `Process.run` failed (binary missing, permissions, etc.).
-            case launchFailed(providerID: String, reason: String)
-            /// The ledger refused the run because the provider's monthly budget
-            /// is already exhausted.
-            case budgetExhausted(providerID: String, spent: Int, cap: Int)
+            case launchFailed(entryID: String, reason: String)
+
+            // WHY THE LABEL IS `entryID` AND NOT `providerID`, and why there is
+            // no budget case here (operator review on #79: "it's normal we have
+            // still a type AIProviderID … but you replace the type by a String
+            // here?"). Two different answers, because they were two different
+            // mistakes:
+            //
+            //   * These three name the CLI THE OPERATOR DEFINED, whose id is
+            //     the spelling in its settings row — see ``entryID``. It is not
+            //     a routing id and ``AIProviderID`` is a closed enum that
+            //     cannot hold one, so typing it is impossible; calling a String
+            //     `providerID` beside a real ``AIProviderID`` is what made it
+            //     read as a type that had been thrown away. The value passed
+            //     was always `entryID`; only the label lied.
+            //
+            //   * A `budgetExhausted(providerID: String, spent:cap:)` case used
+            //     to sit here and was never thrown — ``BudgetLedger`` raises
+            //     its own `LedgerError.budgetExhausted(provider: AIProviderID,
+            //     spent:cap:)`, typed, from inside `withSlot`. A second,
+            //     stringly-typed copy of an error this package already raises
+            //     properly is how the typed id gets lost at a call site. It is
+            //     deleted, not retyped.
         }
 
         /// The routing id this run is ACCOUNTED against, when there is one.
@@ -181,7 +200,7 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
             environment: [String: String] = [:],
             tokenEstimator: @escaping @Sendable (_ prompt: String, _ output: String) -> (in: Int, out: Int) = Self
                 .defaultTokenEstimator,
-            logger: Logger = Logger(label: "shikki.cli-subprocess-provider")
+            logger: Logger = Logger(label: "aikit.cli-subprocess-provider")
         ) {
             precondition(!arguments.isEmpty, "CLISubprocessProvider requires at least the binary name in `arguments`")
             self.providerID = providerID
@@ -228,11 +247,11 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
                     stdin: promptDelivery == .stdin ? Data(prompt.utf8) : nil
                 )
             } catch ShellError.timeout(_, let limit) {
-                throw SubprocessError.timeout(providerID: entryID, limit: limit)
+                throw SubprocessError.timeout(entryID: entryID, limit: limit)
             } catch ShellError.launchFailed(_, let underlying) {
-                throw SubprocessError.launchFailed(providerID: entryID, reason: underlying)
+                throw SubprocessError.launchFailed(entryID: entryID, reason: underlying)
             } catch {
-                throw SubprocessError.launchFailed(providerID: entryID, reason: String(describing: error))
+                throw SubprocessError.launchFailed(entryID: entryID, reason: String(describing: error))
             }
 
             guard result.exitCode == 0 else {
@@ -246,7 +265,7 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
                     ]
                 )
                 throw SubprocessError.nonZeroExit(
-                    providerID: entryID,
+                    entryID: entryID,
                     exitCode: result.exitCode,
                     stderr: stderr
                 )
