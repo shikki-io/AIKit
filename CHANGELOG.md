@@ -1,5 +1,56 @@
 # Changelog
 
+## Unreleased: the provider doors
+
+Spec 8badc87f's AIKit half, consolidated from two branches that had each
+implemented part of it (see the PR body for what came from where).
+
+### Added
+
+- **Streaming is a declared capability** (W39, BR-AIL-26). `AICapabilities`
+  gains `.streamingOutput` and `.streamingInput` — two flags, because reading a
+  stream back says nothing about writing one in. `HTTPAIProvider` DERIVES
+  `.streamingOutput` from its codec's wire rather than asserting it.
+- **Warm-up is a declared capability with a public door** (W40, BR-AIL-25).
+  `.warmUp`, `AIProvider.warmUp(model:ttl:)` and `WarmingProvider`: a caller
+  asks AIKit to hold a model resident instead of wrapping a provider in a
+  decorator of its own. A provider that cannot warm says so.
+- **Provider health is a door** (W44). `AIProviderHealth` (actor) and
+  `AIProviderProbe` (value): multi-provider status WITH the instant each was
+  read. A provider nobody probed reports no date rather than a red — unknown is
+  not unhealthy.
+- **The facade answers which declared providers can actually serve** (W50).
+  `AIModelInventory`, `AIProviderInventory` and
+  `ProviderRouter.availableProviders(...)`, asked over the OpenAI-compatible
+  `/v1/models` every local host serves. `nil` means the question does not apply
+  and the provider is KEPT. Ollama's implicit `:latest` matches on either side
+  and nowhere else: `llama3:70b-q4` is a different quantisation, not a
+  near-enough match.
+- **AIKit owns provider profile configuration**, read from an injected URL
+  (`ProviderProfileStore`, `ProvidersConfigDocument`, `AgentDriverKind`).
+- **A CLI provider's prompt may go in argv**, and its id need not be a routing
+  one (W48).
+
+### Changed (behaviour)
+
+- **A provider that does not declare `.streamingOutput` now refuses
+  `stream(request:)`** instead of fabricating a one-chunk stream from
+  `complete()`. Migration: declare the flag on any provider of your own that
+  streams; the buffered single-chunk default still serves a provider that
+  declares it. The audited shipped providers are `HTTPAIProvider` (derived),
+  `MLXVideoProvider` and `MLXInProcessProvider` (native, declared);
+  `AgentProviderAdapter`, `WhisperCLIProvider` and both Core ML providers do
+  not stream and now say so.
+- **A backend that ran out of time is not asked twice** (W45), and the ceiling
+  interrupts a call in flight rather than only the walk between calls (W51).
+
+### Fixed
+
+- **The Linux build failed in a dependency, not in AIKit.** SwiftMCP 0.16.0
+  through 0.19.0 import CryptoKit unconditionally in `SwiftMCPCore`, and
+  CryptoKit does not exist on Linux, so AIKit's Linux pipeline had failed since
+  2026-12-26 whatever its own sources said. The floor is SwiftMCP 0.20.0.
+
 ## 2.0.1 (2026-12-28): AIKit builds again for consumers
 
 ### Fixed

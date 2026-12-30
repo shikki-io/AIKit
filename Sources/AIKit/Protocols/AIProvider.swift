@@ -54,8 +54,6 @@ public protocol AIProvider: Sendable {
 extension AIProvider {
     @concurrent
     public func stream(request: AIRequest) async throws -> AsyncThrowingStream<AIChunk, Error> {
-        // WHY: thrown on the call rather than on first iteration, so a caller that
-        // builds a stream and never iterates still learns the provider cannot stream.
         guard capabilities.contains(.streamingOutput) else {
             throw AIKitError.streamingNotSupported
         }

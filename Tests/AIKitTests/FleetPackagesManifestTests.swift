@@ -34,12 +34,20 @@ struct FleetPackagesManifestTests {
     /// fleet rule ("from: the latest release", not merely a higher number): CoreKit `0.25.0` (2026-12-25, tracked-work
     /// facts plane + five deprecations cleared), ShellKit `v0.19.0` (2026-12-26), SwiftMCP `0.19.0` (2026-12-26, one
     /// schema derivation reachable without being a tool).
+    /// RAISED 2026-12-30: SwiftMCP `0.20.0` (2026-12-29, confirmed the newest with
+    /// `gh release list --repo obyw-one/SwiftMCP`). This one is a REPAIR the package cannot ship without, not a
+    /// routine follow-the-latest bump: 0.16.0 through 0.19.0 put an unconditional `import CryptoKit` in
+    /// `SwiftMCPCore/ResultPointer.swift`, and CryptoKit does not exist on Linux — so AIKit's Linux pipeline failed
+    /// in its dependency, not its own sources, from the 26th (Woodpecker pipelines 227-229, log of 229 step 8258).
+    /// MEASURED at the tag before trusting the notes: `ResultPointer.swift` at 0.20.0 imports
+    /// `enum CoreKit.ContentHash` in its place, no file under `Sources/` imports CryptoKit any more, and
+    /// `ContentHash` is already present in the CoreKit 0.25.0 this table pins, so the repair costs no second bump.
     static let requirements: [Requirement] = [
         Requirement(identity: "netkit", url: "https://github.com/obyw-one/NetKit.git", floor: "3.5.0"),
         Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.25.0"),
         Requirement(identity: "shellkit", url: "https://github.com/shikki-io/ShellKit", floor: "0.20.0"),
         Requirement(identity: "tomlkit", url: "https://github.com/LebJe/TOMLKit.git", floor: "0.6.0"),
-        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.19.0"),
+        Requirement(identity: "swiftmcp", url: "https://github.com/obyw-one/SwiftMCP.git", floor: "0.20.0"),
     ]
 
     private static let packageRoot = TestPackagePaths.packageRoot()

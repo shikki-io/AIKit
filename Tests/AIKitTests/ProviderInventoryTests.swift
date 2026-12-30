@@ -116,4 +116,37 @@ struct ProviderInventoryTests {
         #expect(found.usable == ["has-it", "cli"])
         #expect(found.skipped.map(\.providerID) == ["lacks-it"])
     }
+
+    /// Ollama lists `llama3:latest` for a model pulled as `llama3` and accepts
+    /// either spelling, so an exact compare skips a provider that can serve.
+    /// The tag is implicit on either side and nowhere else.
+    /// Ollama lists `llama3:latest` for a model pulled as `llama3` and accepts
+    /// either spelling, so an exact compare skips a provider that can serve.
+    /// The tag is implicit on either side and nowhere else.
+    @Test(
+        "the implicit :latest matches on either side",
+        arguments: [
+            (["llama3:latest"], "llama3"),
+            (["llama3"], "llama3:latest"),
+            (["LLAMA3:LATEST"], "llama3"),
+        ] as [([String], String)]
+    )
+    func theLatestTagIsImplicit(installed: [String], model: String) {
+        #expect(ProviderRouter.holds(installed, model: model))
+    }
+
+    /// A different tag is a different model: `llama3:70b-q4` is another
+    /// quantisation, not a near-enough match.
+    @Test(
+        "another tag is a different model",
+        arguments: [
+            (["llama3:70b-q4"], "llama3"),
+            (["llama3"], "llama3:70b-q4"),
+            (["mistral:latest"], "llama3"),
+        ] as [([String], String)]
+    )
+    func anotherTagIsNotTheSameModel(installed: [String], model: String) {
+        #expect(!ProviderRouter.holds(installed, model: model))
+    }
+
 }

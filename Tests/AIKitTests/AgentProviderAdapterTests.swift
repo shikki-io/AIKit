@@ -164,11 +164,6 @@ struct AgentProviderAdapterTests {
     func streamIsRefused() async throws {
         let adapter = makeSUT(agent: StubAgent(output: "one shot"))
 
-        // WHY: this test used to assert the opposite — that `stream` yielded one chunk
-        // holding the finished answer. W39 (BR-AIL-26) deleted that, because a caller
-        // cannot tell a fabricated chunk from a model emitting tokens, and this adapter
-        // wraps an agent that hands back a whole string. The refusal is the same idiom
-        // `complete` already uses for media it cannot carry.
         await #expect(throws: AIKitError.streamingNotSupported) {
             _ = try await adapter.stream(
                 request: AIRequest(messages: [AIMessage(role: .user, content: "go")])

@@ -56,8 +56,6 @@ struct WarmingProviderTests {
     func concurrentFirstCallsWarmOnce() async throws {
         let warms = Counter()
         let sut = WarmingProvider(wrapping: StubProvider(answers: Counter())) {
-            // WHY: a suspension point is what lets a second caller arrive mid-warm-up,
-            // which is the race this gate exists to remove.
             await Task.yield()
             await warms.bump()
         }

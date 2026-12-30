@@ -35,6 +35,26 @@ public struct AIProviderInventory: Sendable, Equatable {
     }
 }
 
+extension ProviderRouter {
+
+    /// Whether `installed` holds `model`, with Ollama's implicit `:latest`.
+    ///
+    /// Ollama lists `llama3:latest` for a model pulled as `llama3`, and accepts
+    /// either spelling, so an exact string compare skips a provider that can in
+    /// fact serve. The tag is implicit ON EITHER SIDE and nowhere else: a
+    /// different tag is a different model, and `llama3:70b-q4` is another
+    /// quantisation rather than a near-enough match. The compare ignores case
+    /// because hosts disagree about it; it never ignores a tag.
+    static func holds(_ installed: [String], model: String) -> Bool {
+        func canonical(_ name: String) -> String {
+            let lower = name.lowercased()
+            return lower.hasSuffix(":latest") ? String(lower.dropLast(7)) : lower
+        }
+        let wanted = canonical(model)
+        return installed.contains { canonical($0) == wanted }
+    }
+}
+
 /// A provider that can say which models its host holds.
 ///
 /// `installedModels()` returns `nil` when the question does not apply — a CLI
@@ -80,7 +100,7 @@ extension ProviderRouter {
                     usable.append(provider.id)      // nil ⇒ not applicable ⇒ kept
                     continue
                 }
-                if model.isEmpty || installed.contains(model) {
+                if model.isEmpty || Self.holds(installed, model: model) {
                     usable.append(provider.id)
                 } else {
                     let reason = installed.isEmpty

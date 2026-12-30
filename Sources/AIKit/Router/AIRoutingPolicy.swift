@@ -60,6 +60,9 @@ public enum AIRoutingRejection: Sendable, Equatable {
             (.toolUse, "toolUse"),
             (.videoGeneration, "videoGeneration"),
             (.synthesis, "synthesis"),
+            (.streamingOutput, "streamingOutput"),
+            (.streamingInput, "streamingInput"),
+            (.warmUp, "warmUp"),
         ]
         let hits = named.filter { capabilities.contains($0.0) }.map(\.1)
         guard !hits.isEmpty else { return "nothing (the request asked for no capability)" }
