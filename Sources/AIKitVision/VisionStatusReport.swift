@@ -1,9 +1,4 @@
 // MARK: - VisionStatusReport
-// Spec §5 Phase 2 deliverable 7: back-end of `shi vision status`.
-//
-// The CLI surface is thin — render this report as text or JSON from a
-// `shi vision status` command. We keep the data shape here so the CLI
-// can be wired without dragging CLI dependencies into the host.
 
 #if canImport(BackendKitSQLite)
 import Foundation

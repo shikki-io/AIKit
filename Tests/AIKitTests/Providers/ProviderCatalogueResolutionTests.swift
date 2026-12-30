@@ -5,20 +5,8 @@ import Testing
 @testable import AIKit
 
 /// The catalogue resolves without reading a file.
-///
-/// WHY this suite replaces `ProviderProfileStoreTests`: operator review on #79
-/// moved the catalogue into an @db table read through CoreKit's abstract
-/// Repository, so the three tests that pinned "the store reads the file it was
-/// given" pinned a seam that no longer exists. The two that pinned RESOLUTION
-/// — a provider nobody configured, and the version component a client appends
-/// itself — describe behaviour the document still owns, so they are carried
-/// over rather than deleted with the file reader.
-///
-/// WHY no address is typed here: `fixtureServerRoot` is the one place a test
-/// may spell a server, and a ratchet enforces it.
 @Suite("The provider catalogue resolves from the typed document")
 struct ProviderCatalogueResolutionTests {
-
     private func document(baseURL: String?) -> ProvidersConfigDocument {
         ProvidersConfigDocument(
             activeProfile: "local-first",
@@ -53,11 +41,6 @@ struct ProviderCatalogueResolutionTests {
     }
 
     /// The port is implementable by something that is not a file.
-    ///
-    /// WHY an in-memory double and not a database: AIKit declares the port and
-    /// must not know the backend. A conformance that compiles here proves the
-    /// protocol can be satisfied without this package naming a store — which
-    /// is the whole point of the review that removed the TOML one.
     private struct InMemoryCatalogue: ProviderCatalogueRepository {
         let entries: [String: ProviderEntry]
 

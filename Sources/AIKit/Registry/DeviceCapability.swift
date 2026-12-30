@@ -9,7 +9,6 @@ import Foundation
 
 /// The operating-system family this binary was compiled for.
 public enum HostPlatform: String, Sendable, Codable, Hashable, CaseIterable {
-
     /// macOS, the only host with both a subprocess API and an MLX runtime.
     case macOS
 
@@ -44,7 +43,6 @@ public enum HostPlatform: String, Sendable, Codable, Hashable, CaseIterable {
 
 /// The hardware class inference runs on.
 public enum DeviceClass: String, Sendable, Codable, Hashable, CaseIterable {
-
     /// A14 — iPhone 12 family.
     case iPhoneA14
     /// A15 — iPhone 13 family, iPhone 14 and 14 Plus.
@@ -91,7 +89,6 @@ public enum DeviceClass: String, Sendable, Codable, Hashable, CaseIterable {
 
 /// Whether a table row's machine prefixes were read off a shipped device or forecast from Apple's numbering.
 public enum DeviceRowProvenance: String, Sendable, Codable, Hashable, CaseIterable {
-
     /// The prefixes were read from a device that shipped.
     case shipped
 
@@ -102,12 +99,11 @@ public enum DeviceRowProvenance: String, Sendable, Codable, Hashable, CaseIterab
 /// One row of the device table: a class, the host it belongs to, the machine identifiers that mean it, and the most
 /// video it may attempt.
 public struct DeviceRow: Sendable, Equatable {
-
     /// The class this row describes.
     public let deviceClass: DeviceClass
 
-    /// The host family the class belongs to. Keeps a RAM fallback from
-    /// answering `macM1` on an iPhone, which the pre-W25 `#else` branch did.
+    /// The host family the class belongs to, so a RAM fallback cannot answer
+    /// `macM1` on an iPhone.
     public let platform: HostPlatform
 
     /// `uname -m` prefixes that identify this class, comma-terminated.
@@ -136,7 +132,6 @@ public struct DeviceRow: Sendable, Equatable {
 
 /// Why a device may not attempt a video preset.
 public enum VideoPresetRefusal: Sendable, Equatable {
-
     /// The host has no MLX video runtime, whatever the preset.
     case unsupportedPlatform(HostPlatform)
 
@@ -146,7 +141,6 @@ public enum VideoPresetRefusal: Sendable, Equatable {
 
 /// Runtime snapshot of the current device's capability to load local models.
 public struct DeviceCapability: Sendable, Equatable {
-
     /// Hardware class detected at runtime.
     public let deviceClass: DeviceClass
 
@@ -459,14 +453,12 @@ public struct DeviceCapability: Sendable, Equatable {
     /// The most a cache is ever allowed to grow to, however much memory is left.
     package static let maximumContextTokens = 32768
 
-    /// Runtime cost beyond weights and KV: MLX's capped buffer cache (512 MB),
-    /// activations, tokenizer. Measured 2026-11-13: the 8B (4.2 GiB of weights)
-    /// stood at 5.06 GiB resident, so about 0.8 GiB.
+    /// Runtime cost beyond weights and KV: MLX's capped buffer cache (512 MB), activations,
+    /// tokenizer.
     package static let runtimeOverheadGB = 0.8
 
-    /// Gigabytes a model occupies: weights, plus the KV cache for
-    /// `contextTokens`, plus runtime overhead. With no geometry the KV term is
-    /// left out and the result is the floor, never the estimate.
+    /// Gigabytes a model occupies: weights, plus the KV cache for `contextTokens`, plus runtime
+    /// overhead.
     package static func footprintGB(
         weightsBytes: Int64,
         kv: KVCacheGeometry?,
@@ -477,10 +469,8 @@ public struct DeviceCapability: Sendable, Equatable {
         return (Double(weightsBytes) + kvBytes) / gib + runtimeOverheadGB
     }
 
-    /// The memory limit that stops this model running with `contextTokens` of
-    /// context, or nil when weights + KV + overhead fit `availableRAMGB`, which
-    /// already holds the lower of the process ceiling and the system-headroom
-    /// share of physical RAM.
+    /// Required and available GB when this model will not fit `contextTokens`
+    /// of context, or nil when weights + KV + overhead fit `availableRAMGB`.
     package func footprintShortfall(
         for model: ModelDescriptor,
         kv: KVCacheGeometry?,
@@ -490,10 +480,8 @@ public struct DeviceCapability: Sendable, Equatable {
         return availableRAMGB < required ? (required: required, available: availableRAMGB) : nil
     }
 
-    /// How many tokens of context the KV cache may grow to once weights and
-    /// overhead are paid for: pass it to the engine as its KV cache limit
-    /// (`maxKVSize`, a rotating cache) so memory cannot grow past it. Nil when
-    /// not even `minimumContextTokens` fit.
+    /// Tokens the KV cache may grow to once weights and overhead are paid for,
+    /// for the engine's `maxKVSize`; nil when not even `minimumContextTokens` fit.
     package func contextTokenCap(weightsBytes: Int64, kv: KVCacheGeometry) -> Int? {
         let gib = 1_073_741_824.0
         let left = availableRAMGB - Double(weightsBytes) / gib - Self.runtimeOverheadGB
@@ -513,17 +501,12 @@ public struct DeviceCapability: Sendable, Equatable {
         Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824.0
     }
 
-    /// Fraction of physical RAM one app may occupy before the system, not the
-    /// process ceiling, starts killing. Measured: the host app was jetsammed for
-    /// `vm-pageshortage` at 5.06 GiB resident on an 8 GiB iPad (63%), and iOS
-    /// jetsam is documented to act around 65-70% of total. 0.6 stays under both,
-    /// leaves ~4.8 GB on 8 GB (a 3B at 3.2 fits, the 8B at 6.5 does not) and
-    /// ~3.6 GB on 6 GB (the 3B still fits), and gives 9.6 GB on 16 GB.
+    /// Fraction of physical RAM one app may occupy before the system, not the process ceiling,
+    /// starts killing.
     static let systemSafeFractionOfPhysicalRAM = 0.6
 
-    /// What a model may still occupy: the smaller of the process's own headroom
-    /// and the share of physical RAM left once what the app already holds is
-    /// taken off. Pure, so every device size is testable from any host.
+    /// What a model may still occupy: the smaller of the process's own headroom and the share of
+    /// physical RAM left once what the app already holds is taken off.
     static func systemSafeAvailableGB(
         processHeadroomGB: Double,
         residentGB: Double,
@@ -552,16 +535,6 @@ public struct DeviceCapability: Sendable, Equatable {
 
     private static func availableRAMGigabytes(total: Double) -> Double {
         #if os(iOS) || os(tvOS) || os(visionOS)
-            // On iOS the limit is not physical RAM: the kernel caps each app
-            // (jetsam) well below it, and raises the cap only for an app with
-            // `com.apple.developer.kernel.increased-memory-limit`. The process's
-            // real headroom is what `os_proc_available_memory` returns, read at
-            // decision time. The physical-RAM estimate below answered ~6.8 GB
-            // free on an 8 GB iPad, so it offered an 8B the app could not hold.
-            // The process ceiling alone is not enough either: with the
-            // increased-memory-limit entitlement it reports ~8 GB on an 8 GB
-            // iPad, and the app was killed for `vm-pageshortage` at 5.06 GiB
-            // resident. `systemSafeAvailableGB` also keeps system headroom.
             return systemSafeAvailableGB(
                 processHeadroomGB: Double(os_proc_available_memory()) / 1_073_741_824.0,
                 residentGB: residentGigabytes(),

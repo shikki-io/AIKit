@@ -52,9 +52,8 @@ protocol MLXModelSession: Sendable {
     /// Release the weights and whatever GPU cache they hold.
     func unload() async
 
-    /// The most context tokens the KV cache may grow to on this device, once
-    /// the weights are paid for; nil when unbounded or unknown. The chat layer
-    /// reads it as its token budget.
+    /// The most context tokens the KV cache may grow to on this device, once the weights are paid
+    /// for; nil when unbounded or unknown. The chat layer reads it as its token budget.
     var contextTokenLimit: Int? { get }
 }
 
@@ -71,7 +70,6 @@ typealias MLXSessionLoader =
 
 /// On-device LLM inference through Apple MLX, served as an `AIProvider`.
 actor MLXInProcessProvider: AIProvider {
-
     nonisolated public let id: String
     nonisolated public let displayName: String
     nonisolated public let capabilities: AICapabilities
@@ -225,7 +223,6 @@ actor MLXInProcessProvider: AIProvider {
 
 /// `MLXModelSession` backed by `mlx-swift-lm` evaluating in this process.
 struct MLXContainerSession: MLXModelSession {
-
     private let container: ModelContainer
 
     /// KV cache limit handed to the engine as `maxKVSize` (a rotating cache).
@@ -253,10 +250,6 @@ struct MLXContainerSession: MLXModelSession {
 
         let container: ModelContainer
         if let directory = model.localPath {
-            // 3.x: `directory:` became `from:`, and the local overload reports
-            // no progress because there is no download to report — the weights
-            // are already where they will be read from.
-            // The snapshot is measured before a byte of it is mapped.
             _ = try MLXSnapshotFootprint(directory: directory)
                 .contextTokenLimit(on: device, model: model.huggingFaceId ?? model.id.modelId)
             container = try await loadModelContainer(from: directory, using: tokenizerLoader)
@@ -276,9 +269,6 @@ struct MLXContainerSession: MLXModelSession {
             }
         }
 
-        // The cache cap comes from the snapshot itself (config.json and the
-        // weight files), never from a model name: what is left after weights
-        // and overhead, divided by the bytes one token of K and V costs.
         var limit: Int?
         if let directory = try? await container.modelDirectory {
             limit = try MLXSnapshotFootprint(directory: directory)

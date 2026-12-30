@@ -3,11 +3,10 @@ import CoreKitTestSupport
 import Foundation
 import Testing
 
-/// T-AIL-38, W19 of spec ai-layer-aikit-core-2026-10-31: AIKit builds on the packages the fleet ships today, before the
-/// AIWire rework (W20-W26) builds on them.
-@Suite("Fleet packages in the manifest (W19)")
+/// AIKit builds on the packages the fleet ships today, each pinned from its
+/// latest release.
+@Suite("Fleet packages in the manifest")
 struct FleetPackagesManifestTests {
-
     /// One fleet dependency as the manifest must declare it: the canonical URL
     /// and the `from:` floor.
     struct Requirement: Sendable, CustomTestStringConvertible {
@@ -18,30 +17,7 @@ struct FleetPackagesManifestTests {
         var testDescription: String { "\(identity) \(url) from \(floor)" }
     }
 
-    /// RAISED with a measurement, which is the only reason a floor in this table ever moves. `git ls-remote --tags` on
-    /// each canonical URL: NetKit `v3.2.0` and CoreKit `0.19.0` (2026-11-14), ShellKit `v0.13.0` (2026-12-11, the first
-    /// release on Swift 6.2), SwiftMCP `0.15.0` (2026-12-24, the release that first carries `MCPStdioToolClient`),
-    /// ShellKit `0.20.0` (2026-12-27 09:03, the release that first carries
-    /// `ShellError.unsupportedPlatform`): MEASURED by reading
-    /// `Sources/ShellKit/ShellExecutor.swift` at each tag v0.16.0...v0.20.0 — absent
-    /// in 0.16-0.19, present in 0.20.0 — and confirmed latest with
-    /// `gh release list --repo shikki-io/ShellKit`. AIKit's ShellRunner switches
-    /// exhaustively over `ShellError`, so handling that case REQUIRES the floor:
-    /// at 0.15.0 the manifest claimed a compatibility the code no longer has.
-    /// NetKit `v3.5.0` (2026-12-25, "one lock primitive for the fleet" — the newest release at the time of the
-    /// bump, confirmed with `gh release list --repo obyw-one/NetKit`, not merely the next version number).
-    /// RAISED 2026-12-26, each confirmed the NEWEST release with `gh release list --repo <owner>/<repo>`, which is the
-    /// fleet rule ("from: the latest release", not merely a higher number): CoreKit `0.25.0` (2026-12-25, tracked-work
-    /// facts plane + five deprecations cleared), ShellKit `v0.19.0` (2026-12-26), SwiftMCP `0.19.0` (2026-12-26, one
-    /// schema derivation reachable without being a tool).
-    /// RAISED 2026-12-30: SwiftMCP `0.20.0` (2026-12-29, confirmed the newest with
-    /// `gh release list --repo obyw-one/SwiftMCP`). This one is a REPAIR the package cannot ship without, not a
-    /// routine follow-the-latest bump: 0.16.0 through 0.19.0 put an unconditional `import CryptoKit` in
-    /// `SwiftMCPCore/ResultPointer.swift`, and CryptoKit does not exist on Linux — so AIKit's Linux pipeline failed
-    /// in its dependency, not its own sources, from the 26th (Woodpecker pipelines 227-229, log of 229 step 8258).
-    /// MEASURED at the tag before trusting the notes: `ResultPointer.swift` at 0.20.0 imports
-    /// `enum CoreKit.ContentHash` in its place, no file under `Sources/` imports CryptoKit any more, and
-    /// `ContentHash` is already present in the CoreKit 0.25.0 this table pins, so the repair costs no second bump.
+    /// RAISED with a measurement, which is the only reason a floor in this table ever moves.
     static let requirements: [Requirement] = [
         Requirement(identity: "netkit", url: "https://github.com/obyw-one/NetKit.git", floor: "3.5.0"),
         Requirement(identity: "corekit", url: "https://github.com/obyw-one/CoreKit.git", floor: "0.25.0"),

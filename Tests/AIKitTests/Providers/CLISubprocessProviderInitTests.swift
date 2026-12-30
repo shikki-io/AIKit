@@ -1,4 +1,3 @@
-//
 #if canImport(ShellKit)
 
     import CoreKit
@@ -76,7 +75,6 @@
 
     @Suite("CLISubprocessProvider init & config parsing")
     struct CLISubprocessProviderInitTests {
-
         @Test("Provider constructs from providerID + fixed arguments")
         func constructsFromArguments() {
             let provider = CLISubprocessProvider(

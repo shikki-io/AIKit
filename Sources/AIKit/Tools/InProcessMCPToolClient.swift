@@ -4,9 +4,6 @@ import Logging
 import SwiftMCPCore
 
 /// An ``MCPToolClient`` over tools linked into this process: no child process, no socket.
-///
-/// The transport iOS can use (an app cannot spawn a process), and the one a test drives the whole loop through
-/// with real ``MCPTool`` conformers instead of a fixture.
 public struct InProcessMCPToolClient: MCPToolClient {
     public let id: String
     private let entries: [MCPToolEntry]

@@ -3,14 +3,8 @@ import Testing
 @testable import AIKit
 
 /// The ceiling must bound EACH provider call, not merely the gaps between them.
-///
-/// W45 checked the deadline only between providers, so a provider that never
-/// answers was never interrupted — the caller waited forever. shikki's
-/// `PickupLocalBudgetTests` exists to prove a silent local model hits its 240 s
-/// first-answer budget, and that suite hung for 28 minutes because of it.
 @Suite("the ceiling interrupts a call in flight, not just the walk")
 struct CeilingInterruptsACallTests {
-
     /// Answers only after `delay` — a model that has gone quiet.
     private struct SilentProvider: AIProvider {
         let id: String
@@ -64,8 +58,6 @@ struct CeilingInterruptsACallTests {
         let silent = SilentProvider(id: "quiet", delay: .seconds(60))
         let started = ContinuousClock.now
 
-        // shikki's budget runs on its OWN clock (a ManualClock in tests), so the
-        // ceiling cannot be hardwired to ContinuousClock.
         await #expect(throws: (any Error).self) {
             _ = try await router.routeWithFallback(
                 request: request(), providers: [silent], backends: [:], timeout: 600,

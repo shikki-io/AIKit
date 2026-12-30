@@ -6,7 +6,6 @@ import Testing
 
 @Suite("A CLI that takes its prompt as an argument")
 struct CLIPromptDeliveryTests {
-
     private func entry(
         id: String, delivery: AICLIPromptDelivery, template: [String]
     ) -> AIProviderEntry {
@@ -33,8 +32,6 @@ struct CLIPromptDeliveryTests {
 
     @Test("an argv row keeps a placeholder for the prompt, not the prompt itself")
     func argvRowCarriesAPlaceholder() throws {
-        // The arguments are built ONCE per provider; the prompt differs per call,
-        // so what survives the build is a token, not a baked-in prompt.
         let built = try AIProviderFactory().make(
             entry(id: "codex-exec", delivery: .argv, template: ["-p", "{model}", "{prompt}"])
         )

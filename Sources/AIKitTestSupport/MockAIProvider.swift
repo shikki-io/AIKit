@@ -36,9 +36,7 @@ public final class MockAIProvider: AIProvider, Sendable {
     private let cannedResponses: [AIResponse]
     private let calls = LockedState(Calls())
 
-    /// What ``installedModels()`` answers. `nil` (the default) means the question
-    /// does not apply, which the facade reads as USABLE — set an array to gate the
-    /// mock on a declared model, or `[]` to model a host with nothing installed.
+    /// What ``installedModels()`` answers.
     public var installedModelsResult: [String]? {
         get { calls.withLock { $0.installed } }
         set { calls.withLock { $0.installed = newValue } }
@@ -157,7 +155,6 @@ public final class MockAIProvider: AIProvider, Sendable {
 // MARK: - Inventory
 
 extension MockAIProvider: AIModelInventory {
-
     /// Answers ``installedModelsResult``, or throws ``inventoryFailure``.
     /// Defaults to `nil` so an existing test's mock stays usable without change.
     public func installedModels(timeout: TimeInterval) async throws -> [String]? {

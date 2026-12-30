@@ -3,12 +3,6 @@ import Foundation
 // MARK: - AIProviderBackend
 
 /// The server and model a provider reaches.
-///
-/// Two providers with the same backend are the same process under two names —
-/// `lmstudio` and `lmstudio-fast` can both point at one LM Studio holding one
-/// model. The distinction matters only when something goes wrong: a backend
-/// that just ran out of time will run out of time again, and asking it twice
-/// can make the host abort the model process it was still loading.
 public struct AIProviderBackend: Hashable, Sendable {
     /// The address the provider talks to.
     public let server: String
@@ -20,12 +14,8 @@ public struct AIProviderBackend: Hashable, Sendable {
         self.model = model
     }
 
-    /// Whether an error means "this backend ran out of time", as opposed to
-    /// refusing, erroring or answering badly.
-    ///
-    /// Only transport-level timeouts are recognised here. A caller whose
-    /// providers throw their own budget type passes its own predicate —
-    /// AIKit cannot know every caller's clock.
+    /// Whether an error means "this backend ran out of time", as opposed to refusing, erroring or
+    /// answering badly.
     public static func isTimeout(_ error: any Error) -> Bool {
         if let urlError = error as? URLError {
             return urlError.code == .timedOut
@@ -37,27 +27,8 @@ public struct AIProviderBackend: Hashable, Sendable {
 // MARK: - Same-backend suppression
 
 extension ProviderRouter {
-
-    /// ``routeWithFallback(request:providers:)``, but a provider is not asked
-    /// when an EARLIER provider on the same server and model already ran out
-    /// of time.
-    ///
-    /// Without this, a chain of three names over one LM Studio spends three
-    /// full timeouts discovering one fact. The skip is recorded as an attempt
-    /// so the failure still names every provider the caller listed, and is
-    /// reported through `onSkip` for an operator-facing line.
-    ///
-    /// - Parameters:
-    ///   - backends: provider id → the server and model it reaches. A provider
-    ///     absent from this map is never skipped: an unknown backend is not a
-    ///     shared one.
-    ///   - isTimeout: what counts as running out of time. Defaults to
-    ///     transport timeouts only.
-    ///   - onSkip: one line per provider that was not asked.
-    ///   - timeout: a ceiling shared by the WHOLE walk. It bounds the chain
-    ///     BETWEEN providers — a provider already running is not interrupted,
-    ///     so the real worst case is this ceiling plus one provider's own
-    ///     transport limit. Pass `nil` to let each provider's transport decide.
+    /// ``routeWithFallback(request:providers:)``, but a provider is not asked when an EARLIER
+    /// provider on the same server and model already ran out of time.
     public func routeWithFallback(
         request: AIRequest,
         providers fallbackProviders: [any AIProvider],
@@ -121,7 +92,6 @@ extension ProviderRouter {
 }
 
 extension ProviderRouter {
-
     /// Thrown when the ceiling ends a call that was still running.
     public struct CeilingReached: Error, LocalizedError, Equatable {
         public let providerID: String
@@ -133,15 +103,6 @@ extension ProviderRouter {
     }
 
     /// One provider's answer, ABANDONED if the ceiling arrives first.
-    ///
-    /// W45 checked the deadline only BETWEEN providers, which never interrupts a
-    /// call in flight — a provider that goes quiet hung the caller forever. The
-    /// race is the enforcement; the between-providers check is only an optimisation
-    /// that avoids starting a call there is no time left for.
-    ///
-    /// `ceiling` lets a caller whose budget runs on ITS OWN clock drive the bound:
-    /// The kernel's pickup budget is tested with a manual clock, so hardwiring
-    /// `ContinuousClock` here makes that budget untestable and, worse, unenforced.
     static func answer(
         from provider: any AIProvider,
         request: AIRequest,

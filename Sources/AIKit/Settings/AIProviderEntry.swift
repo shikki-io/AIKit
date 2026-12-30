@@ -2,7 +2,6 @@ import Foundation
 
 /// One provider as the operator configured it: who it is, what it speaks, where it is, and which model to ask for.
 public struct AIProviderEntry: Sendable, Equatable, Codable {
-
     /// The key an ``AIProviderRepository`` stores a row under: the entry's own ``AIProviderEntry/id``, as the operator
     /// wrote it.
     public typealias EntryID = String
@@ -14,15 +13,15 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
     public static let defaultRequestTimeout: TimeInterval = 300
 
     /// The id this provider reports, and the value every answer it gives
-    /// carries in ``AIResponse/providerID`` (BR-AIL-06).
+    /// carries in ``AIResponse/providerID``.
     public let id: String
     /// What this provider is, and for an HTTP one what its server speaks.
     public let family: AIProviderFamily
-    /// The server root, for a family reached over HTTP. Validated when settings loaded (BR-AIL-18).
+    /// The server root, for a family reached over HTTP. Validated when settings loaded.
     public let address: AIServerAddress?
     /// The model name as the server knows it.
     public let model: String
-    /// A broker reference to the secret, never the secret (BR-AIL-20).
+    /// A broker reference to the secret, never the secret.
     public let apiKeyRef: String?
     /// Seconds one request may take. Defaults to
     /// ``AIProviderEntry/defaultRequestTimeout``.
@@ -137,13 +136,9 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
         case reasoningEffort = "reasoning_effort"
     }
 
-    /// Decodes one row, VALIDATING its address as it goes (BR-AIL-18).
+    /// Decodes one row, VALIDATING its address as it goes.
 
     /// The row's address, validated against what the family can reach.
-    ///
-    /// Extracted from `init(from:)` unchanged: an HTTP family requires an
-    /// address and an on-host family must not carry one. It lives here so the
-    /// decoder stays within its complexity budget — the rules are the same.
     private static func decodeAddress(
         from container: KeyedDecodingContainer<CodingKeys>,
         family: AIProviderFamily,
@@ -288,7 +283,6 @@ public struct AIProviderEntry: Sendable, Equatable, Codable {
 
 /// Where one request went, and as whom.
 public struct AIRequestTarget: Sendable, Equatable, Hashable, CustomStringConvertible {
-
     /// ``AIProviderEntry/id`` of the entry the request was built from.
     public let entryID: String
     /// The server it was sent to.
@@ -330,7 +324,6 @@ public enum AIProviderOptions: Sendable, Equatable {
 
 /// A `cli-subprocess` row's own fields: what to spawn, how, and where.
 public struct AICLISubprocessOptions: Sendable, Equatable, Codable {
-
     /// The binary to spawn, looked up on `PATH`.
     public let binary: String
     /// Arguments, with `{model}` always substituted and `{prompt}` only when

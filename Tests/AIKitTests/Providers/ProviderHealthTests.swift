@@ -6,10 +6,7 @@ import Testing
 
 @Suite("ProviderHealth")
 struct ProviderHealthTests {
-
     /// A clock the test moves by hand, so dates are asserted without sleeping.
-    ///
-    /// Each read advances by one second, so two reads are always ordered.
     private struct StepClock: Sendable {
         private let state: LockedState<Date>
 

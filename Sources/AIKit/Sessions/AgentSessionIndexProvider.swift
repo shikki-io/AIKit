@@ -1,21 +1,8 @@
-// Migrated in from the kernel (PR #1401 review, third pass): the AI-provider
-// SPM owns the session-store contract AND the claude implementation. Origin:
-// shi-crash-resilience-ssot-2026-07-17 W1; the kernel consumes via re-export once
-// its AIKit pin bumps (extract-before-consume bridge).
-
 import Foundation
 
 // MARK: - AgentSessionIndexProvider
-//
-// Provider-agnostic session-store abstraction (PR #1401 review, moved out of
-// the file specific to one provider on the second review pass). FINAL HOME: the AIKit
-// with the extraction epic (plan 34bd228b); parked in ShiKit/Agent/ (the
-// provider-resolution area, next to LaunchProviderResolver) until then.
 
 /// Provider-agnostic surface for "what agent sessions can I resume on disk".
-/// `ClaudeSessionIndexProvider` is the claude-code conformer; other model
-/// runtimes (gemma, KIMI, …) implement their own layout scan behind the same
-/// contract so ResumeCommand never hardcodes a vendor.
 public protocol AgentSessionIndexProvider: Sendable {
     /// Human/provider identifier ("claude-code", "gemma", …).
     var providerID: String { get }

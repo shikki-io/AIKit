@@ -4,7 +4,6 @@ import NetKit
 
 /// The one entry point for talking to an AI server over HTTP, local or remote.
 struct HTTPAIProvider: AIProvider, Sendable {
-
     let id: String
     let displayName: String
     let capabilities: AICapabilities
@@ -15,8 +14,8 @@ struct HTTPAIProvider: AIProvider, Sendable {
     let codec: any WireCodec
     /// Bytes out, status and bytes in.
     let network: any AIHTTPTransport
-    /// The resolved secret, when the entry names one. Never stored in settings (BR-AIL-20): the entry carries an
-    /// `apiKeyRef` and a broker resolves it before the provider is built.
+    /// The resolved secret, when the entry names one. Never stored in settings:
+    /// the entry carries an `apiKeyRef` a broker resolves before this is built.
     let credential: String?
 
     /// Builds a provider for one settings entry, with its codec given explicitly.
@@ -86,11 +85,6 @@ struct HTTPAIProvider: AIProvider, Sendable {
         if codec.capabilities.inputKinds.contains(.image) {
             capabilities.insert(.vision)
         }
-        // WHY the family and not the codec: holding a model resident is a HOST
-        // facility (LM Studio's own load endpoint), not a property of the wire
-        // format. An OpenAI-compatible server speaking the same codec has no
-        // such endpoint, so deriving this from the codec would claim a
-        // capability most hosts do not have.
         if entry.family == .lmStudioNative {
             capabilities.insert(.warmUp)
         }
@@ -111,7 +105,6 @@ struct HTTPAIProvider: AIProvider, Sendable {
                 LMStudioModelLoadRequest(
                     model: model,
                     contextLength: nil,
-                    // The host counts seconds; Duration is the caller's unit.
                     ttl: ttl.map { Int($0.components.seconds) }
                 )
             )
@@ -133,7 +126,6 @@ struct HTTPAIProvider: AIProvider, Sendable {
     @concurrent
     func complete(request asked: AIRequest) async throws -> AIResponse {
         let start = ContinuousClock.now
-        // A reasoning provider's declared output budget and effort apply here, once, for every family.
         let request = entry.applyingReasoning(to: asked)
         let endpoint = try codec.endpoint(for: request, entry: entry, credential: credential, stream: false)
         let target = AIRequestTarget(entry: entry, address: try entry.serverAddress(), route: endpoint.path)
@@ -217,21 +209,13 @@ struct OpenAIModelRow: Sendable, Codable, Equatable {
     let id: String
 }
 
-/// What the host actually holds, asked over the OpenAI-compatible `/v1/models`
-/// that LM Studio, Ollama, mlx-lm and llama.cpp all serve.
-///
-/// Deliberately NOT folded into ``status``, which answers `.ready` without a
-/// request: callers treat `status` as free, and a network round trip behind a
-/// property that reads as a constant would surprise every one of them.
+/// What the host actually holds, asked over the OpenAI-compatible `/v1/models` that LM Studio,
+/// Ollama, mlx-lm and llama.cpp all serve.
 extension HTTPAIProvider: AIModelInventory {
-
     func installedModels(timeout: TimeInterval) async throws -> [String]? {
         let address = try entry.serverAddress()
         let endpoint = OpenAIEndPoint.models(address: address, credential: credential)
         var request = try network.createRequest(endPoint: endpoint)
-        // The probe's own bound, NOT the entry's request timeout: on a budgeted
-        // pickup stage that is the ceiling plus a minute, and an unreachable host
-        // would park the caller for all of it.
         request.timeoutInterval = timeout
         let reply = try await network.send(request)
         guard 200..<300 ~= reply.status else {

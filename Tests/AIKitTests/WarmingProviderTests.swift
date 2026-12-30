@@ -3,10 +3,8 @@ import Testing
 
 @testable import AIKit
 
-/// W40 of spec ai-layer-aikit-core-2026-10-31, BR-AIL-24 and BR-AIL-25.
 @Suite("A provider is warmed behind the facade (W40)")
 struct WarmingProviderTests {
-
     private actor Counter {
         private(set) var count = 0
         private(set) var failUntil = 0

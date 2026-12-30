@@ -1,12 +1,7 @@
 import Foundation
 
-//
-//
-//
-
 /// Host binaries AIKit invokes, named once instead of spelled at a call site.
 enum HostExecutable: String, Sendable, CaseIterable, Hashable {
-
     /// whisper.cpp's current CLI name.
     case whisperCLI = "whisper-cli"
 
@@ -47,7 +42,6 @@ enum HostExecutable: String, Sendable, CaseIterable, Hashable {
 
 /// Why a CLI-backed provider cannot be built on this host.
 enum CLIProviderError: Error, LocalizedError, Equatable {
-
     /// The host has no subprocess API, so no CLI provider can exist here.
     case unavailable(platform: HostPlatform)
 
@@ -63,7 +57,6 @@ enum CLIProviderError: Error, LocalizedError, Equatable {
 
 /// Whether a CLI-backed provider family can be built here.
 enum CLIProviderAvailability: Sendable, Equatable {
-
     /// The family can be built on this host.
     case available
 
@@ -73,7 +66,6 @@ enum CLIProviderAvailability: Sendable, Equatable {
 
 /// The CLI-backed provider families AIKit ships.
 enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
-
     /// ``CLISubprocessProvider`` — any operator-defined CLI runner.
     case subprocess = "cli-subprocess"
 
@@ -115,7 +107,6 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
     import ShellKit
 
     struct CLISubprocessProvider: AgentProviding, Sendable {
-
         enum SubprocessError: Error, Sendable, Equatable {
             /// The CLI process exited with a non-zero status.
             case nonZeroExit(entryID: String, exitCode: Int32, stderr: String)
@@ -123,35 +114,9 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
             case timeout(entryID: String, limit: TimeInterval)
             /// `Process.run` failed (binary missing, permissions, etc.).
             case launchFailed(entryID: String, reason: String)
-
-            // WHY THE LABEL IS `entryID` AND NOT `providerID`, and why there is
-            // no budget case here (operator review on #79: "it's normal we have
-            // still a type AIProviderID … but you replace the type by a String
-            // here?"). Two different answers, because they were two different
-            // mistakes:
-            //
-            //   * These three name the CLI THE OPERATOR DEFINED, whose id is
-            //     the spelling in its settings row — see ``entryID``. It is not
-            //     a routing id and ``AIProviderID`` is a closed enum that
-            //     cannot hold one, so typing it is impossible; calling a String
-            //     `providerID` beside a real ``AIProviderID`` is what made it
-            //     read as a type that had been thrown away. The value passed
-            //     was always `entryID`; only the label lied.
-            //
-            //   * A `budgetExhausted(providerID: String, spent:cap:)` case used
-            //     to sit here and was never thrown — ``BudgetLedger`` raises
-            //     its own `LedgerError.budgetExhausted(provider: AIProviderID,
-            //     spent:cap:)`, typed, from inside `withSlot`. A second,
-            //     stringly-typed copy of an error this package already raises
-            //     properly is how the typed id gets lost at a call site. It is
-            //     deleted, not retyped.
         }
 
         /// The routing id this run is ACCOUNTED against, when there is one.
-        ///
-        /// `nil` for an operator-defined CLI whose id is not a routing id. Such
-        /// a provider still runs; it is simply not metered, and `run` says so
-        /// rather than charging the wrong budget.
         let providerID: AIProviderID?
 
         /// The provider's own id, exactly as the settings row spells it.
@@ -162,17 +127,9 @@ enum CLIProviderFamily: String, Sendable, CaseIterable, Hashable {
         var id: String { entryID }
 
         /// Binary + fixed arguments.
-        ///
-        /// With `.stdin` delivery these carry no prompt: it is piped. With
-        /// `.argv` the prompt is ALREADY rendered into this array by the
-        /// factory, the only place that knows the template.
         let arguments: [String]
 
         /// How the prompt reaches the child: piped, or already in `arguments`.
-        ///
-        /// Most CLIs read a piped prompt. Some — `claude -p <prompt>` among
-        /// them — take it as an argument, and ignore a piped one, which shows
-        /// up as an empty answer rather than as a misuse.
         let promptDelivery: AICLIPromptDelivery
 
         /// Working directory for the child process (nil = inherit).

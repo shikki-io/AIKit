@@ -7,11 +7,10 @@ import Testing
 
 @Suite("A backend that ran out of time is not asked twice")
 struct SameBackendSuppressionTests {
-
     private func router() -> ProviderRouter { ProviderRouter(providers: []) }
 
     private func request() -> AIRequest {
-        AIRequest(messages: [AIMessage(role: .user, content: "ping")])
+        AIRequest(messages: [AIMessage(role: .user, content: "hello")])
     }
 
     private let lmStudio = AIProviderBackend(server: fixtureServerHostPort, model: "qwen")
@@ -22,7 +21,6 @@ struct SameBackendSuppressionTests {
         slow.shouldThrow = URLError(.timedOut)
         let twin = MockAIProvider(id: "lmstudio-fast", capabilities: .textGeneration)
 
-        // `onSkip` is @Sendable, so the log cannot be a captured local var.
         let skipped = OSAllocatedUnfairLock(initialState: [String]())
 
         do {
@@ -33,9 +31,7 @@ struct SameBackendSuppressionTests {
                 onSkip: { line in skipped.withLock { $0.append(line) } }
             )
             Issue.record("expected the chain to fail")
-        } catch is AIKitError {
-            // expected: both providers are unusable
-        }
+        } catch is AIKitError {}
 
         #expect(slow.completeCallCount == 1)
         #expect(twin.completeCallCount == 0, "the twin shares the backend that just timed out")
@@ -129,7 +125,7 @@ struct SameBackendSuppressionTests {
                 request: request(),
                 providers: [slow, later],
                 backends: [:],
-                timeout: 0          // already spent before the first provider returns
+                timeout: 0
             )
             Issue.record("expected the walk to fail")
         } catch let error as AIKitError {

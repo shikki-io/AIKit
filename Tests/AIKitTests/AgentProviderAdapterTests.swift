@@ -45,7 +45,6 @@ private func makeSUT(
 
 @Suite("AgentProviderAdapter — a prompt backend routes like any provider")
 struct AgentProviderAdapterTests {
-
     @Test("both directions: the prompt reaches the backend, the text and the error come back whole")
     func bothDirections() async throws {
         let answering = StubAgent(output: "42")
@@ -80,7 +79,7 @@ struct AgentProviderAdapterTests {
 
         do {
             _ = try await adapter.complete(
-                request: AIRequest(messages: [AIMessage(role: .user, content: "ping")])
+                request: AIRequest(messages: [AIMessage(role: .user, content: "hello")])
             )
             Issue.record("Expected the backend's error to propagate")
         } catch {

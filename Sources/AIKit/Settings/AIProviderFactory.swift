@@ -2,8 +2,7 @@ import Foundation
 
 /// Every provider a settings document could be turned into, and every row it could not.
 public struct AIProviderSet: Sendable {
-
-    /// The providers that were built, IN SETTINGS ORDER (BR-AIL-11).
+    /// The providers that were built, IN SETTINGS ORDER.
     public let providers: [any AIProvider]
     /// One record per row that could not be built: its id and the cause.
     public let unavailable: [AIProviderAttempt]
@@ -21,7 +20,6 @@ public struct AIProviderSet: Sendable {
 
 /// Turns a settings entry into a provider.
 public struct AIProviderFactory: Sendable {
-
     /// Builds a provider for a row of a family this factory does not serve itself. Takes the entry and the resolved
     /// credential.
     public typealias Builder = @Sendable (AIProviderEntry, String?) throws -> any AIProvider
@@ -132,11 +130,6 @@ public struct AIProviderFactory: Sendable {
         }
 
         #if canImport(ShellKit)
-            // A routing id means the run can be METERED: budget and concurrency
-            // are accounted against it. An operator-defined CLI may legitimately
-            // carry an id of its own — the caller's pickup stages name `claude` and
-            // `codex-exec` — so a non-routing id is ALLOWED and simply runs
-            // unmetered, rather than being refused outright.
             let routingID = AIProviderID(rawValue: entry.id)
 
             let model = options.modelAliases[entry.model] ?? entry.model

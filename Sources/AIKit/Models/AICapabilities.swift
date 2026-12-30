@@ -25,23 +25,11 @@ public struct AICapabilities: OptionSet, Sendable, Codable, Hashable {
     public static let synthesis       = AICapabilities(rawValue: 1 << 11)
 
     /// This provider emits its answer in pieces as the model produces them.
-    ///
-    /// W39, BR-AIL-26. Declaring it is what makes ``AIProvider/stream(request:)``
-    /// available: a provider that does not is refused rather than served a
-    /// single chunk built from the whole answer, because a caller cannot tell
-    /// those apart and the difference is the entire point of streaming.
     public static let streamingOutput = AICapabilities(rawValue: 1 << 12)
 
-    /// This provider accepts input that arrives in pieces, rather than needing
-    /// the whole request before it starts.
-    ///
-    /// W39, BR-AIL-26. Separate from ``streamingOutput`` because the two are
-    /// independent: a speech model may take a live microphone and answer once,
-    /// and a chat model takes a whole prompt and answers token by token.
+    /// This provider accepts input that arrives in pieces, rather than needing the whole request
+    /// before it starts.
     public static let streamingInput  = AICapabilities(rawValue: 1 << 13)
     /// The host can be asked to hold a model resident before it is used.
-    /// Declared, never assumed — a provider that cannot warm says so, and a
-    /// caller that asked for a warm model is told rather than silently served
-    /// a cold one.
     public static let warmUp          = AICapabilities(rawValue: 1 << 14)
 }

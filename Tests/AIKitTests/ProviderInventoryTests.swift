@@ -6,7 +6,6 @@ import Testing
 
 @Suite("the facade answers which declared providers can actually serve")
 struct ProviderInventoryTests {
-
     /// A provider with NO inventory capability, to prove it is kept rather than
     /// skipped. `MockAIProvider` cannot play this part: it conforms.
     private struct Opaque: AIProvider {
@@ -43,7 +42,6 @@ struct ProviderInventoryTests {
 
     @Test("a host missing the declared model is skipped, and the model is named")
     func declaredModelAbsent() async {
-        // `onSkip` is @Sendable, so the log cannot be a captured local var.
         let lines = OSAllocatedUnfairLock(initialState: [String]())
         let found = await ProviderRouter(providers: []).availableProviders(
             [mock("ollama", installed: ["llama3"])],
@@ -117,12 +115,8 @@ struct ProviderInventoryTests {
         #expect(found.skipped.map(\.providerID) == ["lacks-it"])
     }
 
-    /// Ollama lists `llama3:latest` for a model pulled as `llama3` and accepts
-    /// either spelling, so an exact compare skips a provider that can serve.
-    /// The tag is implicit on either side and nowhere else.
-    /// Ollama lists `llama3:latest` for a model pulled as `llama3` and accepts
-    /// either spelling, so an exact compare skips a provider that can serve.
-    /// The tag is implicit on either side and nowhere else.
+    /// Ollama lists `llama3:latest` for a model pulled as `llama3` and accepts either spelling, so
+    /// an exact compare skips a provider that can serve.
     @Test(
         "the implicit :latest matches on either side",
         arguments: [
@@ -148,5 +142,4 @@ struct ProviderInventoryTests {
     func anotherTagIsNotTheSameModel(installed: [String], model: String) {
         #expect(!ProviderRouter.holds(installed, model: model))
     }
-
 }

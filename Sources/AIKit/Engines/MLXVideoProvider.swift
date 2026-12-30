@@ -3,7 +3,6 @@
 
     /// Why a video generation did not start, or did not finish.
     enum MLXVideoError: Error, LocalizedError, Equatable {
-
         /// ``DeviceCapability`` refused the preset.
         case presetRefused(VideoPresetRefusal, preset: MLXVideoPreset)
 

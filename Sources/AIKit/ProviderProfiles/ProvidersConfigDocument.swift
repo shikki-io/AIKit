@@ -1,41 +1,3 @@
-// ProvidersConfigDocument.swift — the typed model of the provider catalogue.
-//
-// WHY (operator review on #1656, 2026-09-09): "We don't have a typed model we
-// can use like Codable to encode / decode and init with typed models? How we
-// improve that to have some SSoT for the definition and the usage and the
-// encoder / decoder?" Before it there was no model at all: five hand-rolled
-// line scanners read the catalogue and nothing could WRITE it. This is the one
-// definition.
-//
-// Operator review on #79: the catalogue's home is an @db table, read through
-// CoreKit's abstract Repository (spec 318abf6c). This type is the Codable
-// model that travels; the port is ``ProviderCatalogueRepository``; the storage
-// adapter is not in this package.
-//
-// Shape (snake_case on the wire, whatever the backend):
-//
-//     active_profile = "local-first"
-//
-//     [providers.lmstudio]
-//     kind = "openai-compatible"
-//     base_url = "http://127.0.0.1:1234/v1"
-//     default_model = "…"
-//     max_tokens = 8192            # optional request knobs
-//     temperature = 0.2
-//     request_timeout_seconds = 300
-//     health_check_timeout_seconds = 5
-//
-//     [profiles.local-first]
-//     description = "…"
-//     fallback_intent = "none"     # the local-only contract
-//     stages.dispatch-impl = { provider = "lmstudio", model = "" }
-//
-// Unknown keys are preserved by being ignored — Codable never fails on extra
-// keys, so a catalogue richer than this model still loads. Numeric knobs
-// accept an integer OR a float literal, because an operator writes
-// `temperature = 1` as readily as `0.2` and a strict decoder refuses to read
-// the first as a Double.
-
 import Foundation
 
 // MARK: - Transcription
@@ -136,19 +98,6 @@ public struct ProvidersConfigDocument: Codable, Sendable, Equatable {
     public func isLocalOnly(profileName: String? = nil) -> Bool {
         profile(named: profileName)?.fallbackIntent == "none"
     }
-
-    // WHY THERE IS NO CODEC HERE. This type used to carry
-    // `decode(toml:)`, `load(path:)`, `encodeTOML()` and `write(to:)` — a
-    // complete TOML store for the provider catalogue. Operator review on #79:
-    // the catalogue migrates into an @db table, read through CoreKit's
-    // abstract Repository as a Codable typed model (spec 318abf6c). The model
-    // stays here because AIKit is the one entry point to every AI provider;
-    // the storage does not, because a package holding its own file reader
-    // beside a database table ends up with two catalogues that disagree.
-    //
-    // It is `Codable`, so the adapter encodes it however its backend wants —
-    // JSON for a row, anything else for a future one — without this package
-    // naming a format.
 }
 
 // MARK: - ProviderEntry
@@ -161,13 +110,6 @@ public struct ProviderEntry: Codable, Sendable, Equatable {
     /// Some entries pin a single `model` instead of a `default_model`.
     public var model: String?
     /// `embedding_model` — the model this provider serves for EMBEDDINGS.
-    ///
-    /// Separate from `default_model`/`model`, which are chat/completions models: a
-    /// provider commonly serves both, and embedding a query with a chat model is a
-    /// silent garbage answer, not an error. Declaring it here is what lets the
-    /// embedding chain come from this file instead of from literals in a call site
-    /// ([[settings-are-the-ssot-env-only-for-launch-particulars]]). A provider with no
-    /// `embedding_model` is simply not an embedding candidate.
     public var embeddingModel: String?
     public var description: String?
     public var maxTokens: Int?
@@ -245,13 +187,6 @@ public struct ProviderEntry: Codable, Sendable, Equatable {
         try c.encodeIfPresent(baseURL, forKey: .baseURL)
         try c.encodeIfPresent(defaultModel, forKey: .defaultModel)
         try c.encodeIfPresent(model, forKey: .model)
-        // DECODED since #1930 but never ENCODED, which made a discover command
-        // destructive: it decoded the catalogue, set `default_model`, wrote the
-        // document back, and silently dropped every `embedding_model` the operator
-        // had set — so recall fell straight back to the hash vector it had just been
-        // fixed to stop using. A key is only in the model when it travels BOTH ways
-        // ([[a-wire-fixture-must-be-pinned-to-its-model-in-both-directions]]); found by
-        // following review #1930 :466's "check also in all the files of this PR".
         try c.encodeIfPresent(embeddingModel, forKey: .embeddingModel)
         try c.encodeIfPresent(description, forKey: .description)
         try c.encodeIfPresent(maxTokens, forKey: .maxTokens)
@@ -335,10 +270,3 @@ public struct StageAssignment: Codable, Sendable, Equatable {
         self.model = model
     }
 }
-
-// WHY the example template is not here: `exampleTemplate()` rendered the
-// document `shi providers example` prints and seeds, down to the shi verbs in
-// its own header, and it seeded every local provider with a guessed localhost
-// address. That is a discover command's output, not the provider configuration
-// model, so it stays with the caller — which extends this public type with its own
-// template.

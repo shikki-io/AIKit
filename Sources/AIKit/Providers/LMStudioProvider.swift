@@ -6,14 +6,13 @@ import NetKit
 
 /// What is LM Studio-specific about an LM Studio server, beyond the wire.
 struct LMStudioProvider: AgentProviding, Sendable {
-
     /// The settings row this provider serves: who it is, where it is, which model, and how long a request may take.
     let entry: AIProviderEntry
 
     /// What settings call this provider, and what a failed attempt in a
     /// fallback chain names (``AgentProviding/id``).
     var id: String { entry.id }
-    /// The LM Studio server root. A server ROOT, no path (BR-AIL-09).
+    /// The LM Studio server root: a root, never a path.
     let baseURL: String
     /// Model identifier as loaded in LM Studio.
     var model: String { entry.model }
@@ -144,8 +143,8 @@ struct LMStudioProvider: AgentProviding, Sendable {
         )
     }
 
-    /// Sends a management call and reads the status, so a refusal is an error rather than a silently discarded reply
-    /// (BR-AIL-19).
+    /// Sends a management call and reads the status, so a refusal is an error
+    /// rather than a silently discarded reply.
     private func send(_ endPoint: any EndPoint, address: AIServerAddress) async throws {
         let transport = self.transport(requestTimeout)
         let reply = try await transport.send(try transport.createRequest(endPoint: endPoint))

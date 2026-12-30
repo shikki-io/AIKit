@@ -6,9 +6,6 @@ import Testing
 @testable import AIKit
 
 /// A provider that answers in one piece and never overrides `stream()`.
-///
-/// What it declares is a parameter, so one type covers both sides of the gate:
-/// the provider that claims `.streamingOutput` and the one that does not.
 private struct BufferedOnlyProvider: AIProvider {
     let id = "buffered-only"
     let displayName = "Buffered Only"
@@ -29,11 +26,8 @@ private struct BufferedOnlyProvider: AIProvider {
     }
 }
 
-/// `OpenAIChatCodec`'s wire with its streaming flag turned off, so the
-/// derivation in ``HTTPAIProvider`` is read from the codec rather than assumed.
-///
-/// Every other member delegates: the only difference a test may attribute a
-/// result to is `capabilities.streaming`.
+/// `OpenAIChatCodec`'s wire with its streaming flag turned off, so the derivation in
+/// ``HTTPAIProvider`` is read from the codec rather than assumed.
 private struct NonStreamingCodec: WireCodec {
     private let inner = OpenAIChatCodec()
 
@@ -79,18 +73,15 @@ private struct NonStreamingCodec: WireCodec {
 
 @Suite("AICapabilitiesStreamingTests — streaming is declared, not assumed")
 struct AICapabilitiesStreamingTests {
-
     @Test("streamingOutput and streamingInput are declared capabilities")
     func streamingIsDeclarable() throws {
         let output = AICapabilities.streamingOutput
         let input = AICapabilities.streamingInput
 
-        // Two separate claims: a provider may read a stream and not write one.
         #expect(output != input)
         #expect(!output.contains(input))
         #expect(!input.contains(output))
 
-        // Neither may collide with a flag that already means something else.
         let existing = Self.declaredFlags
             .map(\.flag)
             .filter { $0 != output && $0 != input }
@@ -98,7 +89,6 @@ struct AICapabilitiesStreamingTests {
         #expect(existing.isDisjoint(with: output))
         #expect(existing.isDisjoint(with: input))
 
-        // They compose and survive the wire like every other flag.
         let both: AICapabilities = [.textGeneration, .streamingOutput, .streamingInput]
         #expect(both.contains(.streamingOutput))
         #expect(both.contains(.streamingInput))
@@ -109,9 +99,6 @@ struct AICapabilitiesStreamingTests {
 
     @Test("a routing refusal names the streaming flags, like every other capability")
     func aRefusalNamesEveryDeclaredFlag() throws {
-        // A flag a router can be asked for and cannot name reads as "does not
-        // offer nothing" in the refusal sentence — a capability the caller
-        // required, reported as no requirement at all.
         for declared in Self.declaredFlags {
             #expect(AIRoutingRejection.names(of: declared.flag) == declared.name)
         }
@@ -179,9 +166,7 @@ struct AICapabilitiesStreamingTests {
         #expect(!provider.capabilities.contains(.streamingInput))
     }
 
-    /// Every flag `AICapabilities` declares, with the name a refusal prints for
-    /// it. Spelled out rather than derived: an `OptionSet` cannot enumerate its
-    /// own members, so a flag added without a name is caught here or nowhere.
+    /// Every flag `AICapabilities` declares, with the name a refusal prints for it.
     private static let declaredFlags: [(flag: AICapabilities, name: String)] = [
         (.textGeneration, "textGeneration"),
         (.translation, "translation"),
@@ -205,10 +190,8 @@ struct AICapabilitiesStreamingTests {
         temperature: 0,
         maxTokens: 16
     )
-    /// Kept from the branch this epic consolidated (#79's T-AIL-57): an
-    /// OptionSet makes it cheap to give a flag a value that overlaps another,
-    /// and the bug is silent — a provider would gain a capability nobody
-    /// declared.
+    /// No capability flag overlaps another, so declaring one never grants a
+    /// second that nobody asked for.
     @Test("declaring streaming grants no other capability")
     func streamingGrantsNothingElse() {
         #expect(!AICapabilities.streamingOutput.contains(.textGeneration))
@@ -216,5 +199,4 @@ struct AICapabilitiesStreamingTests {
         #expect(!AICapabilities.streamingOutput.contains(.warmUp))
         #expect(AICapabilities.streamingOutput.isDisjoint(with: .streamingInput))
     }
-
 }

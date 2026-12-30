@@ -1,24 +1,4 @@
 // MARK: - CommunityBattleAggregator
-// Spec §5 Phase 3 deliverable 8 — anonymised battle scores publishable to
-// the host's community battles subject. Opt-in. No raw embeddings leave the
-// machine (BR-20 privacy posture preserved).
-//
-// The aggregator rolls per-category `CategoryWinRate` snapshots into a
-// community payload. The payload carries:
-//
-//   - corpus version (from `VisionBenchmark.corpusVersion`)
-//   - an anonymous `nodeId` hash (SHA-256 of the real node id, truncated)
-//   - per-category counts + mean cost-adjusted scores
-//   - aggregate cost telemetry totals (energy Wh, token USD) so the
-//     community can compare hardware/price regimes
-//
-// What is explicitly stripped:
-//   - individual `BattleMetrics` records (no task-level leakage)
-//   - provider free-form answers (no prompt leakage)
-//   - host name and per-call memory footprints
-//
-// Publishing is delegated to the same `VisionNATSPublisher` interface
-// `VJEPANode` uses, so existing NATS adapters wire in unchanged.
 
 import CoreKit
 import Foundation
@@ -26,7 +6,6 @@ import Foundation
 // MARK: - Payload
 
 public struct CommunityBattleReport: Codable, Sendable, Equatable {
-
     public let corpusVersion: String
     public let anonymousNodeId: String
     public let totalBattles: Int
@@ -57,23 +36,19 @@ public struct CommunityBattleReport: Codable, Sendable, Equatable {
 // MARK: - Aggregator
 
 public struct CommunityBattleAggregator: Sendable {
-
     public let corpusVersion: String
 
     public init(corpusVersion: String = VisionBenchmark.corpusVersion) {
         self.corpusVersion = corpusVersion
     }
 
-    /// Roll a batch of `BattleMetrics` into an anonymised community report.
-    /// `nodeId` is hashed (SHA-256 prefix) so the publisher cannot be traced
-    /// back to a specific installation.
+    /// Roll a batch of `BattleMetrics` into an anonymised community report. `nodeId` is hashed
+    /// (SHA-256 prefix) so the publisher cannot be traced back to a specific installation.
     public func aggregate(
         battles: [BattleMetrics],
         nodeId: String,
         now: Date = Date()
     ) async -> CommunityBattleReport {
-        // Per-category roll-up via a private router. Cheaper than reaching
-        // into `AdaptiveVisionRouter`'s internals.
         let router = AdaptiveVisionRouter(minBattlesForDecision: 1, decisionThreshold: 0)
         await router.recordAll(battles)
         let categories = await router.winRates()
@@ -100,9 +75,8 @@ public struct CommunityBattleAggregator: Sendable {
 
     // MARK: Publishing (opt-in)
 
-    /// Publish an aggregated report to the community NATS subject. Caller
-    /// must have already confirmed user opt-in — this method does NOT
-    /// second-guess consent.
+    /// Publish an aggregated report to the community NATS subject. Caller must have already
+    /// confirmed user opt-in — this method does NOT second-guess consent.
     public func publish(
         _ report: CommunityBattleReport,
         via publisher: VisionNATSPublisher
@@ -122,11 +96,6 @@ public struct CommunityBattleAggregator: Sendable {
     }
 
     // MARK: Minimal SHA-256 (no Crypto dep)
-    //
-    // Keep the Vision module self-contained — CryptoKit is available on
-    // Darwin but pulling it in here widens the dependency surface for a
-    // trivial digest. The implementation below is the textbook FIPS 180-4
-    // reference, exercised by the unit tests.
 
     static func sha256(_ input: [UInt8]) -> [UInt8] {
         let k: [UInt32] = [
