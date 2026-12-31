@@ -1,6 +1,6 @@
 import AIKitTestSupport
+import CoreKit
 import Foundation
-import os
 import Testing
 
 @testable import AIKit
@@ -21,7 +21,7 @@ struct SameBackendSuppressionTests {
         slow.shouldThrow = URLError(.timedOut)
         let twin = MockAIProvider(id: "lmstudio-fast", capabilities: .textGeneration)
 
-        let skipped = OSAllocatedUnfairLock(initialState: [String]())
+        let skipped = LockedState([String]())
 
         do {
             _ = try await router().routeWithFallback(

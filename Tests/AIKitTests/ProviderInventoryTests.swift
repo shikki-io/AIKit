@@ -1,6 +1,6 @@
 import AIKitTestSupport
+import CoreKit
 import Foundation
-import os
 import Testing
 @testable import AIKit
 
@@ -42,7 +42,7 @@ struct ProviderInventoryTests {
 
     @Test("a host missing the declared model is skipped, and the model is named")
     func declaredModelAbsent() async {
-        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        let lines = LockedState([String]())
         let found = await ProviderRouter(providers: []).availableProviders(
             [mock("ollama", installed: ["llama3"])],
             models: ["ollama": "qwen3-30b"],
@@ -50,7 +50,7 @@ struct ProviderInventoryTests {
         #expect(found.usable.isEmpty)
         #expect(found.skipped.first?.model == "qwen3-30b")
         #expect(
-            lines.withLock(\.first)?.contains("qwen3-30b") == true,
+            lines.withLock { $0.first }?.contains("qwen3-30b") == true,
             "the operator must see WHICH model is missing, not just that one is")
     }
 
