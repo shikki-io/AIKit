@@ -17,9 +17,9 @@ public protocol VisionNATSPublisher: Sendable {
     var isConnected: Bool { get async }
 }
 
-// MARK: - BR-16 metadata
+// MARK: - Heartbeat metadata
 
-/// Model metadata advertised in every VJEPANode heartbeat (spec BR-16).
+/// Model metadata advertised in every VJEPANode heartbeat.
 public struct VJEPANodeMetadata: Codable, Sendable, Equatable {
     public let modelName: String
     public let modelVersion: String
@@ -88,7 +88,7 @@ public actor VJEPANode {
     // MARK: Latency tracking
 
     /// Ring buffer of recent per-call latencies in milliseconds. Used to
-    /// compute P50 for heartbeat metadata (BR-16). Capped at 64 entries.
+    /// compute P50 for heartbeat metadata. Capped at 64 entries.
     private var latenciesMs: [Int] = []
     private let latencyCapacity: Int = 64
 

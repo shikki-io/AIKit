@@ -108,7 +108,7 @@ public struct MockDINOv2Backend: DINOv2Backend {
 
 // MARK: - Node metadata (parallel to VJEPANodeMetadata)
 
-/// Model metadata advertised in every DINOv2Node heartbeat (spec BR-16).
+/// Model metadata advertised in every DINOv2Node heartbeat.
 public struct DINOv2NodeMetadata: Codable, Sendable, Equatable {
     public let modelName: String
     public let modelVersion: String
