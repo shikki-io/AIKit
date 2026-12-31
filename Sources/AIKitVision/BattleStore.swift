@@ -52,6 +52,21 @@ struct VisionBattleRow: Codable, Sendable {
 
 /// Persistent log of vision battles, as a `SQLRepository` over `SQLiteSQLHost`, in the same enclave file as the embeddings.
 /// `metrics_json` holds a `BattleMetrics` encoded as JSON, so a new metric needs no migration.
+///
+/// ```sql
+/// CREATE TABLE IF NOT EXISTS vision_battles (
+///     battle_id     TEXT PRIMARY KEY,
+///     task_id       TEXT NOT NULL,
+///     task_category TEXT NOT NULL,
+///     provider_a    TEXT NOT NULL,
+///     provider_b    TEXT NOT NULL,
+///     winner        TEXT NOT NULL,
+///     metrics_json  TEXT NOT NULL,
+///     timestamp     TEXT NOT NULL
+/// );
+/// CREATE INDEX IF NOT EXISTS idx_vision_battles_category  ON vision_battles (task_category);
+/// CREATE INDEX IF NOT EXISTS idx_vision_battles_timestamp ON vision_battles (timestamp);
+/// ```
 public actor BattleStore {
     static let table = "vision_battles"
 
