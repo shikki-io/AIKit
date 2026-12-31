@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: the provider doors
+## 3.0.0 (2026-12-31): the provider doors
 
 ### Added
 
