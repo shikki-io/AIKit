@@ -64,9 +64,9 @@ public actor MLXVisionBackend: VisionBackend {
     public init(encoder: VJEPAEncoder) throws {
         guard Self.mlxRuntimeAvailable() else {
             throw Error.runtimeUnavailable(
-                "mlx-swift metallib not reachable — VJEPAInference.makeDefault "
-                + "routes to ReferenceVisionBackend (BR-17). Set "
-                + "AIKIT_MLX_TESTS=1 or AIKIT_MLX_METALLIB_PATH to opt in."
+                "mlx-swift metallib not reachable, so VJEPAInference.makeDefault "
+                + "routes to ReferenceVisionBackend. Set AIKIT_MLX_TESTS=1 or "
+                + "AIKIT_MLX_METALLIB_PATH to opt in."
             )
         }
         try self.init(encoder: encoder, seed: 0, device: .cpu)
@@ -81,10 +81,10 @@ public actor MLXVisionBackend: VisionBackend {
 
         guard Self.mlxRuntimeAvailable() else {
             throw Error.runtimeUnavailable(
-                "mlx-swift metallib not reachable under `swift test` — set "
+                "mlx-swift metallib not reachable under a test run — set "
                 + "AIKIT_MLX_TESTS=1 or AIKIT_MLX_METALLIB_PATH to opt in. "
                 + "VJEPAInference.makeDefault routes to ReferenceVisionBackend "
-                + "in this case (BR-17)."
+                + "in this case."
             )
         }
 

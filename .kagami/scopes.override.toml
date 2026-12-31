@@ -240,7 +240,10 @@ timeout_seconds = 300
 # to the new port. A DELETED suite is the only reason this floor may fall:
 # measured at the head below, AIKitAll ran 912 (run 3163C63E, which the 913
 # floor correctly recorded as INDETERMINATE rather than green), so 913 -> 912.
-expected_test_min = 912
+# FleetPackagesManifestTests (5) then moved out of the product tests into
+# `.kagami/ratchets.toml`, where a repository-policy check belongs: measured at
+# the head below, AIKitAll ran 907 (run 55088C7C), so 912 -> 907.
+expected_test_min = 907
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]

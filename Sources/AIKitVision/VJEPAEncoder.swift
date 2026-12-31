@@ -44,7 +44,7 @@ public struct VJEPAEncoderConfig: Sendable, Equatable {
         self.layerNormEps = layerNormEps
     }
 
-    /// ViT-B/16 — the target V-JEPA 2 variant for Phase 1 (BR-02).
+    /// ViT-B/16 — the target V-JEPA 2 variant.
     public static let vitB16 = VJEPAEncoderConfig(
         numLayers: 12,
         hiddenDim: 768,

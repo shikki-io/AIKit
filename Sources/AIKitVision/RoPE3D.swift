@@ -97,7 +97,8 @@ public struct RoPE3D: Sendable {
 
     // MARK: Rotation
 
-    /// Apply the RoPE rotation in place to a per-head vector of length `headDim`.
+    /// Apply the RoPE rotation in place to a per-head vector of length `headDim`:
+    /// pairs `(vector[2k], vector[2k+1])` rotate by the angle from ``angles(x:y:t:)``.
     public func apply(inPlace vector: inout [Float], x: Int, y: Int, t: Int) {
         let (cos, sin) = angles(x: x, y: y, t: t)
         rotate(&vector, cos: cos, sin: sin, invert: false)

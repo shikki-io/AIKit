@@ -85,6 +85,15 @@ public enum ClaudeSessionIndex {
     // MARK: - Scan
 
     /// Scan every .jsonl transcript under `root` and return entries sorted newest-first.
+    ///
+    /// - Parameters:
+    ///   - root: Projects root. Defaults to ``defaultRoot``.
+    ///   - maxAge: When non-nil, entries older than `maxAge` seconds are dropped.
+    ///   - limit: When non-nil, at most `limit` entries are returned, after sorting.
+    ///   - now: Injectable clock for `maxAge` filtering.
+    /// - Returns: Entries sorted by mtime descending, newest first.
+    /// - Throws: Any error the filesystem raises other than the root being absent,
+    ///   which yields an empty array.
     public static func scan(
         root: String? = nil,
         maxAge: TimeInterval? = nil,
@@ -154,6 +163,18 @@ public enum ClaudeSessionIndex {
     // MARK: - Slug decoding
 
     /// Best-effort decode of a claude project slug back into an absolute path.
+    ///
+    /// The slug replaces every path separator with `-`, so the mapping is lossy: a
+    /// dash inside a segment is indistinguishable from a separator. The walk starts
+    /// at the filesystem root and consumes as many trailing dashes as still match a
+    /// real directory.
+    ///
+    /// - Parameters:
+    ///   - slug: The project slug, which must begin with `-`.
+    ///   - fileManager: The filesystem the walk probes.
+    /// - Returns: The decoded absolute path, or nil when no candidate matches an
+    ///   existing directory — the caller falls back to the raw slug or the cwd
+    ///   recorded inside the transcript.
     public static func decodeSlug(
         _ slug: String,
         fileManager: FileManager = .default

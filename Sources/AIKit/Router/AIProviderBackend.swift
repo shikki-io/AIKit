@@ -14,8 +14,9 @@ public struct AIProviderBackend: Hashable, Sendable {
         self.model = model
     }
 
-    /// Whether an error means "this backend ran out of time", as opposed to refusing, erroring or
-    /// answering badly.
+    /// Whether an error means "this backend ran out of time", as opposed to refusing,
+    /// erroring or answering badly. Recognises transport-level timeouts only; a caller
+    /// whose providers throw their own budget type passes its own predicate.
     public static func isTimeout(_ error: any Error) -> Bool {
         if let urlError = error as? URLError {
             return urlError.code == .timedOut
@@ -29,6 +30,23 @@ public struct AIProviderBackend: Hashable, Sendable {
 extension ProviderRouter {
     /// ``routeWithFallback(request:providers:)``, but a provider is not asked when an EARLIER
     /// provider on the same server and model already ran out of time.
+    ///
+    /// - Parameters:
+    ///   - request: The request every asked provider receives.
+    ///   - fallbackProviders: The chain, in preference order.
+    ///   - backends: Provider id → the server and model it reaches. A provider absent
+    ///     from this map is never skipped: an unknown backend is not a shared one.
+    ///   - timeout: A ceiling shared by the WHOLE walk. It bounds the chain BETWEEN
+    ///     providers — one already running is not interrupted — so the worst case is
+    ///     this ceiling plus a single provider's transport limit. `nil` lets each
+    ///     provider's transport decide.
+    ///   - ceiling: Called between providers; throwing from it stops the walk.
+    ///   - isTimeout: What counts as running out of time. Defaults to transport
+    ///     timeouts only.
+    ///   - onSkip: One line per provider that was not asked.
+    /// - Returns: The first successful answer.
+    /// - Throws: The last provider's error, or a summary naming every provider that
+    ///   was asked and every one that was skipped.
     public func routeWithFallback(
         request: AIRequest,
         providers fallbackProviders: [any AIProvider],

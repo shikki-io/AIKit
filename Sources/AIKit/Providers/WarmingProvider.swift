@@ -60,7 +60,13 @@ public struct WarmingProvider: AIProvider {
         return try await wrapped.stream(request: request)
     }
 
-    /// Forwards an explicit warm-up to the wrapped provider.
+    /// Forwards an explicit warm-up to the wrapped provider, gate and all bypassed,
+    /// so an asking caller gets the host's own answer including its refusal.
+    ///
+    /// - Parameters:
+    ///   - model: The model to make resident.
+    ///   - ttl: How long the host should hold it; `nil` leaves the host's default.
+    /// - Throws: Whatever the wrapped provider throws, unchanged.
     public func warmUp(model: String, ttl: Duration?) async throws {
         try await wrapped.warmUp(model: model, ttl: ttl)
     }

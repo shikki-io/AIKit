@@ -3,6 +3,7 @@ import Foundation
 // MARK: - AIProviderProbe
 
 /// One provider's health as of the last time it was read.
+/// `lastProbedAt` is nil when the provider has never been probed: unknown, not unhealthy.
 public struct AIProviderProbe: Sendable, Equatable {
     public let id: String
     public let displayName: String
@@ -44,7 +45,8 @@ public actor AIProviderHealth {
         }
     }
 
-    /// Reads every provider's status, in registration order.
+    /// Reads every provider's status, in registration order, and stamps each probe's instant.
+    /// Registering an id that is already present replaces it, so the order stays the first one.
     public func probeAll() async {
         for provider in providers {
             _ = await provider.status

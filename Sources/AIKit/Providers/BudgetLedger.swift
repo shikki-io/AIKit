@@ -50,6 +50,12 @@ public actor BudgetLedger {
     // MARK: - Init
 
     /// Create a ledger.
+    ///
+    /// - Parameters:
+    ///   - hardStopTokens: Cumulative token cap per provider. A provider omitted
+    ///     from this map is unbounded.
+    ///   - concurrencyCaps: In-flight call cap per provider. A provider omitted is
+    ///     unbounded; a cap of zero or less is a programmer error and traps.
     public init(
         hardStopTokens: [AIProviderID: Int] = [:],
         concurrencyCaps: [AIProviderID: Int] = [:]
@@ -64,6 +70,15 @@ public actor BudgetLedger {
     // MARK: - Concurrency cap
 
     /// Acquire a concurrency slot for `providerID`.
+    ///
+    /// Suspends while the provider is at its cap and wakes in FIFO order as
+    /// ``release(_:)`` frees a slot.
+    ///
+    /// - Parameter providerID: The provider the slot is charged to.
+    /// - Returns: A permit the caller returns through ``release(_:)``.
+    /// - Throws: ``LedgerError/budgetExhausted(provider:spent:cap:)`` when cumulative
+    ///   spend is already at or beyond the hard stop — no slot is taken and no
+    ///   continuation is enqueued.
     public func acquireSlot(for providerID: AIProviderID) async throws -> SlotPermit {
         try checkNotExhausted(providerID)
 

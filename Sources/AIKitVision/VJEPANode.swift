@@ -72,8 +72,8 @@ public struct VJEPAProviderHeartbeat: Codable, Sendable, Equatable {
 
 // MARK: - Node
 
-/// V-JEPA provider node. Wraps `VJEPAInference`, tracks latency, and publishes periodic heartbeats
-/// so agents can discover it on the NATS mesh (BR-06).
+/// V-JEPA provider node: wraps `VJEPAInference`, tracks latency, and publishes periodic
+/// heartbeats so agents discover it on the mesh. The caller picks the heartbeat cadence.
 public actor VJEPANode {
     // MARK: Identity
 

@@ -3,6 +3,8 @@
 import PackageDescription
 
 /// Approachable concurrency, applied to every target.
+/// - `NonisolatedNonsendingByDefault`: a nonisolated async function runs on its caller's actor.
+/// - `InferIsolatedConformances`: a global-actor-isolated type's conformances are inferred isolated.
 let swift62Settings: [SwiftSetting] = [
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
     .enableUpcomingFeature("InferIsolatedConformances"),

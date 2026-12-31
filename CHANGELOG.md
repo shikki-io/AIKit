@@ -26,8 +26,11 @@ implemented part of it (see the PR body for what came from where).
   and the provider is KEPT. Ollama's implicit `:latest` matches on either side
   and nowhere else: `llama3:70b-q4` is a different quantisation, not a
   near-enough match.
-- **AIKit owns provider profile configuration**, read from an injected URL
-  (`ProviderProfileStore`, `ProvidersConfigDocument`, `AgentDriverKind`).
+- **AIKit owns the provider-catalogue vocabulary, not its storage**
+  (`ProvidersConfigDocument`, `AgentDriverKind`, `ProviderCatalogueRepository`).
+  The document still resolves a stage's provider, a base URL and a server root;
+  where the catalogue LIVES is the app's choice, expressed by implementing
+  `ProviderCatalogueRepository` — a `RepositoryProtocol` over a `Codable` model.
 - **A CLI provider's prompt may go in argv**, and its id need not be a routing
   one (W48).
 
@@ -43,9 +46,34 @@ implemented part of it (see the PR body for what came from where).
   not stream and now say so.
 - **A backend that ran out of time is not asked twice** (W45), and the ceiling
   interrupts a call in flight rather than only the walk between calls (W51).
+- **Provider answers and logs carry no app name.** `CLISubprocessProvider`'s
+  errors name the provider by its typed `AIProviderID` rather than a `String`,
+  and every logger label is now `aikit.*`. AIKit declares no app-prefixed
+  environment key either: a consumer injects its own.
+
+### Removed (source break)
+
+- **`ProviderProfileStore` and the TOML provider file are gone.** The provider
+  catalogue is read through `ProviderCatalogueRepository`, which the app
+  implements; AIKit carries the model and the protocol, never the store.
+
+  **Migration:** implement `ProviderCatalogueRepository` (`get`/`list`/`save`/
+  `delete` plus `document()`) over wherever your catalogue actually lives, and
+  pass it where `ProviderProfileStore` used to be constructed. The resolution
+  vocabulary is unchanged — it moved onto `ProvidersConfigDocument` itself.
+- **`CLISubprocessProvider.Error.budgetExhausted(providerID:spent:cap:)`**, a
+  case nothing ever threw. The real one is
+  `BudgetLedger.LedgerError.budgetExhausted(provider:spent:cap:)`, which is
+  typed by `AIProviderID`.
 
 ### Fixed
 
+- **A tool error now states what failed and the remedy, and nothing else.**
+  `ToolLoopError`'s descriptions reach the model as a tool result, so they no
+  longer carry a product name, a model name or a measurement; an unknown tool
+  names the tools that ARE available, or says to answer without one.
+- **An inventory probe uses a short bound of its own** rather than a chat
+  provider's timeout: liveness is a different question from an answer.
 - **The Linux build failed in a dependency, not in AIKit.** SwiftMCP 0.16.0
   through 0.19.0 import CryptoKit unconditionally in `SwiftMCPCore`, and
   CryptoKit does not exist on Linux, so AIKit's Linux pipeline had failed since
