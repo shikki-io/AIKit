@@ -2,24 +2,21 @@
 
 ## Unreleased: the provider doors
 
-Spec 8badc87f's AIKit half, consolidated from two branches that had each
-implemented part of it (see the PR body for what came from where).
-
 ### Added
 
-- **Streaming is a declared capability** (W39, BR-AIL-26). `AICapabilities`
+- **Streaming is a declared capability**. `AICapabilities`
   gains `.streamingOutput` and `.streamingInput` — two flags, because reading a
   stream back says nothing about writing one in. `HTTPAIProvider` DERIVES
   `.streamingOutput` from its codec's wire rather than asserting it.
-- **Warm-up is a declared capability with a public door** (W40, BR-AIL-25).
+- **Warm-up is a declared capability with a public door**.
   `.warmUp`, `AIProvider.warmUp(model:ttl:)` and `WarmingProvider`: a caller
   asks AIKit to hold a model resident instead of wrapping a provider in a
   decorator of its own. A provider that cannot warm says so.
-- **Provider health is a door** (W44). `AIProviderHealth` (actor) and
+- **Provider health is a door**. `AIProviderHealth` (actor) and
   `AIProviderProbe` (value): multi-provider status WITH the instant each was
   read. A provider nobody probed reports no date rather than a red — unknown is
   not unhealthy.
-- **The facade answers which declared providers can actually serve** (W50).
+- **The facade answers which declared providers can actually serve**.
   `AIModelInventory`, `AIProviderInventory` and
   `ProviderRouter.availableProviders(...)`, asked over the OpenAI-compatible
   `/v1/models` every local host serves. `nil` means the question does not apply
@@ -32,7 +29,7 @@ implemented part of it (see the PR body for what came from where).
   where the catalogue LIVES is the app's choice, expressed by implementing
   `ProviderCatalogueRepository` — a `RepositoryProtocol` over a `Codable` model.
 - **A CLI provider's prompt may go in argv**, and its id need not be a routing
-  one (W48).
+  one.
 
 ### Changed (behaviour)
 
@@ -44,8 +41,8 @@ implemented part of it (see the PR body for what came from where).
   `MLXVideoProvider` and `MLXInProcessProvider` (native, declared);
   `AgentProviderAdapter`, `WhisperCLIProvider` and both Core ML providers do
   not stream and now say so.
-- **A backend that ran out of time is not asked twice** (W45), and the ceiling
-  interrupts a call in flight rather than only the walk between calls (W51).
+- **A backend that ran out of time is not asked twice**, and the ceiling
+  interrupts a call in flight rather than only the walk between calls.
 - **Provider answers and logs carry no app name.** `CLISubprocessProvider`'s
   errors name the provider by its typed `AIProviderID` rather than a `String`,
   and every logger label is now `aikit.*`. AIKit declares no app-prefixed
@@ -76,8 +73,7 @@ implemented part of it (see the PR body for what came from where).
   provider's timeout: liveness is a different question from an answer.
 - **The Linux build failed in a dependency, not in AIKit.** SwiftMCP 0.16.0
   through 0.19.0 import CryptoKit unconditionally in `SwiftMCPCore`, and
-  CryptoKit does not exist on Linux, so AIKit's Linux pipeline had failed since
-  2026-12-26 whatever its own sources said. The floor is SwiftMCP 0.20.0.
+  CryptoKit does not exist on Linux, so AIKit's Linux build failed whatever its own sources said. The floor is SwiftMCP 0.20.0.
 
 ## 2.0.1 (2026-12-28): AIKit builds again for consumers
 

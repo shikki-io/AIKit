@@ -3,7 +3,7 @@ import Testing
 
 @testable import AIKit
 
-@Suite("A provider is warmed behind the facade (W40)")
+@Suite("A provider is warmed behind the facade")
 struct WarmingProviderTests {
     private actor Counter {
         private(set) var count = 0
