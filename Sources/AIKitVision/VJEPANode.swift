@@ -1,15 +1,4 @@
 // MARK: - VJEPANode
-//
-// Wraps `VJEPAInference` as a first-class Shikki provider node:
-//   - exposes video/frames → embedding over a stable interface,
-//   - publishes heartbeat on `shikki.arena.nodes.heartbeat` as `NodeKind.provider`,
-//   - reports model metadata (BR-16): modelName, modelVersion, inputFrames,
-//     embeddingDim, latencyP50Ms, memoryPeakMB.
-//
-// Node-level NATS publishing is delegated to a minimal `VisionNATSPublisher`
-// protocol so ShikkiKit can stay independent of ShikkiQuality and still be
-// tested with a recording double. The heartbeat subject is stable and matches
-// existing arena node convention (`shikki.arena.nodes.heartbeat`).
 
 import CoreKit
 import Foundation
@@ -23,18 +12,14 @@ public enum VisionMessage: Sendable, Equatable {
 }
 
 /// Minimal NATS publisher used by vision nodes to emit heartbeats.
-///
-/// Kept local to the vision module so `ShikkiKit` does not depend on the
-/// quality-server NATS stack. Real builds can wire the same nats.swift
-/// client behind this interface via a thin adapter.
 public protocol VisionNATSPublisher: Sendable {
     func publish(_ data: Data, as message: VisionMessage) async throws
     var isConnected: Bool { get async }
 }
 
-// MARK: - BR-16 metadata
+// MARK: - Heartbeat metadata
 
-/// Model metadata advertised in every VJEPANode heartbeat (spec BR-16).
+/// Model metadata advertised in every VJEPANode heartbeat.
 public struct VJEPANodeMetadata: Codable, Sendable, Equatable {
     public let modelName: String
     public let modelVersion: String
@@ -63,10 +48,6 @@ public struct VJEPANodeMetadata: Codable, Sendable, Equatable {
 // MARK: - Provider heartbeat payload
 
 /// Heartbeat payload published by a VJEPANode.
-///
-/// This is a vision-provider-specific heartbeat — carries the BR-16
-/// model metadata alongside the standard node identity. Shape is flat
-/// JSON for easy consumption by `shi nodes ls` and the arena registry.
 public struct VJEPAProviderHeartbeat: Codable, Sendable, Equatable {
     public let nodeId: String
     public let hostname: String
@@ -91,15 +72,9 @@ public struct VJEPAProviderHeartbeat: Codable, Sendable, Equatable {
 
 // MARK: - Node
 
-/// V-JEPA provider node. Wraps `VJEPAInference`, tracks latency, and publishes
-/// periodic heartbeats so agents can discover it on the NATS mesh (BR-06).
-///
-/// Thread-safe: inference is pure and the node keeps a small rolling latency
-/// buffer behind an actor-local lock. `publishHeartbeat` is a single async
-/// round-trip — the caller picks the cadence (typically 30s, driven from the
-/// orchestrator heartbeat loop).
+/// V-JEPA provider node: wraps `VJEPAInference`, tracks latency, and publishes periodic
+/// heartbeats so agents discover it on the mesh. The caller picks the heartbeat cadence.
 public actor VJEPANode {
-
     // MARK: Identity
 
     nonisolated public let nodeId: String
@@ -113,7 +88,7 @@ public actor VJEPANode {
     // MARK: Latency tracking
 
     /// Ring buffer of recent per-call latencies in milliseconds. Used to
-    /// compute P50 for heartbeat metadata (BR-16). Capped at 64 entries.
+    /// compute P50 for heartbeat metadata. Capped at 64 entries.
     private var latenciesMs: [Int] = []
     private let latencyCapacity: Int = 64
 

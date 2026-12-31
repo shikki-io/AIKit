@@ -8,27 +8,27 @@ public enum AIKitError: Error, LocalizedError, Equatable {
     case engineUnavailable(String)
     case requestFailed(String)
     case streamingNotSupported
+    case warmUpNotSupported
     /// Every provider in a fallback list was tried and none answered.
     case allProvidersFailed([AIProviderAttempt])
 
-    /// A configured server address is not one (BR-AIL-18).
+    /// A configured server address is not one.
     case invalidServerAddress(value: String, reason: String)
 
-    /// The settings document could not be read as a provider list (BR-AIL-18, BR-AIL-20).
+    /// The settings document could not be read as a provider list.
     case settings(file: String, entry: String?, reason: String)
 
-    /// The request carries something this family's wire cannot express (BR-AIL-17).
+    /// The request carries something this family's wire cannot express.
     case unsupported(field: String, family: AIProviderFamily)
 
-    /// The server answered with a non-2xx status (BR-AIL-19).
+    /// The server answered with a non-2xx status.
     case http(status: Int, body: String, target: AIRequestTarget)
 
     /// The server answered 2xx, and the reply carried no text at all.
     case emptyReply(target: AIRequestTarget)
 
-    /// A reasoning model spent the whole output budget thinking and stopped (`finish_reason` `length`) before it
-    /// wrote an answer: `content` is empty, the text is in `reasoning_content`. Not a broken model: the budget was
-    /// too small for it. A different candidate may still answer.
+    /// A reasoning model spent the whole output budget thinking and stopped (`finish_reason`
+    /// `length`) before it wrote an answer: `content` is empty, the text is in `reasoning_content`.
     case reasoningExhaustedOutputBudget(target: AIRequestTarget, completionTokens: Int?, maxTokens: Int?)
 
     /// The server answered 2xx with no answer text and no tool call, and the reason was not the output budget.
@@ -41,10 +41,10 @@ public enum AIKitError: Error, LocalizedError, Equatable {
     /// One line of a streamed reply passed the entry's byte cap.
     case streamLineTooLong(cap: Int, target: AIRequestTarget)
 
-    /// The destination volume cannot hold a model download (BR-AIL-23).
+    /// The destination volume cannot hold a model download.
     case insufficientSpace(model: String, neededBytes: Int64, freeBytes: Int64)
 
-    /// A download would run over a metered or constrained path and nobody has allowed it (BR-AIL-23).
+    /// A download would run over a metered or constrained path and nobody has allowed it.
     case downloadNeedsConsent(
         model: String, reason: ModelDownloadConsentReason, network: ModelDownloadNetwork)
 
@@ -62,6 +62,8 @@ public enum AIKitError: Error, LocalizedError, Equatable {
             "Request failed: \(reason)"
         case .streamingNotSupported:
             "Streaming is not supported by this provider"
+        case .warmUpNotSupported:
+            "Holding a model resident is not supported by this provider"
         case .allProvidersFailed(let attempts):
             AIProviderAttempt.summary(of: attempts)
         case .invalidServerAddress(let value, let reason):
@@ -143,8 +145,7 @@ public struct AIProviderAttempt: Sendable, Equatable, CustomStringConvertible {
 
 /// Whether a failed attempt may be retried on the next provider.
 public enum FallbackEligibility {
-
-    /// HTTP statuses that mean "this server, right now" rather than "this request, anywhere" (BR-AIL-19).
+    /// HTTP statuses that mean "this server, right now" rather than "this request, anywhere".
     static func allowsStatus(_ status: Int) -> Bool {
         status == 408 || status == 429 || status >= 500
     }
@@ -183,7 +184,6 @@ public enum FallbackEligibility {
             .modelNotFound,
             .unsupported,
             .requestFailed,
-            // A candidate that spent its budget thinking, or answered nothing, says nothing about the next one.
             .reasoningExhaustedOutputBudget,
             .emptyAnswer:
             return true
@@ -195,7 +195,7 @@ public enum FallbackEligibility {
             .invalidServerAddress, .settings,
             .downloadFailed,
             .insufficientSpace, .downloadNeedsConsent,
-            .streamingNotSupported,
+            .streamingNotSupported, .warmUpNotSupported,
             .allProvidersFailed:
             return false
         }

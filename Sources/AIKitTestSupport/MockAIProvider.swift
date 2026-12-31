@@ -25,6 +25,8 @@ public final class MockAIProvider: AIProvider, Sendable {
         var streamCount = 0
         var requests: [AIRequest] = []
         var failure: (any Error)?
+        var installed: [String]?
+        var inventoryFailure: (any Error)?
     }
 
     public let id: String
@@ -33,6 +35,18 @@ public final class MockAIProvider: AIProvider, Sendable {
     private let _status: AIProviderStatus
     private let cannedResponses: [AIResponse]
     private let calls = LockedState(Calls())
+
+    /// What ``installedModels()`` answers.
+    public var installedModelsResult: [String]? {
+        get { calls.withLock { $0.installed } }
+        set { calls.withLock { $0.installed = newValue } }
+    }
+
+    /// When set, ``installedModels()`` throws it instead of answering.
+    public var inventoryFailure: (any Error)? {
+        get { calls.withLock { $0.inventoryFailure } }
+        set { calls.withLock { $0.inventoryFailure = newValue } }
+    }
 
     /// When set, every request throws it.
     public var shouldThrow: (any Error)? {
@@ -135,5 +149,16 @@ public final class MockAIProvider: AIProvider, Sendable {
             continuation.yield(AIChunk(delta: response.content, isComplete: true))
             continuation.finish()
         }
+    }
+}
+
+// MARK: - Inventory
+
+extension MockAIProvider: AIModelInventory {
+    /// Answers ``installedModelsResult``, or throws ``inventoryFailure``.
+    /// Defaults to `nil` so an existing test's mock stays usable without change.
+    public func installedModels(timeout: TimeInterval) async throws -> [String]? {
+        if let inventoryFailure { throw inventoryFailure }
+        return installedModelsResult
     }
 }

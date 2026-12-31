@@ -1,5 +1,80 @@
 # Changelog
 
+## Unreleased: the provider doors
+
+### Added
+
+- **Streaming is a declared capability**. `AICapabilities`
+  gains `.streamingOutput` and `.streamingInput` — two flags, because reading a
+  stream back says nothing about writing one in. `HTTPAIProvider` DERIVES
+  `.streamingOutput` from its codec's wire rather than asserting it.
+- **Warm-up is a declared capability with a public door**.
+  `.warmUp`, `AIProvider.warmUp(model:ttl:)` and `WarmingProvider`: a caller
+  asks AIKit to hold a model resident instead of wrapping a provider in a
+  decorator of its own. A provider that cannot warm says so.
+- **Provider health is a door**. `AIProviderHealth` (actor) and
+  `AIProviderProbe` (value): multi-provider status WITH the instant each was
+  read. A provider nobody probed reports no date rather than a red — unknown is
+  not unhealthy.
+- **The facade answers which declared providers can actually serve**.
+  `AIModelInventory`, `AIProviderInventory` and
+  `ProviderRouter.availableProviders(...)`, asked over the OpenAI-compatible
+  `/v1/models` every local host serves. `nil` means the question does not apply
+  and the provider is KEPT. Ollama's implicit `:latest` matches on either side
+  and nowhere else: `llama3:70b-q4` is a different quantisation, not a
+  near-enough match.
+- **AIKit owns the provider-catalogue vocabulary, not its storage**
+  (`ProvidersConfigDocument`, `AgentDriverKind`, `ProviderCatalogueRepository`).
+  The document still resolves a stage's provider, a base URL and a server root;
+  where the catalogue LIVES is the app's choice, expressed by implementing
+  `ProviderCatalogueRepository` — a `RepositoryProtocol` over a `Codable` model.
+- **A CLI provider's prompt may go in argv**, and its id need not be a routing
+  one.
+
+### Changed (behaviour)
+
+- **A provider that does not declare `.streamingOutput` now refuses
+  `stream(request:)`** instead of fabricating a one-chunk stream from
+  `complete()`. Migration: declare the flag on any provider of your own that
+  streams; the buffered single-chunk default still serves a provider that
+  declares it. The audited shipped providers are `HTTPAIProvider` (derived),
+  `MLXVideoProvider` and `MLXInProcessProvider` (native, declared);
+  `AgentProviderAdapter`, `WhisperCLIProvider` and both Core ML providers do
+  not stream and now say so.
+- **A backend that ran out of time is not asked twice**, and the ceiling
+  interrupts a call in flight rather than only the walk between calls.
+- **Provider answers and logs carry no app name.** `CLISubprocessProvider`'s
+  errors name the provider by its typed `AIProviderID` rather than a `String`,
+  and every logger label is now `aikit.*`. AIKit declares no app-prefixed
+  environment key either: a consumer injects its own.
+
+### Removed (source break)
+
+- **`ProviderProfileStore` and the TOML provider file are gone.** The provider
+  catalogue is read through `ProviderCatalogueRepository`, which the app
+  implements; AIKit carries the model and the protocol, never the store.
+
+  **Migration:** implement `ProviderCatalogueRepository` (`get`/`list`/`save`/
+  `delete` plus `document()`) over wherever your catalogue actually lives, and
+  pass it where `ProviderProfileStore` used to be constructed. The resolution
+  vocabulary is unchanged — it moved onto `ProvidersConfigDocument` itself.
+- **`CLISubprocessProvider.Error.budgetExhausted(providerID:spent:cap:)`**, a
+  case nothing ever threw. The real one is
+  `BudgetLedger.LedgerError.budgetExhausted(provider:spent:cap:)`, which is
+  typed by `AIProviderID`.
+
+### Fixed
+
+- **A tool error now states what failed and the remedy, and nothing else.**
+  `ToolLoopError`'s descriptions reach the model as a tool result, so they no
+  longer carry a product name, a model name or a measurement; an unknown tool
+  names the tools that ARE available, or says to answer without one.
+- **An inventory probe uses a short bound of its own** rather than a chat
+  provider's timeout: liveness is a different question from an answer.
+- **The Linux build failed in a dependency, not in AIKit.** SwiftMCP 0.16.0
+  through 0.19.0 import CryptoKit unconditionally in `SwiftMCPCore`, and
+  CryptoKit does not exist on Linux, so AIKit's Linux build failed whatever its own sources said. The floor is SwiftMCP 0.20.0.
+
 ## 2.0.1 (2026-12-28): AIKit builds again for consumers
 
 ### Fixed

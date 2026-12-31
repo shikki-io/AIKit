@@ -2,7 +2,6 @@ import Foundation
 
 /// A LOCAL provider's model, and the memory that would hold it.
 public struct AILocalModelPlacement: Sendable, Equatable {
-
     /// The model this provider would load. Its ``ModelDescriptor/minRAMGB`` is what the filter reads; a descriptor that
     /// carries none is UNMEASURED and is never refused, exactly as ``DeviceCapability/canLoad(_:)`` says.
     public let model: ModelDescriptor
@@ -19,7 +18,6 @@ public struct AILocalModelPlacement: Sendable, Equatable {
 
 /// Why a provider is not a candidate.
 public enum AIRoutingRejection: Sendable, Equatable {
-
     /// The provider does not offer everything the request needs.
     case missingCapabilities(required: AICapabilities, offered: AICapabilities)
 
@@ -60,6 +58,9 @@ public enum AIRoutingRejection: Sendable, Equatable {
             (.toolUse, "toolUse"),
             (.videoGeneration, "videoGeneration"),
             (.synthesis, "synthesis"),
+            (.streamingOutput, "streamingOutput"),
+            (.streamingInput, "streamingInput"),
+            (.warmUp, "warmUp"),
         ]
         let hits = named.filter { capabilities.contains($0.0) }.map(\.1)
         guard !hits.isEmpty else { return "nothing (the request asked for no capability)" }
@@ -81,7 +82,6 @@ public enum AIRoutingRejection: Sendable, Equatable {
 
 /// One provider and why it is out.
 public struct AIProviderRejection: Sendable, Equatable, CustomStringConvertible {
-
     /// The ``AIProvider/id`` that was considered.
     public let providerID: String
 
@@ -98,7 +98,6 @@ public struct AIProviderRejection: Sendable, Equatable, CustomStringConvertible 
 
 /// Who qualified, in the order to ask them, and who did not, with reasons.
 public struct AIRoutingPlan: Sendable {
-
     /// The providers that qualified, in the order the policy ranks them.
     public let selected: [any AIProvider]
 
@@ -117,10 +116,9 @@ public struct AIRoutingPlan: Sendable {
     public var isEmpty: Bool { selected.isEmpty }
 }
 
-/// What a caller wants routed where: the capabilities a request needs, which providers a topic prefers, and what this
-/// device can hold (BR-AIL-22).
+/// What a caller wants routed where: the capabilities a request needs, which
+/// providers a topic prefers, and what this device can hold.
 public struct AIRoutingPolicy: Sendable, Equatable {
-
     /// What the caller requires beyond what the request itself implies.
     public var capabilities: AICapabilities
 
@@ -128,7 +126,7 @@ public struct AIRoutingPolicy: Sendable, Equatable {
     /// `nil` for no topic.
     public var topic: String?
 
-    /// Topic → provider ids, best first. Caller-owned (BR-AIL-04).
+    /// Topic → provider ids, best first. Caller-owned.
     public var topicRanking: [String: [String]]
 
     /// This device, for the local filter, or `nil` to apply no device filter.

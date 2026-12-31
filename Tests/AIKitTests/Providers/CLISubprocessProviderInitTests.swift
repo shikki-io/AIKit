@@ -1,4 +1,3 @@
-//
 #if canImport(ShellKit)
 
     import CoreKit
@@ -76,7 +75,6 @@
 
     @Suite("CLISubprocessProvider init & config parsing")
     struct CLISubprocessProviderInitTests {
-
         @Test("Provider constructs from providerID + fixed arguments")
         func constructsFromArguments() {
             let provider = CLISubprocessProvider(
@@ -241,8 +239,8 @@
             do {
                 _ = try await provider.run(prompt: "hi", timeout: 5)
                 Issue.record("Expected nonZeroExit to throw")
-            } catch CLISubprocessProvider.SubprocessError.nonZeroExit(let providerID, let exitCode, let stderr) {
-                #expect(providerID == .claudeApi)
+            } catch CLISubprocessProvider.SubprocessError.nonZeroExit(let entryID, let exitCode, let stderr) {
+                #expect(entryID == AIProviderID.claudeApi.rawValue)
                 #expect(exitCode == 1)
                 #expect(stderr.contains("rate limited"))
             } catch {
@@ -263,8 +261,8 @@
             do {
                 _ = try await provider.run(prompt: "hi", timeout: 5)
                 Issue.record("Expected timeout to throw")
-            } catch CLISubprocessProvider.SubprocessError.timeout(let providerID, let limit) {
-                #expect(providerID == .claudeApi)
+            } catch CLISubprocessProvider.SubprocessError.timeout(let entryID, let limit) {
+                #expect(entryID == AIProviderID.claudeApi.rawValue)
                 #expect(limit == 5)
             } catch {
                 Issue.record("Expected timeout, got \(error)")
@@ -285,8 +283,8 @@
             do {
                 _ = try await provider.run(prompt: "hi", timeout: 5)
                 Issue.record("Expected launchFailed to throw")
-            } catch CLISubprocessProvider.SubprocessError.launchFailed(let providerID, let reason) {
-                #expect(providerID == .claudeApi)
+            } catch CLISubprocessProvider.SubprocessError.launchFailed(let entryID, let reason) {
+                #expect(entryID == AIProviderID.claudeApi.rawValue)
                 #expect(reason.contains("No such file"))
             } catch {
                 Issue.record("Expected launchFailed, got \(error)")

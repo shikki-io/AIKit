@@ -45,7 +45,6 @@ private func makeSUT(
 
 @Suite("AgentProviderAdapter — a prompt backend routes like any provider")
 struct AgentProviderAdapterTests {
-
     @Test("both directions: the prompt reaches the backend, the text and the error come back whole")
     func bothDirections() async throws {
         let answering = StubAgent(output: "42")
@@ -80,7 +79,7 @@ struct AgentProviderAdapterTests {
 
         do {
             _ = try await adapter.complete(
-                request: AIRequest(messages: [AIMessage(role: .user, content: "ping")])
+                request: AIRequest(messages: [AIMessage(role: .user, content: "hello")])
             )
             Issue.record("Expected the backend's error to propagate")
         } catch {
@@ -160,20 +159,15 @@ struct AgentProviderAdapterTests {
         #expect(!adapter.capabilities.contains(.toolUse))
     }
 
-    @Test("streaming falls back to one complete chunk")
-    func streamYieldsTheWholeAnswer() async throws {
+    @Test("streaming is refused, because an agent returns its whole answer at once")
+    func streamIsRefused() async throws {
         let adapter = makeSUT(agent: StubAgent(output: "one shot"))
 
-        var chunks: [AIChunk] = []
-        for try await chunk in try await adapter.stream(
-            request: AIRequest(messages: [AIMessage(role: .user, content: "go")])
-        ) {
-            chunks.append(chunk)
+        await #expect(throws: AIKitError.streamingNotSupported) {
+            _ = try await adapter.stream(
+                request: AIRequest(messages: [AIMessage(role: .user, content: "go")])
+            )
         }
-
-        #expect(chunks.count == 1)
-        #expect(chunks.first?.delta == "one shot")
-        #expect(chunks.first?.isComplete == true)
     }
 
     @Test("the adapter is a provider a router can hold")
