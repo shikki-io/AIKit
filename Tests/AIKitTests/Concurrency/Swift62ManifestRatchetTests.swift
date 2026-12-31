@@ -3,15 +3,10 @@ import Foundation
 import Testing
 @testable import AIKit
 
-/// Pins the Swift 6.2 manifest: the tools version, both approachable-concurrency features on every target, no
-/// default isolation for a kit, no deployment target moved, and `@concurrent` on every heavy async boundary.
-///
-/// The values it protects are the ones most likely to be moved by accident later: a dependency asks for a newer
-/// floor, somebody raises `.macOS(.v14)` to silence it, and iOS 17 devices quietly leave the support matrix.
-/// Pinning the numbers keeps holding after the migration merges, which a one-time diff check does not.
+/// Pins the Swift 6.2 manifest: tools version, both approachable-concurrency features on every
+/// target, no default isolation, no moved deployment target, `@concurrent` on heavy async boundaries.
 @Suite("Swift 6.2 manifest ratchet")
 struct Swift62ManifestRatchetTests {
-
     // MARK: - Reading the manifest
 
     private static func repositoryRoot() -> URL {
@@ -57,12 +52,6 @@ struct Swift62ManifestRatchetTests {
     // MARK: - Approachable concurrency
 
     /// Both upcoming features, by the exact spelling the compiler accepts.
-    ///
-    /// The spelling matters more than it looks: `enableUpcomingFeature` takes a
-    /// STRING, so a typo is not a compile error — SwiftPM passes the unknown
-    /// name through and the feature is simply never enabled. A manifest can
-    /// therefore claim approachable concurrency, build green, and have none of
-    /// it. That is why this reads the names rather than trusting them.
     @Test("the shared settings list enables both upcoming features")
     func theSharedSettingsListDeclaresBothUpcomingFeatures() throws {
         let manifest = try Self.manifestLines().map(Self.code).joined(separator: "\n")
@@ -80,12 +69,6 @@ struct Swift62ManifestRatchetTests {
     }
 
     /// Every target declaration carries the shared settings list.
-    ///
-    /// The rule says "in every target", and SwiftPM has no package-wide
-    /// `swiftSettings`, so the only way to honour it is one attachment per
-    /// target. A target added later without it would inherit 6.0 concurrency
-    /// semantics inside a 6.2 package, which is the silent half of this
-    /// migration.
     @Test("every target attaches swift62Settings")
     func everyTargetCarriesTheApproachableConcurrencySettings() throws {
         let lines = try Self.manifestLines().map(Self.code)
@@ -151,13 +134,6 @@ struct Swift62ManifestRatchetTests {
     // MARK: - Default isolation
 
     /// AIKit is a kit, so it has no `defaultIsolation`.
-    ///
-    /// The rule splits the fleet: app UI modules take
-    /// `.defaultIsolation(MainActor.self)`, kits and the CLI stay nonisolated
-    /// by default. Nonisolated IS the default, so the rule is kept by the
-    /// ABSENCE of a setting — which is exactly the kind of thing that gets
-    /// "fixed" by someone copying an app's manifest. This states the absence
-    /// out loud.
     @Test("a kit declares no default isolation")
     func aKitDeclaresNoDefaultIsolation() throws {
         let manifest = try Self.manifestLines().map(Self.code).joined(separator: "\n")
@@ -219,13 +195,7 @@ struct Swift62ManifestRatchetTests {
         let isMarkedConcurrent: Bool
     }
 
-    /// A declaration may wrap over several lines, so `async` on a later line
-    /// still counts. It ends when its PARENTHESES balance — not when `async`
-    /// turns up, which was the first version of this scanner and was wrong: a
-    /// declaration with neither `->` nor `async` (`var id: String { get }`)
-    /// swallowed the lines beneath it and borrowed the next one's `async`. That
-    /// counted 14 requirements where there are 9, and credited `@concurrent` to
-    /// the wrong declaration.
+    /// A declaration may wrap over several lines, so `async` on a later line still counts.
     private static func declaration(startingAt index: Int, in lines: [String]) -> String {
         var text = Self.code(lines[index]).trimmingCharacters(in: .whitespaces)
         var cursor = index + 1
@@ -259,9 +229,7 @@ struct Swift62ManifestRatchetTests {
         return false
     }
 
-    /// Every async REQUIREMENT in the file's protocol bodies. An extension's
-    /// default implementation has a body and is not a requirement, so the walk
-    /// tracks whether it is inside a protocol declaration.
+    /// Every async REQUIREMENT in the file's protocol bodies.
     private static func asyncRequirements(in lines: [String]) -> [AsyncRequirement] {
         var found: [AsyncRequirement] = []
         var insideProtocol = false
@@ -291,13 +259,8 @@ struct Swift62ManifestRatchetTests {
         return found
     }
 
-    /// Async requirements that deliberately inherit the caller. Each one is
-    /// here because it is CHEAP, not because it was awkward to mark.
-    ///
-    ///  * `AIProvider.status` returns a stored or constant value (the HTTP
-    ///    provider answers `.ready`); it is async only so an actor-backed
-    ///    provider can conform. Hopping to the global executor to read a flag
-    ///    costs more than reading it.
+    /// Async requirements that deliberately inherit the caller. Each one is here because it is
+    /// CHEAP, not because it was awkward to mark.
     private static let callerInheritingByDesign: Set<String> = ["status"]
 
     /// The boundary protocols: the whole heavy surface an app reaches AIKit
@@ -309,19 +272,6 @@ struct Swift62ManifestRatchetTests {
     ]
 
     /// The heavy async boundaries of this package say `@concurrent`.
-    ///
-    /// This is the rule the migration exists for. Under
-    /// `NonisolatedNonsendingByDefault` (SE-0461) a plain `nonisolated async`
-    /// function runs on its CALLER's actor instead of hopping away, so a
-    /// `@MainActor` ViewModel awaiting `AIProvider.complete(request:)` would
-    /// run the reply's decode on the main actor — and `WireCodec` is
-    /// synchronous, so there is no second suspension to save it. Under 6.0
-    /// semantics the hop was free and nobody had to think about it; from 6.2 a
-    /// function that must leave the caller has to say so.
-    ///
-    /// Scanned rather than asserted on types, because the failure mode is a
-    /// requirement ADDED later without the attribute. The exemptions are
-    /// listed, with reasons, in `callerInheritingByDesign`.
     @Test("every heavy async requirement on a boundary protocol is @concurrent")
     func heavyAsyncBoundariesAreMarkedConcurrent() throws {
         var checked = 0
@@ -342,10 +292,10 @@ struct Swift62ManifestRatchetTests {
         }
 
         #expect(
-            checked == 9,
+            checked == 10,
             """
-            Scanned \(checked) heavy async requirements, expected 9 \
-            (AIProvider.complete/stream, ModelRegistry x5, \
+            Scanned \(checked) heavy async requirements, expected 10 \
+            (AIProvider.complete/stream/warmUp, ModelRegistry x5, \
             RuntimeEngine.loadModel/unloadModel). A requirement was added or \
             removed: re-measure and change this number, and do NOT lower it to \
             make the suite pass — the count is what stops the scanner from \
@@ -366,10 +316,6 @@ struct Swift62ManifestRatchetTests {
     // MARK: - Self-check
 
     /// The scanner read a real manifest and not an empty string.
-    ///
-    /// Every scan above is a text search, and a text search over nothing
-    /// reports no offenders — the `0|0|0|0` silent pass. This is the check that
-    /// the file was found, is the one we mean, and is not truncated.
     @Test("the scan read this repository's own manifest")
     func theScanReadTheManifest() throws {
         let lines = try Self.manifestLines()

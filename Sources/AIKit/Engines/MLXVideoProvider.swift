@@ -3,7 +3,6 @@
 
     /// Why a video generation did not start, or did not finish.
     enum MLXVideoError: Error, LocalizedError, Equatable {
-
         /// ``DeviceCapability`` refused the preset.
         case presetRefused(VideoPresetRefusal, preset: MLXVideoPreset)
 
@@ -37,7 +36,7 @@
     struct MLXVideoProvider: AIProvider, Sendable {
         let id: String
         let displayName: String
-        let capabilities: AICapabilities = [.videoGeneration, .vision]
+        let capabilities: AICapabilities = [.videoGeneration, .vision, .streamingOutput]
 
         private let pythonPath: String
 

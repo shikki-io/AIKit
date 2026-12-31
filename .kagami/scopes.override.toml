@@ -221,7 +221,29 @@ timeout_seconds = 300
 # (11 tests) was deleted with the type it covered, and 6 replace it — a net −5.
 # A floor is lowered ONLY when the tests it counted were deliberately removed
 # with their subject, never because a suite stopped being discovered.
-expected_test_min = 853
+# W39 of spec ai-layer-aikit-core-2026-10-31 (BR-AIL-26) adds
+# `StreamingCapabilityTests`, 4 tests: 853 -> 857. The floor is raised in the
+# same commit as the suite because a suite the filter never reaches still
+# reports a green run, and only the floor turns that silence into a failure.
+# W40 adds `WarmingProviderTests`, 4 tests. Measured at the W39 head ab54650:
+# AIKitAll ran 861 (run 70D95609), so the floor goes 857 -> 865.
+# The provider-profile move adds `ProviderProfileStoreTests`, 5 tests. Measured:
+# AIKitAll ran 897 green before it (run 2E6E23A1) and 902 after (run 8F15D04E).
+# 2026-12-30, the consolidation of the two epic branches: this branch's
+# `StreamingCapabilityTests` (4) and `ProviderHealthTests` (4) were replaced by
+# the provider-doors branch's wider suites, and `LocalHTTPDiscoveryDoorTests`
+# plus two `:latest` cases joined. Measured at 209606c: AIKitAll ran 913
+# (run F537B5FF), so the floor goes 902 -> 913.
+# 2026-12-30, the operator's #79 review: `ProviderProfileStoreTests` (5) is
+# deleted with the TOML store it pinned, and `ProviderCatalogueResolutionTests`
+# (4) carries over the two behaviours that survive the move plus a conformance
+# to the new port. A DELETED suite is the only reason this floor may fall:
+# measured at the head below, AIKitAll ran 912 (run 3163C63E, which the 913
+# floor correctly recorded as INDETERMINATE rather than green), so 913 -> 912.
+# FleetPackagesManifestTests (5) then moved out of the product tests into
+# `.kagami/ratchets.toml`, where a repository-policy check belongs: measured at
+# the head below, AIKitAll ran 907 (run 55088C7C), so 912 -> 907.
+expected_test_min = 907
 description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 
 [[scopes]]

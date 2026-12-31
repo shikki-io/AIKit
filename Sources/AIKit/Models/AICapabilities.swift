@@ -23,4 +23,13 @@ public struct AICapabilities: OptionSet, Sendable, Codable, Hashable {
     /// Context-aware synthesis (local-first profile — routes to MLX LLM when available).
     /// Advertised by MLXEngine when loaded in LLM domain on Apple Silicon.
     public static let synthesis       = AICapabilities(rawValue: 1 << 11)
+
+    /// This provider emits its answer in pieces as the model produces them.
+    public static let streamingOutput = AICapabilities(rawValue: 1 << 12)
+
+    /// This provider accepts input that arrives in pieces, rather than needing the whole request
+    /// before it starts.
+    public static let streamingInput  = AICapabilities(rawValue: 1 << 13)
+    /// The host can be asked to hold a model resident before it is used.
+    public static let warmUp          = AICapabilities(rawValue: 1 << 14)
 }

@@ -1,27 +1,4 @@
 // MARK: - BattleStore
-// SQLite persistence for battle results (spec §5 Phase 3 deliverable 7 +
-// BR-18 + BR-20).
-//
-// Lives in the SAME SQLite enclave as the embeddings (`the vision enclave file (the injected path layer's `VisionDatabaseFile`)/
-// embeddings.sqlite`) — new table, same file. This matches BR-20 (local
-// enclave, no ShikkiDB) and the Phase 3 dispatch brief.
-//
-// BR-18 schema:
-//
-//   CREATE TABLE vision_battles (
-//       battle_id TEXT PRIMARY KEY,
-//       task_id TEXT NOT NULL,
-//       task_category TEXT NOT NULL,
-//       provider_a TEXT NOT NULL,
-//       provider_b TEXT NOT NULL,
-//       winner TEXT NOT NULL,
-//       metrics_json TEXT NOT NULL,
-//       timestamp DATETIME NOT NULL
-//   );
-//
-// `metrics_json` is a `BattleMetrics` value encoded as JSON — keeping the
-// schema stable across v1 while letting new fields (e.g. VJEPAInferenceMode
-// per BR-19) ride along without migrations.
 
 import AIKit
 import BackendKitSQLite
@@ -74,8 +51,23 @@ struct VisionBattleRow: Codable, Sendable {
 // MARK: - BattleStore
 
 /// Persistent log of vision battles, as a `SQLRepository` over `SQLiteSQLHost`, in the same enclave file as the embeddings.
+/// `metrics_json` holds a `BattleMetrics` encoded as JSON, so a new metric needs no migration.
+///
+/// ```sql
+/// CREATE TABLE IF NOT EXISTS vision_battles (
+///     battle_id     TEXT PRIMARY KEY,
+///     task_id       TEXT NOT NULL,
+///     task_category TEXT NOT NULL,
+///     provider_a    TEXT NOT NULL,
+///     provider_b    TEXT NOT NULL,
+///     winner        TEXT NOT NULL,
+///     metrics_json  TEXT NOT NULL,
+///     timestamp     TEXT NOT NULL
+/// );
+/// CREATE INDEX IF NOT EXISTS idx_vision_battles_category  ON vision_battles (task_category);
+/// CREATE INDEX IF NOT EXISTS idx_vision_battles_timestamp ON vision_battles (timestamp);
+/// ```
 public actor BattleStore {
-
     static let table = "vision_battles"
 
     private let host: SQLiteSQLHost

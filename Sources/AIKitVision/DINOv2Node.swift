@@ -1,20 +1,4 @@
 // MARK: - DINOv2Node
-//
-// Companion to VJEPANode: handles still images (no temporal dimension).
-// Wraps a pluggable `DINOv2Backend` (real CoreML once the conversion
-// pipeline lands, `MockDINOv2Backend` in the meantime) and exposes the
-// same heartbeat contract as VJEPANode so arena registration is uniform.
-//
-// Stack per §14.3:
-//   Model    : DINOv2 ViT-S/14, 21M params, Apache-2.0
-//   Runtime  : CoreML (.mlpackage), ANE-first, GPU fallback
-//   Input    : CGImage → 224×224 RGB → ImageNet normalize
-//   Output   : [1, 384] fp16 embedding
-//   Cache    : the injected models node, `vision/dinov2-vits14/`
-//
-// The backend abstraction also serves the World Model Phase 1 spec, which
-// already expects a `DINOv2Backend` + `MockDINOv2Backend` (see
-// features/shikki-world-model-hybrid.md §12 item 3).
 
 #if canImport(CoreGraphics)
 import CoreGraphics
@@ -73,14 +57,8 @@ public protocol DINOv2PatchTokenBackend: DINOv2Backend {
 
 // MARK: - Backend protocol
 
-/// Pluggable DINOv2 image-embedding backend.
-///
-/// Allows swapping between:
-///   - `MockDINOv2Backend` (deterministic, hash-based) for CI + World Model Phase 1
-///   - `CoreMLDINOv2Backend` (real ANE inference, once .mlpackage is shipped)
-///   - any experimental backend (MLX port, CPU reference, etc.)
-///
-/// Implementations must be deterministic for identical normalized pixel inputs.
+/// Pluggable DINOv2 image-embedding backend; implementations are deterministic
+/// for identical normalized pixel inputs.
 public protocol DINOv2Backend: Sendable {
     /// Forward pass over a normalized 224×224 RGB pixel tensor (`[1, 3, 224, 224]`,
     /// row-major in CHW order, already ImageNet-normalized).
@@ -96,21 +74,7 @@ public protocol DINOv2Backend: Sendable {
 // MARK: - Mock backend (deterministic, CoreML-free)
 
 /// Deterministic in-process backend.
-///
-/// Hashes the normalized pixel buffer with FNV-1a (64-bit), then derives each
-/// of the 384 output features from a mixed seed so the embedding is:
-///   - identical for identical inputs (bit-exact),
-///   - distinct for distinct inputs (even single-bit pixel changes cascade),
-///   - bounded in roughly `[-1, 1]` (looks like a unit-norm ViT output).
-///
-/// This is NOT a real DINOv2 forward pass. It is sufficient for:
-///   - pipeline / shape / determinism tests,
-///   - cosine similarity over identical vs different screenshots (visual QC),
-///   - World Model Phase 1's MaterialClassifier smoke tests.
-///
-/// Swap for `CoreMLDINOv2Backend` once the conversion pipeline ships.
 public struct MockDINOv2Backend: DINOv2Backend {
-
     public let featureDim: Int
     public let inputSize: Int
 
@@ -122,20 +86,15 @@ public struct MockDINOv2Backend: DINOv2Backend {
     public func forward(normalizedPixels: [Float]) throws -> [Float] {
         var h = Self.fnv1aOffset
         for value in normalizedPixels {
-            // Quantize to int bits so tiny float noise cannot make two
-            // visually-identical embeddings differ, but distinct real
-            // pixel differences still change the hash.
             let bits = value.bitPattern
             h = (h ^ UInt64(bits)) &* Self.fnv1aPrime
         }
         var output = [Float](repeating: 0, count: featureDim)
         for i in 0..<featureDim {
             let mixed = h &+ UInt64(i) &* 0x9E37_79B9_7F4A_7C15
-            // Map 64-bit state → [-1, 1] uniformly via top 24 bits.
             let top = Float((mixed >> 40) & 0x00FF_FFFF) / Float(0x00FF_FFFF)
             output[i] = top * 2.0 - 1.0
         }
-        // L2-normalize so cosine similarity is well-defined.
         var sq: Float = 0
         for v in output { sq += v * v }
         let norm = sqrtf(max(sq, 1e-12))
@@ -143,18 +102,17 @@ public struct MockDINOv2Backend: DINOv2Backend {
         return output
     }
 
-    // FNV-1a 64-bit constants.
     private static let fnv1aOffset: UInt64 = 0xCBF2_9CE4_8422_2325
     private static let fnv1aPrime: UInt64 = 0x0000_0100_0000_01B3
 }
 
 // MARK: - Node metadata (parallel to VJEPANodeMetadata)
 
-/// Model metadata advertised in every DINOv2Node heartbeat (spec BR-16).
+/// Model metadata advertised in every DINOv2Node heartbeat.
 public struct DINOv2NodeMetadata: Codable, Sendable, Equatable {
     public let modelName: String
     public let modelVersion: String
-    public let inputFrames: Int      // always 1 for single-image models
+    public let inputFrames: Int
     public let embeddingDim: Int
     public let latencyP50Ms: Int
     public let memoryPeakMB: Int
@@ -202,11 +160,8 @@ public struct DINOv2ProviderHeartbeat: Codable, Sendable, Equatable {
 
 // MARK: - Node
 
-/// DINOv2 provider node. Wraps a `DINOv2Backend`, preprocesses CGImages to
-/// the ImageNet-normalized tensor DINOv2 expects, tracks latency, and
-/// publishes heartbeats over the same NATS subject as VJEPANode.
+/// DINOv2 provider node.
 public actor DINOv2Node {
-
     // MARK: Identity
 
     nonisolated public let nodeId: String
@@ -242,11 +197,6 @@ public actor DINOv2Node {
     // MARK: Embedding API
 
     /// Embed a `CGImage` to a `[1, 384]` DINOv2 embedding.
-    ///
-    /// Pipeline:
-    ///   1. resize to `backend.inputSize` × `backend.inputSize` RGBA
-    ///   2. convert to CHW float32 and ImageNet-normalize
-    ///   3. call `backend.forward(normalizedPixels:)`
     nonisolated public func embed(image: CGImage) async throws -> DINOv2Embedding {
         let start = Date()
         let pixels = try Self.preprocess(image: image, size: backend.inputSize)
@@ -338,7 +288,6 @@ public actor DINOv2Node {
             ctx.draw(image, in: rect)
         }
 
-        // ImageNet mean/std (same as VideoFramePreprocessor).
         let meanR: Float = 0.485, meanG: Float = 0.456, meanB: Float = 0.406
         let stdR: Float = 0.229, stdG: Float = 0.224, stdB: Float = 0.225
 

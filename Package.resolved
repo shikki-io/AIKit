@@ -1,5 +1,5 @@
 {
-  "originHash" : "d2423e08294adfcedbe1936849fb86d4dfd042925867fd0857a56796f370f643",
+  "originHash" : "45727493c765c1b7ebd7073c3a9b800a19f5a7ab6734b2a89854c97770ff5871",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/obyw-one/CoreKit.git",
       "state" : {
-        "revision" : "e658ebe58c99c00b963c4783906a80610cc5d265",
-        "version" : "0.23.0"
+        "revision" : "23d357449ffa1261c1f832441075e6fa2499ba96",
+        "version" : "0.25.0"
       }
     },
     {
@@ -132,8 +132,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/shikki-io/ShellKit",
       "state" : {
-        "revision" : "7275d6b32f90d4beef0ac05baca9c74e4366d292",
-        "version" : "0.16.0"
+        "revision" : "2170568751e30796b21a4e1b837ae0bd46683483",
+        "version" : "0.20.0"
       }
     },
     {
@@ -429,8 +429,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/obyw-one/SwiftMCP.git",
       "state" : {
-        "revision" : "b158a3a83336945954b5cae3afb1c7f84b8385f4",
-        "version" : "0.15.0"
+        "revision" : "fee34b2360ee9a3a92a7f125ff7b17ab3f3c6b66",
+        "version" : "0.20.0"
       }
     },
     {

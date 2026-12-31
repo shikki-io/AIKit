@@ -1,26 +1,11 @@
 // MARK: - VJEPAEncoder
-// V-JEPA 2 ViT-B/16 encoder — structural model + forward pipeline.
-//
-// This file defines the structural representation of the V-JEPA 2 ViT-B
-// encoder (12 transformer blocks, 768 hidden, 12 heads, 3D patch embed).
-// The tensor compute itself is routed through a `VisionBackend` protocol
-// so that the production MLX backend (`mlx-swift`) and a pure-Swift
-// reference backend (used in CI / tests where MLX is unavailable) can
-// both slot in without changing the surface.
-//
-// See: features/shikki-vjepa-mlx-node.md §4 + §5 Phase 1
-// TDDP steps: 1 (RED) + 2 (GREEN), 7 (RED) + 8 (GREEN), 9 (RED) + 10 (GREEN).
+// TODO(spec 6e2b10ac W1): replace VJEPAInference's placeholder linear sketch with the real encoder forward pass
 
 import Foundation
 
 // MARK: - Config
 
 /// Architectural configuration for a V-JEPA encoder variant.
-///
-/// Only `vitB16` is in scope for Phase 1 (BR-02). Larger variants
-/// (ViT-L, ViT-H) are reserved for the future distributed inference
-/// path (`shikki-vision-cluster-inference.md`) and MUST NOT be
-/// instantiated here.
 public struct VJEPAEncoderConfig: Sendable, Equatable {
     /// Transformer depth. ViT-B = 12.
     public let numLayers: Int
@@ -59,7 +44,7 @@ public struct VJEPAEncoderConfig: Sendable, Equatable {
         self.layerNormEps = layerNormEps
     }
 
-    /// ViT-B/16 — the target V-JEPA 2 variant for Phase 1 (BR-02).
+    /// ViT-B/16 — the target V-JEPA 2 variant.
     public static let vitB16 = VJEPAEncoderConfig(
         numLayers: 12,
         hiddenDim: 768,
@@ -84,9 +69,6 @@ public struct VJEPAEncoderConfig: Sendable, Equatable {
 // MARK: - Transformer block
 
 /// A single transformer block (pre-norm, attn + MLP) inside V-JEPA.
-///
-/// The block is an immutable description of layer parameters; the
-/// forward pass is delegated to the injected `VisionBackend`.
 public struct TransformerBlock: Sendable, Equatable {
     public let hiddenDim: Int
     public let numHeads: Int
@@ -108,7 +90,6 @@ public struct TransformerBlock: Sendable, Equatable {
 
 /// Structural V-JEPA encoder — 3D patch embedding + N transformer blocks + final layer norm.
 public struct VJEPAEncoder: Sendable {
-
     public typealias Config = VJEPAEncoderConfig
 
     public let config: Config

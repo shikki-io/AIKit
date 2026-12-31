@@ -2,8 +2,7 @@ import Foundation
 
 /// Every provider a settings document could be turned into, and every row it could not.
 public struct AIProviderSet: Sendable {
-
-    /// The providers that were built, IN SETTINGS ORDER (BR-AIL-11).
+    /// The providers that were built, IN SETTINGS ORDER.
     public let providers: [any AIProvider]
     /// One record per row that could not be built: its id and the cause.
     public let unavailable: [AIProviderAttempt]
@@ -21,7 +20,6 @@ public struct AIProviderSet: Sendable {
 
 /// Turns a settings entry into a provider.
 public struct AIProviderFactory: Sendable {
-
     /// Builds a provider for a row of a family this factory does not serve itself. Takes the entry and the resolved
     /// credential.
     public typealias Builder = @Sendable (AIProviderEntry, String?) throws -> any AIProvider
@@ -132,29 +130,24 @@ public struct AIProviderFactory: Sendable {
         }
 
         #if canImport(ShellKit)
-            guard let routingID = AIProviderID(rawValue: entry.id) else {
-                throw .settings(
-                    file: "the provider settings",
-                    entry: entry.id,
-                    reason: "a cli-subprocess id must be one of the routing ids, because budget and "
-                        + "concurrency are accounted against it. Write one of: "
-                        + AIProviderID.allCases.map(\.rawValue).joined(separator: ", ")
-                )
-            }
+            let routingID = AIProviderID(rawValue: entry.id)
 
             let model = options.modelAliases[entry.model] ?? entry.model
             let rendered: [String]
             do {
                 rendered = try ArgsTemplate.render(
                     template: options.argsTemplate,
-                    substitutions: ["model": model]
+                    substitutions: options.promptDelivery == .argv
+                        ? ["model": model, "prompt": AICLIPromptDelivery.promptToken]
+                        : ["model": model]
                 )
             } catch ArgsTemplate.RenderError.unresolvedPlaceholder(let key) {
                 throw .settings(
                     file: "the provider settings",
                     entry: entry.id,
                     reason: "args_template names '{\(key)}', which a cli-subprocess row cannot fill. "
-                        + "Only '{model}' is substituted; the prompt is piped on stdin."
+                        + "Only '{model}' is substituted, plus '{prompt}' when "
+                        + "prompt_delivery is 'argv'; otherwise the prompt is piped."
                 )
             } catch {
                 throw .settings(file: "the provider settings", entry: entry.id, reason: "\(error)")
@@ -167,7 +160,9 @@ public struct AIProviderFactory: Sendable {
                 timeout: entry.requestTimeout,
                 agent: CLISubprocessProvider(
                     providerID: routingID,
+                    entryID: entry.id,
                     arguments: [options.binary] + rendered,
+                    promptDelivery: options.promptDelivery,
                     workingDirectory: options.workingDirectory,
                     environment: options.environment
                 )

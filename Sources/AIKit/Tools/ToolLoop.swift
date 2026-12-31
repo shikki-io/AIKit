@@ -29,19 +29,18 @@ public enum ToolLoopError: Error, Equatable, Sendable, LocalizedError {
             clients.isEmpty
                 ? """
                 A tool loop was built over no MCP client, so it has nothing to offer the model. \
-                Register at least one MCP client before binding the loop: a model with no tools does not fail \
-                loudly, it produces plausible fiction (BR-TL-05).
+                Register at least one MCP client before binding the loop: a model with no tools does not \
+                fail loudly, it produces plausible fiction.
                 """
                 : """
-                The registered MCP client(s) — \(clients.joined(separator: ", ")) — offer no tool the grant allows, \
-                so the loop has nothing to offer the model. Check that each server answers its tool-list route and \
-                that the grant names a tool one of them exports: a model with no tools does not fail loudly, it \
-                produces plausible fiction (BR-TL-05).
+                The registered MCP client(s) — \(clients.joined(separator: ", ")) — offer no tool the grant \
+                allows, so the loop has nothing to offer the model. Check that each server answers its \
+                tool-list route and that the grant names a tool one of them exports.
                 """
         case .discoveryFailed(let client, let reason):
             """
-            The MCP client '\(client)' did not say what it exports, so no loop was bound: \(reason). \
-            A loop is bound over every registered client or over none — a partial toolset is a silent capability loss.
+            The MCP client '\(client)' did not say what it exports, so no loop was bound: \(reason). A loop is \
+            bound over every registered client or over none — a partial toolset is a silent capability loss.
             """
         case .duplicateClientID(let id):
             "Two registered MCP clients both call themselves '\(id)'. Give each client its own id."
@@ -49,20 +48,18 @@ public enum ToolLoopError: Error, Equatable, Sendable, LocalizedError {
             "'\(name)' is exported by \(clients.joined(separator: " and ")), so a call naming it cannot be routed."
         case .unknownTool(let name, let available):
             available.isEmpty
-                ? "The model asked for '\(name)' and this loop carries no tool at all."
-                : "The model asked for '\(name)', which this loop does not carry. It carries: \(available.joined(separator: ", "))."
+                ? "No tool named '\(name)' is available. Answer without calling a tool."
+                : "No tool named '\(name)' is available. Call one of these instead, or answer without a tool: \(available.joined(separator: ", "))."
         case .iterationLimit(let limit):
-            "The model was still calling tools after \(limit) iterations; the loop stopped (BR-TL-09). Raise the limit or narrow the task."
+            "The model was still calling tools after \(limit) iterations; the loop stopped. Raise the limit or narrow the task."
         case .deadlineExceeded(let limit):
-            "The loop did not finish within \(limit); it stopped (BR-TL-09). Raise the wall clock or narrow the task."
+            "The loop did not finish within \(limit); it stopped. Raise the wall clock or narrow the task."
         case .promptBudgetExceeded(let characters, let budget, let tools):
             """
-            The system prompt and \(tools) projected tool(s) cost \(characters) characters and this run may spend \
-            \(budget). Every turn re-sends the whole prefix, so this is refused before the first one rather than \
-            paid repeatedly. Remedy: narrow the toolset with ToolGrant.only(_:) or ToolGrant.clients(_:), or raise \
-            ToolLoopLimits.maxPromptCharacters knowing what the prefill costs. Measured 2026-12-23: binding \
-            shikki-db, shikki-cli and moto whole is 62 tools and ~60,000 characters, and on Qwen 4 35B-A3B a cold \
-            prefill runs about 5.5 s per 1,000 tokens.
+            The system prompt and \(tools) projected tool(s) cost \(characters) characters and this run may \
+            spend \(budget). Every turn re-sends the whole prefix, so this is refused before the first one \
+            rather than paid repeatedly. Narrow the toolset with ToolGrant.only(_:) or ToolGrant.clients(_:), \
+            or raise ToolLoopLimits.maxPromptCharacters.
             """
         }
     }
