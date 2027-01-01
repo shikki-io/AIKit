@@ -1,5 +1,5 @@
 {
-  "originHash" : "45727493c765c1b7ebd7073c3a9b800a19f5a7ab6734b2a89854c97770ff5871",
+  "originHash" : "61b23d663e41bfd91ffb718b67e92a6abef27116204ceb576dbb8245b8dff589",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/obyw-one/CoreKit.git",
       "state" : {
-        "revision" : "23d357449ffa1261c1f832441075e6fa2499ba96",
-        "version" : "0.25.0"
+        "revision" : "1d76f40ea68ac8afbb684d39688dd466199a9e50",
+        "version" : "0.26.0"
       }
     },
     {
@@ -416,6 +416,15 @@
       }
     },
     {
+      "identity" : "swift-toml",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/mattt/swift-toml.git",
+      "state" : {
+        "revision" : "106f2af6c9a1d045c3109afdcbda7a860e8697a1",
+        "version" : "2.3.1"
+      }
+    },
+    {
       "identity" : "swift-transformers",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/huggingface/swift-transformers",
@@ -431,15 +440,6 @@
       "state" : {
         "revision" : "fee34b2360ee9a3a92a7f125ff7b17ab3f3c6b66",
         "version" : "0.20.0"
-      }
-    },
-    {
-      "identity" : "tomlkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LebJe/TOMLKit.git",
-      "state" : {
-        "revision" : "ec6198d37d495efc6acd4dffbd262cdca7ff9b3f",
-        "version" : "0.6.0"
       }
     },
     {

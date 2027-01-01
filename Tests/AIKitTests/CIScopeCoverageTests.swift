@@ -1,7 +1,7 @@
+import CoreKit
 import CoreKitTestSupport
 import Foundation
 import Testing
-import TOMLKit
 
 /// One `[[scopes]]` entry, reduced to the two fields this rule needs.
 private struct RegistryScope: Decodable {
@@ -31,7 +31,7 @@ struct CIScopeCoverageTests {
     private static func declaredScopes() throws -> (gated: Set<String>, optIn: Set<String>) {
         let url = packageRoot.appending(path: ".kagami/scopes.override.toml")
         let text = try String(contentsOf: url, encoding: .utf8)
-        let registry = try TOMLDecoder().decode(Registry.self, from: text)
+        let registry = try TOMLCoder().decode(Registry.self, from: text)
         #expect(registry.scopes.count >= 5, "the registry decoded \(registry.scopes.count) scopes — the file or the decode is wrong, not the gate")
         var gated: Set<String> = []
         var optIn: Set<String> = []

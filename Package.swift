@@ -129,11 +129,10 @@ let package = Package(
     ] + mlxProducts,
     dependencies: [
         .package(url: "https://github.com/obyw-one/NetKit.git", from: "3.5.0"),
-        .package(url: "https://github.com/obyw-one/CoreKit.git", from: "0.25.0"),
+        .package(url: "https://github.com/obyw-one/CoreKit.git", from: "0.26.0"),
         .package(url: "https://github.com/obyw-one/SwiftMCP.git", from: "0.20.0"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.17.2"),
         .package(url: "https://github.com/shikki-io/ShellKit", from: "0.20.0"),
-        .package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.6.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "4.5.2"),
     ] + mlxDependencies,
     targets: [
@@ -171,7 +170,6 @@ let package = Package(
                 .product(name: "NetKit", package: "NetKit"),
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "SwiftMCPCore", package: "SwiftMCP"),
-                .product(name: "TOMLKit", package: "TOMLKit"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "ShellKit", package: "ShellKit", condition: .when(platforms: [.macOS, .linux])),
                 .product(
@@ -214,7 +212,6 @@ let package = Package(
                 .product(name: "CoreKit", package: "CoreKit"),
                 .product(name: "SwiftMCPCore", package: "SwiftMCP"),
                 .product(name: "CoreKitTestSupport", package: "CoreKit"),
-                .product(name: "TOMLKit", package: "TOMLKit"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "ShellKit", package: "ShellKit", condition: .when(platforms: [.macOS, .linux])),
                 .product(
