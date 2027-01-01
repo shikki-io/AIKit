@@ -172,6 +172,26 @@ steps:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- xcodebuild -scheme AIKit -destination 'generic/platform=tvOS' build
       - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- xcodebuild -scheme AIKit -destination 'generic/platform=visionOS' build
+      # ShellKit links only where Process exists; it compiles on iOS, so only its symbols prove it.
+      - |
+        set -eu
+        export HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')"
+        dd="$$(pwd)/.ci-derived-ios"
+        rm -rf "$$dd"
+        trap 'rm -rf "$$dd"' EXIT
+        shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- xcodebuild -scheme AIKit \
+          -destination 'generic/platform=iOS' -derivedDataPath "$$dd" build
+        # A check that cannot read its subject must fail, not pass silently.
+        products=$$(find "$$dd/Build/Products" -type f \( -name '*.o' -o -name '*.a' \) | wc -l | tr -d ' ')
+        test "$$products" -gt 0 || { echo "ShellKit iOS check: no iOS products under $$dd — the check read nothing"; exit 1; }
+        # `8ShellKit` is the mangled module prefix; a bare "ShellKit" would also match a path.
+        found=$$(find "$$dd/Build/Products" -type f \( -name '*.o' -o -name '*.a' \) \
+          -exec nm -gU {} + 2>/dev/null | grep -c '8ShellKit' || true)
+        test "$$found" -eq 0 || {
+          echo "ShellKit iOS check: $$found ShellKit symbols linked into the iOS product ($$products scanned)"
+          exit 1
+        }
+        echo "ShellKit iOS check holds: 0 ShellKit symbols in $$products iOS product(s)"
     depends_on: [kagami-gate]
 
   # Build against the newest releases the floors allow, which is what a consumer gets.

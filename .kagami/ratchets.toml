@@ -12,10 +12,11 @@
 # here and any rule it already carries comes out of this file.
 #
 # The suite's fifth case, "ShellKit is linked only where Process exists", has no
-# rule here and needs none: the product name is a string literal and the
-# platform condition is code, so no line rule can bind the two — and the iOS
-# build in .woodpecker already fails outright on an unconditioned ShellKit,
-# which is a stronger proof than a text scan.
+# rule here: the product name is a string literal and the platform condition is
+# code, so no line rule can bind the two. It is enforced by the ShellKit symbol
+# check in .woodpecker/macos-build.yml, which builds an iOS slice and asserts no
+# ShellKit symbols are linked. An iOS BUILD alone would not catch it — ShellKit
+# compiles on iOS and degrades at runtime — so the assertion is on the symbols.
 #
 # fires_on / passes_on are not documentation: RatchetEngine.validate runs them
 # when the pack loads and throws if a fires_on sample does not fire or a
