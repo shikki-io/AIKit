@@ -258,6 +258,7 @@ description = "Provider family relocated from shikki: catalog, alias map, args t
 
 [[scopes]]
 name = "AIKitLive"
+description = "Deliberately has NO expected_test_min. A floor must come from a measured green row, and this scope cannot produce one on an ordinary machine: it needs a running model and network. Its runs are red today and pre_pr_default is false, so it gates nothing. Flooring it would red every machine without the live dependency. Audited 2026-12-28."
 language = "swift"
 package_path = "."
 test_target_name = "AIKitLiveTests"
@@ -315,6 +316,7 @@ description = "On-device MLX provider, extracted from shikki-client (W7). Needs 
 
 [[scopes]]
 name = "AIKitVoiceLive"
+description = "Deliberately has NO expected_test_min, for the reason on AIKitLive: a live model and network are required. Its only green row is 2026-10-31 with a single test, two months stale, which is not a floor anyone should trust. Audited 2026-12-28."
 language = "swift"
 package_path = "."
 test_target_name = "AIKitLiveTests"
