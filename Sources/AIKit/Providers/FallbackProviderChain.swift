@@ -10,6 +10,10 @@ struct FallbackProviderChain: AgentProviding, Sendable {
     /// Caller-supplied rule for error types this package does not know about.
     /// Consulted after the built-in LMStudio / URLError rules.
     private let extraFallbackEligible: @Sendable (any Error) -> Bool
+    /// Reads monotonic time. Injected so a test can spend the chain's budget
+    /// without spending real seconds, and so a loaded machine cannot turn a
+    /// budget assertion into a failure.
+    private let now: @Sendable () -> ContinuousClock.Instant
 
     /// What this chain is called. A chain is itself a backend, so a chain
     /// nested in a chain names itself in the outer one's attempt list.
@@ -21,12 +25,14 @@ struct FallbackProviderChain: AgentProviding, Sendable {
         providers: [any AgentProviding],
         id: String = "fallback-chain",
         logger: Logger = Logger(label: "aikit.fallback-chain"),
-        extraFallbackEligible: @escaping @Sendable (any Error) -> Bool = { _ in false }
+        extraFallbackEligible: @escaping @Sendable (any Error) -> Bool = { _ in false },
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
         self.providers = providers
         self.id = id
         self.logger = logger
         self.extraFallbackEligible = extraFallbackEligible
+        self.now = now
     }
 
     /// Asks each provider in turn, within one shared deadline.
@@ -35,13 +41,13 @@ struct FallbackProviderChain: AgentProviding, Sendable {
             throw AIKitError.allProvidersFailed([])
         }
 
-        let deadline = ContinuousClock.now.advanced(by: .seconds(timeout))
+        let deadline = now().advanced(by: .seconds(timeout))
         var attempts: [AIProviderAttempt] = []
 
         for (index, provider) in providers.enumerated() {
             try Task.checkCancellation()
 
-            let remaining = ContinuousClock.now.duration(to: deadline)
+            let remaining = now().duration(to: deadline)
             guard remaining > .zero else {
                 attempts.append(
                     AIProviderAttempt(

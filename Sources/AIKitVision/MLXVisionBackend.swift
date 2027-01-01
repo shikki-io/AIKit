@@ -2,6 +2,7 @@
 // TODO(spec 6e2b10ac W3): assert the Phase 1 latency and memory targets in the benchmark instead of recording them
 
 #if canImport(MLX)
+import CoreKit
 import Foundation
 import MLX
 import MLXNN
@@ -53,6 +54,17 @@ public actor MLXVisionBackend: VisionBackend {
     // MARK: Bootstrap
 
     /// Best-effort runtime probe.
+    /// The modules one seeded construction produces.
+    ///
+    /// Not `Sendable`, and it does not need to be: `withRandomState` takes a
+    /// plain non-escaping body, so the modules never leave this initialiser's
+    /// isolation.
+    private struct Weights {
+        let patchEmbed: Conv3d
+        let blocks: [TransformerBlockMLX]
+        let finalNorm: LayerNorm
+    }
+
     public static func bootstrap() {
         guard mlxRuntimeAvailable() else { return }
         MLXRandom.seed(0)
@@ -88,37 +100,39 @@ public actor MLXVisionBackend: VisionBackend {
             )
         }
 
-        MLXRandom.seed(seed)
-
         let cfg = encoder.config
 
-        self.patchEmbed = Conv3d(
-            inputChannels: 3,
-            outputChannels: cfg.hiddenDim,
-            kernelSize: IntOrTriple(
-                (cfg.temporalPatchSize, cfg.patchSize, cfg.patchSize)
-            ),
-            stride: IntOrTriple(
-                (cfg.temporalPatchSize, cfg.patchSize, cfg.patchSize)
-            ),
-            padding: IntOrTriple(0),
-            dilation: IntOrTriple(1),
-            groups: 1,
-            bias: true
-        )
-
-        var blocks: [TransformerBlockMLX] = []
-        blocks.reserveCapacity(cfg.numLayers)
-        for _ in 0..<cfg.numLayers {
-            blocks.append(TransformerBlockMLX(
-                hiddenDim: cfg.hiddenDim,
-                numHeads: cfg.numHeads,
-                mlpRatio: cfg.mlpRatio,
-                eps: cfg.layerNormEps
-            ))
+        let built = withRandomState(MLXRandom.RandomState(seed: seed)) { () -> Weights in
+            Weights(
+                patchEmbed: Conv3d(
+                    inputChannels: 3,
+                    outputChannels: cfg.hiddenDim,
+                    kernelSize: IntOrTriple(
+                        (cfg.temporalPatchSize, cfg.patchSize, cfg.patchSize)
+                    ),
+                    stride: IntOrTriple(
+                        (cfg.temporalPatchSize, cfg.patchSize, cfg.patchSize)
+                    ),
+                    padding: IntOrTriple(0),
+                    dilation: IntOrTriple(1),
+                    groups: 1,
+                    bias: true
+                ),
+                blocks: (0..<cfg.numLayers).map { _ in
+                    TransformerBlockMLX(
+                        hiddenDim: cfg.hiddenDim,
+                        numHeads: cfg.numHeads,
+                        mlpRatio: cfg.mlpRatio,
+                        eps: cfg.layerNormEps
+                    )
+                },
+                finalNorm: LayerNorm(dimensions: cfg.hiddenDim, eps: cfg.layerNormEps)
+            )
         }
-        self.blocks = blocks
-        self.finalNorm = LayerNorm(dimensions: cfg.hiddenDim, eps: cfg.layerNormEps)
+
+        self.patchEmbed = built.patchEmbed
+        self.blocks = built.blocks
+        self.finalNorm = built.finalNorm
 
         let probe = MLXArray([Float(1.0), 2.0, 3.0, 4.0], [2, 2])
         let probeOut = matmul(probe, probe)
