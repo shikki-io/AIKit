@@ -12,10 +12,16 @@
 # here and any rule it already carries comes out of this file.
 #
 # The suite's fifth case, "ShellKit is linked only where Process exists", has no
-# rule here and needs none: the product name is a string literal and the
-# platform condition is code, so no line rule can bind the two — and the iOS
-# build in .woodpecker already fails outright on an unconditioned ShellKit,
-# which is a stronger proof than a text scan.
+# rule here and cannot have one: the product name is a string literal and the
+# platform condition is code, so no line rule can bind the two.
+#
+# Nor can a build catch it. ShellKit declares .iOS and COMPILES there, throwing
+# ShellError.unsupportedPlatform at runtime instead — so an iOS build would go
+# green with ShellKit linked. The only guard is the
+# `condition: .when(platforms: [.macOS, .linux])` on the ShellKit product in
+# Package.swift, plus the `#if canImport(ShellKit)` around the sources using it.
+# NOTHING ENFORCES IT: no rule here, no test, and no iOS destination in
+# .woodpecker, which builds only tvOS and visionOS.
 #
 # fires_on / passes_on are not documentation: RatchetEngine.validate runs them
 # when the pack loads and throws if a fires_on sample does not fire or a
