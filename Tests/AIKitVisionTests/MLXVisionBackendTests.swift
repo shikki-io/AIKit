@@ -97,6 +97,28 @@ struct MLXVisionBackendTests {
     // MARK: 4. Determinism
 
     @Test(
+        "MLX forward is deterministic for fixed seed even under concurrent construction",
+        .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + AIKIT_MLX_TESTS=1")
+    )
+    func test_forwardIsDeterministicUnderConcurrency() async throws {
+        MLXVisionBackend.bootstrap()
+        let encoder = VJEPAEncoder(config: .vitB16)
+        let frames = makeSyntheticFrames(count: 2, channels: 3, size: 224)
+
+        func once() async throws -> [Float] {
+            let backend = try MLXVisionBackend(encoder: encoder, seed: 7, device: .cpu)
+            return try await backend.forward(frames: frames, encoder: encoder, mode: .dense)
+        }
+
+        for _ in 0..<4 {
+            async let left = once()
+            async let right = once()
+            let (first, second) = try await (left, right)
+            #expect(first == second)
+        }
+    }
+
+    @Test(
         "MLX forward is deterministic for fixed seed",
         .enabled(if: isAppleSilicon && mlxRuntimeEnabled, "MLX requires arm64 + AIKIT_MLX_TESTS=1 (metallib)")
     )
