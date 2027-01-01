@@ -1,4 +1,4 @@
-# synced from obyw-one/shi-archi lint/swiftlint-base.yml sha256=b4c6891d9c08a3594268a5075ba8b8e919543a99c8c001a0b88f5340e8d93fad
+# synced from obyw-one/shi-archi lint/swiftlint-base.yml sha256=beaa07f1dbe404dd380da3ed75613b09bee3dd8839d46f9f9770aabb6a616875
 # Fleet base lint rules: the quality floor every Swift project shares.
 # A project adds or overrides rules in its own config and keeps its own baselines; it never edits this file in place.
 only_rules:
@@ -45,7 +45,7 @@ custom_rules:
       - comment.mark
       - comment.url
       - string
-    message: "@unchecked Sendable turns the checker off — use immutable `let` state, an actor, or Mutex / OSAllocatedUnfairLock for a leaf value"
+    message: "@unchecked Sendable turns the checker off — use an actor, or CoreKit's LockedState for state a lock must guard, or immutable `let` state"
     severity: error
 
   untyped_wire_dictionary:
@@ -136,6 +136,12 @@ custom_rules:
   hardcoded_shikki_home:
     name: "Hardcoded shikki home"
     regex: '"(?:[^"\n]*/)?\.shikki(?:/[^"\n]*)?"'
+    # A source of truth has to spell its own constant once. Without this, the rule forbids the one
+    # declaration it demands every caller use, and the only way out is a disable comment — a silenced
+    # rule, which is not a passing rule. The carve-out is one file per package, by the fleet's own
+    # naming: <Name>Paths.swift under a Paths/ directory. Measured on shi-secrets 2026-12-18: with it,
+    # SecretsPaths.swift needs no disable, and the same literal in Broker/RunState.swift still fails.
+    excluded: ".*/Paths/[A-Za-z0-9]+Paths\\.swift"
     excluded_match_kinds:
       - comment
       - doccomment
@@ -153,4 +159,53 @@ custom_rules:
       - comment.mark
       - comment.url
     message: "An environment variable name is a case on a typed key, never a literal at the call site"
+    severity: error
+
+  # Primitive-reuse rules: a capability the fleet already owns is imported, not re-implemented.
+  # Ported from the 0.5.0 line (1025758) during the 0.5.1 reconcile; see CHANGELOG.
+  jsonrpc_reimplemented:
+    name: "JSON-RPC re-implemented"
+    regex: '"(?:jsonrpc|initialize|notifications/initialized|(?:tools|resources|prompts)/(?:list|call|read|get)|ping)"\s*[:,)]|"jsonrpc"'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+    message: "A JSON-RPC or MCP method name is a literal here: the MCP server and its method switch come from SwiftMCP, never hand-written. A repository that IS the protocol layer excludes its own path in its config"
+    severity: error
+
+  urlsession_outside_netkit:
+    name: "URLSession outside NetKit"
+    regex: '\bURLSession\b'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "Network access goes through NetKit's NetworkService, never URLSession directly — a retry, a timeout or a redaction fixed once is fixed everywhere. NetKit itself excludes its own path"
+    severity: error
+
+  process_outside_shellkit:
+    name: "Process() outside ShellKit"
+    regex: '\bProcess\(\)'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "A subprocess goes through ShellKit's ShellExecutorProtocol (TimedShellExecutor), which owns timeouts, process groups and stderr — never a bare Process()"
+    severity: error
+
+  json_serialization_outside_codec:
+    name: "JSONSerialization outside the codec"
+    regex: '\bJSONSerialization\b'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "JSON is a Codable model through CoreKit's JSONCodec, or CoreKit.JSONValue at a declared boundary — never JSONSerialization and a cast"
     severity: error
