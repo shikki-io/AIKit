@@ -1,5 +1,5 @@
+import CoreKit
 import Foundation
-import TOMLKit
 
 /// The provider list as the operator wrote it: a `[[providers]]` array, in file order.
 public struct AIProviderSettings: Sendable, Equatable, Codable {
@@ -27,17 +27,19 @@ public struct AIProviderSettings: Sendable, Equatable, Codable {
     }
 
     /// Reads a settings document from TOML text.
-    public static func parse(toml: String, file: String) throws(AIKitError) -> AIProviderSettings {
-        var decoder = TOMLDecoder()
-        decoder.userInfo[fileNameKey] = file
+    public static func parse(
+        toml: String, file: String, codec: any TOMLCoding = TOMLCoder.resolved()
+    ) throws(AIKitError) -> AIProviderSettings {
         do {
-            let settings = try decoder.decode(AIProviderSettings.self, from: toml)
+            let settings = try codec.decode(
+                AIProviderSettings.self, from: toml, userInfo: [fileNameKey: file]
+            )
             try settings.refuseDuplicateIDs(file: file)
             return settings
         } catch let error as AIKitError {
             throw error
-        } catch let error as TOMLParseError {
-            throw .settings(file: file, entry: nil, reason: "it is not valid TOML: \(error)")
+        } catch let error as TOMLCodingError {
+            throw .settings(file: file, entry: nil, reason: error.settingsReason)
         } catch {
             throw .settings(file: file, entry: nil, reason: "\(error)")
         }
@@ -45,9 +47,9 @@ public struct AIProviderSettings: Sendable, Equatable, Codable {
 
     /// Refuses a document with two rows under one id.
     /// The document these rows are written as; ``parse(toml:file:)`` reads it back.
-    public func toml() throws(AIKitError) -> String {
+    public func toml(codec: any TOMLCoding = TOMLCoder.resolved()) throws(AIKitError) -> String {
         do {
-            return try TOMLEncoder().encode(self)
+            return try codec.encode(self)
         } catch {
             throw .settings(file: "the encoded settings", entry: nil, reason: "\(error)")
         }
@@ -84,5 +86,25 @@ public struct AIProviderSettings: Sendable, Equatable, Codable {
     /// Every entry of one family, in file order.
     public func entries(family: AIProviderFamily) -> [AIProviderEntry] {
         providers.filter { $0.family == family }
+    }
+}
+
+// MARK: - TOMLCodingError
+
+extension TOMLCodingError {
+
+    /// The operator-facing half of an `AIKitError.settings` reason.
+    ///
+    /// Only a `syntax` failure means "this is not valid TOML" — a `typeMismatch` or a `keyNotFound` is valid TOML
+    /// saying the wrong thing, and calling that a parse error sends the operator looking for a missing bracket.
+    /// The previous wording came from TOMLKit's `TOMLParseError` and covered only the first case; the line and
+    /// column are new, and are the part an operator can actually act on.
+    var settingsReason: String {
+        switch self {
+        case .syntax(let line, let column, let message):
+            "it is not valid TOML: line \(line), column \(column): \(message)"
+        default:
+            "\(self)"
+        }
     }
 }

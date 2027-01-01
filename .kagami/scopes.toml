@@ -1,7 +1,7 @@
-generated_at = "2026-12-31T03:37:46Z"
+generated_at = "2027-01-01T15:48:58Z"
 generated_by = "kagami auto-discover --write-cache"
-source_mtime_iso = "2026-12-31T03:34:12Z"
-source_sha = "ee4704f"
+source_mtime_iso = "2027-01-01T15:45:20Z"
+source_sha = "bc8574b"
 
 [[scopes]]
 discovered_via = "swift-package-ast"

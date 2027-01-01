@@ -1,6 +1,6 @@
+import CoreKit
 import Foundation
 import Logging
-import TOMLKit
 
 #if canImport(Network)
 import Dispatch
@@ -110,13 +110,21 @@ public struct ModelDownloadSettings: Sendable, Equatable, Codable {
 
     /// Reads the `[models.download]` table out of a TOML document.
     public static func parse(
-        toml: String, file: String
+        toml: String, file: String, codec: any TOMLCoding = TOMLCoder.resolved()
     ) throws(AIKitError) -> ModelDownloadSettings {
         do {
-            let document = try TOMLDecoder().decode(ModelDownloadDocument.self, from: toml)
+            let document = try codec.decode(ModelDownloadDocument.self, from: toml)
             return document.models?.download ?? ModelDownloadSettings()
-        } catch let error as TOMLParseError {
-            throw .settings(file: file, entry: nil, reason: "it is not valid TOML: \(error)")
+        } catch let error as TOMLCodingError {
+            // Only `.syntax` is what TOMLKit's `TOMLParseError` used to be — the document is not TOML at all,
+            // so no table can be named. Every other case is valid TOML saying the wrong thing INSIDE the
+            // table, which under TOMLKit surfaced as a `DecodingError` and reached the generic catch below,
+            // naming the table. CoreKit's facade maps DecodingError onto TOMLCodingError, so catching the
+            // whole type here would silently move those errors off the table and into "no entry".
+            if case .syntax = error {
+                throw .settings(file: file, entry: nil, reason: error.settingsReason)
+            }
+            throw .settings(file: file, entry: Self.tableName, reason: error.settingsReason)
         } catch {
             throw .settings(file: file, entry: Self.tableName, reason: "\(error)")
         }
