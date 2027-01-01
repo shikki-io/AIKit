@@ -89,7 +89,8 @@ steps:
         if command -v kagami >/dev/null 2>&1; then
           ln -sf "$$(command -v kagami)" "$$(pwd)/bin/kagami"
         else
-          test -d "$$(pwd)/kagami" || git clone --depth 1 https://github.com/shikki-io/shi-qa.git "$$(pwd)/kagami"
+          # SSH, not HTTPS: shi-qa is private and the agent's HTTPS helper cannot reach the keyring.
+          test -d "$$(pwd)/kagami" || git clone --depth 1 git@github.com:shikki-io/shi-qa.git "$$(pwd)/kagami"
           swift build -c release --product kagami --package-path "$$(pwd)/kagami"
           install "$$(pwd)/kagami/.build/release/kagami" "$$(pwd)/bin/kagami"
         fi
