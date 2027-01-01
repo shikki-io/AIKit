@@ -103,9 +103,6 @@ steps:
   # instead of a silent exit 0, and each scope's `expected_test_min` is the
   # floor it is held to.
   #
-  # `mac-gate.sh` runs the command in one of the Mac's two build slots. REUSE_GREEN=1 leaves out, on a
-  # pull request only, the scopes already green at this exact commit in this Mac's kagami history.
-  #
   # Comma-separated and not `--all`: see the header. `AIKitLive` and
   # `AIKitVoiceLive` are the two declared scopes deliberately absent, both
   # `pre_pr_default = false`, and `CIScopeCoverageTests` fails if this list
@@ -115,7 +112,7 @@ steps:
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - export PATH="$$(pwd)/bin:$$PATH"
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" REUSE_GREEN=1 scripts/ci/mac-gate.sh kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AIKitAgentRunner,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver,AIKitApplePlatforms --strict
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- kagami test --scope AIKitAll,AIKitPortability,AIKitImageCompare,AIKitAgentRunner,AgentSessionIndex,AIKitProviders,AIKitNoLocalhostFallback,AIKitServerAddress,AgentProcessDriver,AIKitApplePlatforms --strict
     depends_on: [kagami-cli]
 
   # The MLX half and the public-surface ratchet, after the cheap scopes: both
@@ -141,7 +138,7 @@ steps:
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
       - export PATH="$$(pwd)/bin:$$PATH"
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" AIKIT_MLX_TESTS=1 scripts/ci/mac-gate.sh kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" AIKIT_MLX_TESTS=1 shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- kagami test --scope AIKitMLX,AIKitVision,AIKitPublicSurface --strict
     depends_on: [kagami-gate]
 
   # The platforms the manifest declares but no step had ever built. W2 of spec
@@ -154,9 +151,9 @@ steps:
   # sandbox HOME has no git credentials — so xcodebuild could not clone the
   # PRIVATE shikki-plugin-api and died at dependency resolution without ever
   # reaching a compiler (pipeline 185, exit 74). The kagami steps escape it with
-  # the same dscl lookup. `mac-gate.sh` is here for the other half of that
-  # incident: this step ran outside the slot, concurrent with kagami-gate, and
-  # AIKitAll then blew its 900 s cap at 966 s. It serialises behind the gate now.
+  # the same dscl lookup. The build slot is the other half of that incident: this
+  # step ran outside it, concurrent with kagami-gate, and AIKitAll blew its 900 s
+  # cap at 966 s. It serialises behind the gate now.
   #
   # This is deliberately a BUILD and not a test run: tvOS and visionOS have no
   # simulator booted here, and a build that links the whole package is what
@@ -169,35 +166,25 @@ steps:
   # already paid for one of those: `musl-cross-build` carried that restriction,
   # so the static-Linux build failed on every release ever cut while develop
   # stayed green. Read the spec as naming the outcome, not the filename.
-  # fresh-resolve - what the deleted floor table could not do.
-  #
-  # AIKit 2.0.0 shipped unbuildable for consumers: ShellKit 0.20.0 added a case to
-  # `ShellError`, AIKit's ShellRunner switches over it exhaustively, and the floor
-  # still said 0.15.0. Every gate stayed green because every gate used AIKit's own
-  # `Package.resolved`, which pinned 0.19.0. A test that read that lock file
-  # certified the one file no consumer ever sees.
-  #
-  # This step moves the lock aside, resolves from scratch and builds, so AIKit is
-  # compiled against the NEWEST releases its floors allow - which is what `from:`
-  # promises and what a consumer actually gets. It proves the floors instead of
-  # copying them. Measured 2026-12-28: red at v2.0.0, green at v2.0.1.
-  #
-  # The lock is moved aside, never deleted, and put back last so no later step and
-  # no commit sees it changed.
-  fresh-resolve:
-    image: bash
-    commands:
-      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
-      - mv Package.resolved Package.resolved.ci-backup
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh swift package resolve
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh swift build
-      - mv Package.resolved.ci-backup Package.resolved
-    depends_on: [kagami-gate]
-
   apple-platforms:
     image: bash
     commands:
       - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh xcodebuild -scheme AIKit -destination 'generic/platform=tvOS' build
-      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" scripts/ci/mac-gate.sh xcodebuild -scheme AIKit -destination 'generic/platform=visionOS' build
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- xcodebuild -scheme AIKit -destination 'generic/platform=tvOS' build
+      - env HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')" shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- xcodebuild -scheme AIKit -destination 'generic/platform=visionOS' build
+    depends_on: [kagami-gate]
+
+  # Build against the newest releases the floors allow, which is what a consumer gets.
+  # The lock is moved aside and restored by a trap, so a red build still leaves it untouched.
+  fresh-resolve:
+    image: bash
+    commands:
+      - export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:$$PATH"
+      - |
+        set -eu
+        export HOME="$$(dscl . -read /Users/$$(id -un) NFSHomeDirectory | awk '{print $$2}')"
+        mv Package.resolved Package.resolved.ci-backup
+        trap 'mv -f Package.resolved.ci-backup Package.resolved' EXIT
+        shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- swift package resolve
+        shi slot run --owner "ci $$CI_REPO_NAME $$CI_COMMIT_BRANCH" --wait 2400 -- swift build
     depends_on: [kagami-gate]
