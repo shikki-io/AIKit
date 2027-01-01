@@ -477,7 +477,7 @@ description = "Every URL-loading file guards for FoundationNetworking; no CoreFo
 [[scopes]]
 name = "AIKitVision"
 # Measured 2026-11-09: 111/115 executed (4 skipped by their own guards).
-expected_test_min = 115
+expected_test_min = 118
 language = "swift"
 package_path = "."
 test_target_name = "AIKitVisionTests"
