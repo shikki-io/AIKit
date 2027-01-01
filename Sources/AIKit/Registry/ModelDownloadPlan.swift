@@ -116,7 +116,15 @@ public struct ModelDownloadSettings: Sendable, Equatable, Codable {
             let document = try codec.decode(ModelDownloadDocument.self, from: toml)
             return document.models?.download ?? ModelDownloadSettings()
         } catch let error as TOMLCodingError {
-            throw .settings(file: file, entry: nil, reason: error.settingsReason)
+            // Only `.syntax` is what TOMLKit's `TOMLParseError` used to be — the document is not TOML at all,
+            // so no table can be named. Every other case is valid TOML saying the wrong thing INSIDE the
+            // table, which under TOMLKit surfaced as a `DecodingError` and reached the generic catch below,
+            // naming the table. CoreKit's facade maps DecodingError onto TOMLCodingError, so catching the
+            // whole type here would silently move those errors off the table and into "no entry".
+            if case .syntax = error {
+                throw .settings(file: file, entry: nil, reason: error.settingsReason)
+            }
+            throw .settings(file: file, entry: Self.tableName, reason: error.settingsReason)
         } catch {
             throw .settings(file: file, entry: Self.tableName, reason: "\(error)")
         }
