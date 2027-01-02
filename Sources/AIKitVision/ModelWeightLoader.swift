@@ -45,7 +45,26 @@ public protocol ModelWeightHTTPFetcher: Sendable {
 public struct URLSessionWeightFetcher: ModelWeightHTTPFetcher {
     public let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    /// A session whose download is bounded in wall-clock time.
+    ///
+    /// WHY NOT `.shared`: `URLSessionConfiguration.default` caps a resource at
+    /// `timeoutIntervalForResource` = 604_800 s — SEVEN DAYS — and its 60 s
+    /// `timeoutIntervalForRequest` is an IDLE timeout that resets on every byte
+    /// received. A server that trickles or stalls mid-stream trips neither, so
+    /// an 88 MB weights download can wait effectively forever. The test that
+    /// pulls real weights then hangs from inside, where no runner timeout can
+    /// reach it.
+    public static func boundedSession(
+        requestTimeout: TimeInterval = 60,
+        resourceTimeout: TimeInterval = 900
+    ) -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = requestTimeout
+        configuration.timeoutIntervalForResource = resourceTimeout
+        return URLSession(configuration: configuration)
+    }
+
+    public init(session: URLSession = URLSessionWeightFetcher.boundedSession()) {
         self.session = session
     }
 

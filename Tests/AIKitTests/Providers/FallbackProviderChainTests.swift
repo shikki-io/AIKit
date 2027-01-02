@@ -18,8 +18,10 @@ struct FallbackProviderChainTests {
         let id: String
         let output: String?
         let error: (any Error)?
-        /// Seconds this provider sleeps before answering or throwing.
+        /// Seconds this provider consumes before answering or throwing.
         let delay: TimeInterval
+        /// Advanced by `delay` instead of sleeping, when a test supplies one.
+        let clock: TestClock?
         /// Set to the `timeout` each call was handed.
         let observed: TimeoutRecorder?
 
@@ -28,8 +30,10 @@ struct FallbackProviderChainTests {
             output: String? = nil,
             error: (any Error)? = nil,
             delay: TimeInterval = 0,
-            observed: TimeoutRecorder? = nil
+            observed: TimeoutRecorder? = nil,
+            clock: TestClock? = nil
         ) {
+            self.clock = clock
             self.id = id
             self.output = output
             self.error = error
@@ -40,10 +44,38 @@ struct FallbackProviderChainTests {
         func run(prompt: String, timeout: TimeInterval) async throws -> String {
             observed?.record(id: id, timeout: timeout)
             if delay > 0 {
-                try await Task.sleep(for: .seconds(delay))
+                if let clock {
+                    clock.advance(by: delay)
+                } else {
+                    try await Task.sleep(for: .seconds(delay))
+                }
             }
             if let error { throw error }
             return output ?? ""
+        }
+    }
+
+    /// A clock a test moves by hand.
+    ///
+    /// The chain's budget used to be measured against the wall, so a slow or
+    /// loaded machine could spend a 5s budget on two 0.2s stubs and report
+    /// that a provider was "not asked". Time now advances only when a stub
+    /// says it does, which makes the budget assertions a statement about the
+    /// chain rather than about the machine.
+    private final class TestClock: Sendable {
+        private let elapsed = LockedState<Duration>(.zero)
+        private let origin = ContinuousClock.now
+
+        /// Reads the clock, for injection as the chain's `now`.
+        var now: @Sendable () -> ContinuousClock.Instant {
+            { [origin, elapsed] in origin.advanced(by: elapsed.withLock { $0 }) }
+        }
+
+        /// Moves the clock forward.
+        ///
+        /// - Parameter seconds: how far to advance.
+        func advance(by seconds: TimeInterval) {
+            elapsed.withLock { $0 += .seconds(seconds) }
         }
     }
 
@@ -182,11 +214,18 @@ struct FallbackProviderChainTests {
     @Test("the timeout is the whole chain's budget, not each provider's")
     func slowProvidersShareOneDeadline() async throws {
         let recorder = TimeoutRecorder()
-        let chain = FallbackProviderChain(providers: [
-            StubProvider(id: "a", error: URLError(.timedOut), delay: 0.2, observed: recorder),
-            StubProvider(id: "b", error: URLError(.timedOut), delay: 0.2, observed: recorder),
-            StubProvider(id: "c", output: "answer", delay: 0, observed: recorder),
-        ])
+        let clock = TestClock()
+        let chain = FallbackProviderChain(
+            providers: [
+                StubProvider(
+                    id: "a", error: URLError(.timedOut), delay: 0.2,
+                    observed: recorder, clock: clock),
+                StubProvider(
+                    id: "b", error: URLError(.timedOut), delay: 0.2,
+                    observed: recorder, clock: clock),
+                StubProvider(id: "c", output: "answer", delay: 0, observed: recorder, clock: clock),
+            ],
+            now: clock.now)
 
         let result = try await chain.run(prompt: "p", timeout: 5)
         #expect(result == "answer")

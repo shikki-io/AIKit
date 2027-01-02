@@ -1,7 +1,6 @@
 import AIKit
 import CoreKit
 import Foundation
-import os
 import Testing
 @testable import AIKitVision
 
@@ -150,7 +149,7 @@ private final class RoutedFetcher: ModelWeightHTTPFetcher {
     let commit: String
     let file: Data
     let reachable: Bool
-    private let requests = OSAllocatedUnfairLock(initialState: [String]())
+    private let requests = LockedState([String]())
 
     init(commit: String, file: Data, reachable: Bool = true) {
         self.commit = commit

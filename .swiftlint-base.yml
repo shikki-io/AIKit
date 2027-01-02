@@ -1,0 +1,211 @@
+# synced from obyw-one/shi-archi lint/swiftlint-base.yml sha256=beaa07f1dbe404dd380da3ed75613b09bee3dd8839d46f9f9770aabb6a616875
+# Fleet base lint rules: the quality floor every Swift project shares.
+# A project adds or overrides rules in its own config and keeps its own baselines; it never edits this file in place.
+only_rules:
+  - custom_rules
+# No `included:` list: every Swift file in the repository is linted, wherever it lives.
+excluded:
+  - .build
+  - "**/.build"
+  - .swiftpm
+  - "**/.swiftpm"
+  - DerivedData
+  - "**/DerivedData"
+  - Pods
+  - "**/Pods"
+  - "**/checkouts"
+  - "**/node_modules"
+reporter: "xcode"
+
+custom_rules:
+  test_package_root_from_file_path:
+    name: "Package root from #filePath"
+    regex: '#file(?:Path)?\b[\s\S]{0,120}?\.deletingLastPathComponent\(\)'
+    message: "A root is resolved from the manifest, never by counting components off #filePath — use the project's test-path source of truth (a packageRoot() helper)"
+    severity: error
+
+  second_json_value_type:
+    name: "A second JSONValue"
+    regex: '\benum\s+JSONValue\b'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "CoreKit.JSONValue is the fleet's one JSON value type — import it (`import enum CoreKit.JSONValue`); a second type, or a typealias, is a second vocabulary. CoreKit itself holds the declaration in its baseline"
+    severity: error
+
+  unchecked_sendable_annotation:
+    name: "@unchecked Sendable"
+    regex: '@unchecked\s+Sendable'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "@unchecked Sendable turns the checker off — use an actor, or CoreKit's LockedState for state a lock must guard, or immutable `let` state"
+    severity: error
+
+  untyped_wire_dictionary:
+    name: "Untyped wire dictionary"
+    regex: '\[\s*String\s*:\s*Any\s*\??\s*\]'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "Declare one Codable type per wire shape — [String: Any] spells its keys at every call site and casts the values back by hand"
+    severity: error
+
+  try_optional_fabricated_fallback:
+    name: "try? with a fabricated fallback"
+    regex: '\btry\?[^\n]{0,200}\?\?'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+    message: "try? ?? fabricates the value the failure denied you — let the error surface, or do/catch where the default is a stated decision"
+    severity: error
+
+  lock_primitive_outside_corekit:
+    name: "Lock primitive outside CoreKit"
+    regex: '(\b(?:OSAllocatedUnfairLock|os_unfair_lock(?:_s|_t)?|NSLock|NSRecursiveLock|NSCondition|pthread_mutex(?:_t)?)\b|\bMutex<|\b(?:final\s+)?(?:class|struct|actor|enum|protocol|typealias)\s+\w*(?:Locked|Lock|Mutex)\w*\b)'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "Shared mutable state lives in CoreKit's LockedState (or an actor) — a lock primitive, and a type that wraps one, belong inside CoreKit and nowhere else"
+    severity: error
+
+  hardcoded_path_construction:
+    name: "Hardcoded path construction"
+    regex: '("(?:(?!://)[^"\n])*?(?:\\\([^)]*\)/(?![0-9]+")(?:[A-Za-z0-9._-]|\\\()|[A-Za-z0-9._-]/\\\()|"/"|"/(tmp|private|Users|opt|var|srv|home)(/|")|"/(bin|sbin|usr/(local/)?bin)/|(?<=appending\(path: )"[^"\n]*/[^"\n]*"|(?<=appending\(component: )"[^"\n]*/[^"\n]*")'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+    message: "Compose paths from components (the project's path source of truth + appending(path:), a typed table for host binaries) — never a slash inside a string literal"
+    severity: error
+
+  deprecated_path_component_api:
+    name: "Deprecated path component API"
+    regex: '\bappend(?:ing)?PathComponent\b'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "appendingPathComponent is deprecated — use appending(path:) or appending(components:) on URL"
+    severity: error
+
+  prose_line_comment:
+    name: "Narration comment"
+    regex: '//(?!/)[ \t]*(?:W\d+(?:\.\d+)*[a-z]?\b|Spec:|Owner:|Rev(?:ision)?[ :]\d|[Ss]pec [0-9a-f]{8}\b)'
+    match_kinds:
+      - comment
+    message: "A comment does not narrate a spec id, wave, owner or revision — that belongs in the PR body and @db"
+    severity: error
+
+  line_comment_not_doc:
+    name: "Prose comment in code"
+    regex: '//(?!/)(?![ \t]*(?:\n|$|MARK:|swiftlint:|WHY:|TODO\([^)\n]+\)|FIXME\([^)\n]+\)|swift-tools-version|periphery:|sourcery:|shi-doctor:|kagami-scope:|swift-format-ignore|[a-z][a-z0-9-]*-exempt:|Copyright|SPDX-License-Identifier|Licensed))(?:(?<=^(?:[ ]{8,60}|\t{2,15})[^\n]{0,200})|(?<=^[ \t]{0,60}[^\s/][^\n]{0,200})|(?:(?![ \t]*(?:[A-Za-z0-9_+.-]+\.(?:swift|h|m|c|md)\b|(?:File|Project|Module|Author|Created|Updated|Modified|Date|Purpose|Description|Dependencies|Abstract|Summary)[ \t]*:|[A-Z][A-Za-z0-9]*[ \t]*$))(?=[^\n]*(?:\n[ \t]*//[^\n]*)*\n[ \t]*[^\s/])))'
+    match_kinds:
+      - comment
+    message: "Inside a body the code speaks: delete the comment, move what documents the API into the /// header, or keep one line as // WHY: for genuinely complex code (planned rework is TODO(<ticket>): or FIXME(<ticket>):)"
+    severity: error
+
+  hardcoded_nats_subject:
+    name: "Hardcoded NATS subject"
+    regex: '(?<!label: )"shikki\.(?:[a-z0-9_*>-]|\\\([^)"]*\))+\.(?:[a-z0-9_*>.-]|\\\([^)"]*\))*"'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+    message: "A NATS subject comes from the typed subject builder, never a literal"
+    severity: error
+
+  hardcoded_shikki_home:
+    name: "Hardcoded shikki home"
+    regex: '"(?:[^"\n]*/)?\.shikki(?:/[^"\n]*)?"'
+    # A source of truth has to spell its own constant once. Without this, the rule forbids the one
+    # declaration it demands every caller use, and the only way out is a disable comment — a silenced
+    # rule, which is not a passing rule. The carve-out is one file per package, by the fleet's own
+    # naming: <Name>Paths.swift under a Paths/ directory. Measured on shi-secrets 2026-12-18: with it,
+    # SecretsPaths.swift needs no disable, and the same literal in Broker/RunState.swift still fails.
+    excluded: ".*/Paths/[A-Za-z0-9]+Paths\\.swift"
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+    message: "The shikki home comes from the path source of truth, never a spelled .shikki"
+    severity: error
+
+  raw_env_key:
+    name: "Raw environment key"
+    regex: '(?:environment\[\s*"[A-Z][A-Z0-9_]*"|getenv\(\s*"[A-Z][A-Z0-9_]*"|setenv\(\s*"[A-Z][A-Z0-9_]*")'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+    message: "An environment variable name is a case on a typed key, never a literal at the call site"
+    severity: error
+
+  # Primitive-reuse rules: a capability the fleet already owns is imported, not re-implemented.
+  # Ported from the 0.5.0 line (1025758) during the 0.5.1 reconcile; see CHANGELOG.
+  jsonrpc_reimplemented:
+    name: "JSON-RPC re-implemented"
+    regex: '"(?:jsonrpc|initialize|notifications/initialized|(?:tools|resources|prompts)/(?:list|call|read|get)|ping)"\s*[:,)]|"jsonrpc"'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+    message: "A JSON-RPC or MCP method name is a literal here: the MCP server and its method switch come from SwiftMCP, never hand-written. A repository that IS the protocol layer excludes its own path in its config"
+    severity: error
+
+  urlsession_outside_netkit:
+    name: "URLSession outside NetKit"
+    regex: '\bURLSession\b'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "Network access goes through NetKit's NetworkService, never URLSession directly — a retry, a timeout or a redaction fixed once is fixed everywhere. NetKit itself excludes its own path"
+    severity: error
+
+  process_outside_shellkit:
+    name: "Process() outside ShellKit"
+    regex: '\bProcess\(\)'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "A subprocess goes through ShellKit's ShellExecutorProtocol (TimedShellExecutor), which owns timeouts, process groups and stderr — never a bare Process()"
+    severity: error
+
+  json_serialization_outside_codec:
+    name: "JSONSerialization outside the codec"
+    regex: '\bJSONSerialization\b'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - comment.mark
+      - comment.url
+      - string
+    message: "JSON is a Codable model through CoreKit's JSONCodec, or CoreKit.JSONValue at a declared boundary — never JSONSerialization and a cast"
+    severity: error
