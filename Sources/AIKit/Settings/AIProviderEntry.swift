@@ -385,3 +385,25 @@ public struct AICLISubprocessOptions: Sendable, Equatable, Codable {
         )
     }
 }
+
+extension AIProviderEntry {
+    /// The same entry with its model set.
+    ///
+    /// - Parameter model: the model the request must name.
+    /// - Returns: a copy carrying that model.
+    func resolving(model: String) -> AIProviderEntry {
+        AIProviderEntry(
+            id: id,
+            family: family,
+            address: address,
+            model: model,
+            apiKeyRef: apiKeyRef,
+            requestTimeout: requestTimeout,
+            streamLineByteCap: streamLineByteCap,
+            options: options,
+            reasoning: reasoning,
+            maxOutputTokens: maxOutputTokens,
+            reasoningEffort: reasoningEffort
+        )
+    }
+}

@@ -68,16 +68,18 @@ struct LMStudioProvider: AgentProviding, Sendable {
     }
 
     func run(prompt: String, timeout: TimeInterval) async throws -> String {
+        let callEntry = try await resolvedEntry()
         logger.info(
             "LM Studio request",
             metadata: [
-                "model": "\(model)",
+                "model": "\(callEntry.model)",
                 "url": "\(baseURL)",
             ])
 
         let response: AIResponse
         do {
-            response = try await provider(timeout: timeout).complete(request: makeRequest(prompt: prompt))
+            response = try await provider(timeout: timeout, entry: callEntry)
+                .complete(request: makeRequest(prompt: prompt))
         } catch {
             throw mapped(error)
         }
@@ -89,11 +91,29 @@ struct LMStudioProvider: AgentProviding, Sendable {
         return content
     }
 
+    /// The entry this call runs on.
+    ///
+    /// A settings row that names no model means "whatever this host has
+    /// loaded": the host is the one that knows, and asking it is cheaper than
+    /// making every caller configure a model it would have to keep in step.
+    ///
+    /// - Returns: the entry unchanged, or a copy carrying the host's loaded model.
+    /// - Throws: ``AIKitError`` naming the host when it has none loaded.
+    private func resolvedEntry() async throws -> AIProviderEntry {
+        guard entry.model.isEmpty else { return entry }
+        guard let loaded = try await loadedChatModel() else {
+            throw AIKitError.requestFailed(
+                "LM Studio at \(baseURL) has no chat model loaded, and its provider entry names none."
+            )
+        }
+        return entry.resolving(model: loaded.modelId)
+    }
+
     /// The provider that does the wire work, built for one call because the timeout it must honour is that call's
     /// argument.
-    func provider(timeout: TimeInterval) -> HTTPAIProvider {
+    func provider(timeout: TimeInterval, entry: AIProviderEntry? = nil) -> HTTPAIProvider {
         HTTPAIProvider(
-            entry: entry,
+            entry: entry ?? self.entry,
             codec: OpenAIChatCodec(),
             network: transport(min(timeout, requestTimeout)),
             displayName: "LM Studio"
@@ -117,6 +137,22 @@ struct LMStudioProvider: AgentProviding, Sendable {
             endpoint: LMStudioEndPoint.models(address: address, credential: nil)
         )
         return reply.data
+    }
+
+    /// The chat model this host currently has loaded.
+    ///
+    /// The OpenAI-compatible `GET /v1/models` lists what the host COULD serve;
+    /// only the native route this reads says which of those is resident.
+    ///
+    /// - Returns: the loaded `llm` or `vlm` model, or `nil` when the host has
+    ///   none loaded, which is a fact about the host and not a failure.
+    /// - Throws: whatever the transport threw, unwrapped. The route is read
+    ///   through the same seam as every other endpoint call, so a caller sees
+    ///   the real failure rather than one this method reworded.
+    func loadedChatModel() async throws -> ModelIdentifier? {
+        let hosted = try await hostedModels()
+        guard let loaded = hosted.first(where: \.isLoadedChatModel) else { return nil }
+        return ModelIdentifier(provider: id, modelId: loaded.id)
     }
 
     /// Asks the host to load a model — `POST /api/v1/models/load`.
@@ -259,6 +295,20 @@ struct LMStudioHostedModel: Sendable, Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, type
         case isLoaded = "is_loaded"
+    }
+}
+
+extension LMStudioHostedModel {
+    /// Model types that can serve a chat turn, as the host spells them.
+    private static let chatTypes: Set<String> = ["llm", "vlm"]
+
+    /// Whether the host has this one resident AND it can answer a chat turn.
+    ///
+    /// An embedding model is loaded and reported the same way, so the type is
+    /// what separates a chat model from one that cannot answer.
+    var isLoadedChatModel: Bool {
+        guard isLoaded == true, let type else { return false }
+        return Self.chatTypes.contains(type.lowercased())
     }
 }
 
