@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.1.0 (2027-01-02): the loaded model, a bounded download
+
+### Added
+
+- **An LM Studio entry with no model uses the model LM Studio has loaded.**
+  `LMStudioProvider` asks the host which chat model is resident and sends
+  requests to it, so a caller no longer probes LM Studio itself to fill in the
+  model name.
+- **`URLSessionWeightFetcher.boundedSession()`**, the session
+  `ModelWeightLoader` now uses by default: a weights download has a deadline
+  instead of hanging forever.
+
+### Fixed
+
+- **AIKitVision no longer hangs** on a stalled weights download.
+- **Two tests measured the machine, not the code**: they take an injected
+  clock and no longer fail on a busy host.
+
+### Changed
+
+- The last lock primitive in the tests moves to CoreKit's `LockedState`.
+- AIKit is wired to the fleet lint.
+- CI proves the dependency floors with a fresh resolve, and clones the private
+  shi-qa fallback over SSH.
+
 ## 3.0.0 (2026-12-31): the provider doors
 
 ### Added
