@@ -4,6 +4,7 @@
 !.kagami/scopes.override.toml
 !.kagami/scopes.toml
 !.kagami/ratchets.toml
+!.kagami/fleet.toml
 .DS_Store
 
 # Secrets — env files and every backup of them never belong in git.

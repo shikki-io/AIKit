@@ -1,0 +1,5 @@
+# Where this repository's fleet lint rules come from, and how to regenerate its baseline.
+# Read by `kagami fleet`, so an error message names this source rather than a repository
+# hardcoded into the tool.
+source_name = "obyw-one/shi-archi"
+baseline_command = "kagami fleet baseline-refresh"

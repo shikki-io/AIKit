@@ -29,9 +29,11 @@ struct ProviderHealthCheck: Sendable {
     @concurrent
     static func check(baseURL: String, timeout: TimeInterval = 5) async -> HealthStatus {
         let request: URLRequest
+        let transport: URLSessionHTTPTransport
         do {
             let address = try AIServerAddress(validating: baseURL)
-            request = try URLSessionHTTPTransport(timeout: timeout)
+            transport = URLSessionHTTPTransport(timeout: timeout)
+            request = try transport
                 .createRequest(endPoint: try OpenAIEndPoint.models(address: address, credential: nil))
         } catch {
             return HealthStatus(
@@ -44,14 +46,10 @@ struct ProviderHealthCheck: Sendable {
         let start = ContinuousClock.now
 
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let reply = try await transport.send(request)
             let elapsed = Self.milliseconds(since: start)
 
-            guard let httpResponse = response as? HTTPURLResponse else {
-                return HealthStatus(available: false, latencyMs: nil, message: "Non-HTTP response")
-            }
-
-            if (200...299).contains(httpResponse.statusCode) {
+            if (200...299).contains(reply.status) {
                 return HealthStatus(
                     available: true,
                     latencyMs: elapsed,
@@ -61,7 +59,7 @@ struct ProviderHealthCheck: Sendable {
                 return HealthStatus(
                     available: false,
                     latencyMs: elapsed,
-                    message: "HTTP \(httpResponse.statusCode)"
+                    message: "HTTP \(reply.status)"
                 )
             }
         } catch {
