@@ -250,10 +250,10 @@ description = "Whole AIKitTests target. Run: kagami test --scope AIKitAll"
 name = "AIKitProviders"
 language = "swift"
 package_path = "."
-type_patterns = ["ProviderModelCatalog", "AnthropicFamily", "HistoricalAnthropicId", "ModelAliasMap", "ArgsTemplate", "CLISubprocessProviderConfig", "StreamEvent", "StreamParsing", "ClaudeCodeStreamJSONParser", "CursorTextParser", "AiderMixedParser", "ProviderHealthCheck", "AIProviderID", "AgentProviding", "BudgetLedger", "CLISubprocessProvider", "FallbackProviderChain", "LMStudioProvider", "ProviderModelCatalogTests", "ModelAliasResolutionTests", "ArgsTemplateRenderingTests", "ClaudeCodeStreamJSONParserTests", "CursorTextParserTests", "AiderMixedParserTests", "CLISubprocessProviderInitTests", "BudgetDeductionTests", "ConcurrencyCapTests", "FallbackProviderChainTests", "LMStudioProviderTests", "ProviderHealthCheckTests"]
+type_patterns = ["LMStudioLoadedModelTests", "ProviderModelCatalog", "AnthropicFamily", "HistoricalAnthropicId", "ModelAliasMap", "ArgsTemplate", "CLISubprocessProviderConfig", "StreamEvent", "StreamParsing", "ClaudeCodeStreamJSONParser", "CursorTextParser", "AiderMixedParser", "ProviderHealthCheck", "AIProviderID", "AgentProviding", "BudgetLedger", "CLISubprocessProvider", "FallbackProviderChain", "LMStudioProvider", "ProviderModelCatalogTests", "ModelAliasResolutionTests", "ArgsTemplateRenderingTests", "ClaudeCodeStreamJSONParserTests", "CursorTextParserTests", "AiderMixedParserTests", "CLISubprocessProviderInitTests", "BudgetDeductionTests", "ConcurrencyCapTests", "FallbackProviderChainTests", "LMStudioProviderTests", "ProviderHealthCheckTests"]
 test_file_patterns = ["**/AIKitTests/Providers/*.swift"]
 timeout = 120
-expected_test_min = 106
+expected_test_min = 111
 description = "Provider family relocated from shikki: catalog, alias map, args template, stream parsers, health check (S1) plus the CLI subprocess provider, fallback chain, LM Studio provider, budget ledger and provider-id vocabulary (S2). Run: kagami test --scope AIKitProviders"
 
 [[scopes]]
